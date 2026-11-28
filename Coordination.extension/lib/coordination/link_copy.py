@@ -7,11 +7,11 @@
    (Revit's own visibility: view range, crop box, visibility/graphics),
    pasted into the host on the same workset.
 
-Risers that run through several floors are left alone on both sides: not
-deleted in the host, not copied from the link. A riser = vertical pipes
-(ducts, conduits) on one axis plus the inline fittings between them (tees,
-couplings on the riser), reaching more than RISER_OUT beyond the floor
-(level .. next level). Their insulation stays with them.
+Risers are left alone on both sides: not deleted in the host, not copied
+from the link. A riser = one vertical pipe (duct, conduit) that by itself
+starts below the plan's level and ends above the next level (e.g. on B1:
+from below B1 to above B0). Shorter vertical pipes, and fittings, are
+re-copied like everything else. A riser's insulation stays with it.
 
 Connections of copied elements to things that were not copied (the link's
 risers) are disconnected instead of failing, then free ends that meet a
@@ -32,8 +32,7 @@ from coordination.sections.floor import next_level_elevation
 
 MM = 1 / 304.8
 VERTICAL = math.sin(math.radians(85))   # |dz| / length above this = vertical
-SAME_AXIS = 10 * MM                     # pipes of one riser: plan distance
-RISER_OUT = 50 * MM                     # reaches beyond the floor by more = riser
+RISER_TOL = 10 * MM                     # riser: below the level and above the next level by more
 MOVED = 5 * MM                          # host vs link riser: plan shift reported
 MATCH = 1000 * MM                       # search radius to pair host and link risers
 JOIN = 2 * MM                           # free ends this close are connected again
@@ -132,7 +131,7 @@ def _system(e):
 
 class Riser(object):
     def __init__(self):
-        self.ids = set()        # element id values in its own document
+        self.ids = set()        # element id value(s) in its own document
         self.x = self.y = 0.0   # host coordinates
         self.zmin = self.zmax = 0.0
         self.size = 0
@@ -140,61 +139,27 @@ class Riser(object):
         self.first = None       # ElementId of one of its pipes
 
 
-def _riser_from(seed, axis, transform):
-    """Walk a riser from a vertical pipe along its axis, through inline fittings."""
-    x0, y0 = axis[0], axis[1]
-    r = Riser()
-    r.first = seed.Id
-    r.size = _size_mm(seed)
-    r.system = _system(seed)
-    zs = []
-    stack = [seed]
-    r.ids.add(idv(seed.Id))
-    while stack:
-        pipe = stack.pop()
-        v = _vertical(pipe)
-        zs += [v[2], v[3]]
-        for n in _neighbours(pipe):
-            if idv(n.Id) in r.ids:
-                continue
-            nv = _vertical(n)
-            if nv is not None:
-                if math.hypot(nv[0] - x0, nv[1] - y0) < SAME_AXIS:
-                    r.ids.add(idv(n.Id))
-                    stack.append(n)
-                continue
-            if isinstance(n, DB.MEPCurve):
-                continue
-            # A fitting is part of the riser when it leads on to the next riser pipe.
-            for n2 in _neighbours(n):
-                if idv(n2.Id) in r.ids:
-                    continue
-                v2 = _vertical(n2)
-                if v2 is not None and math.hypot(v2[0] - x0, v2[1] - y0) < SAME_AXIS:
-                    r.ids.add(idv(n.Id))
-                    r.ids.add(idv(n2.Id))
-                    stack.append(n2)
-    p = transform.OfPoint(DB.XYZ(x0, y0, min(zs))) if transform else DB.XYZ(x0, y0, min(zs))
-    q = transform.OfPoint(DB.XYZ(x0, y0, max(zs))) if transform else DB.XYZ(x0, y0, max(zs))
-    r.x, r.y = p.X, p.Y
-    r.zmin, r.zmax = min(p.Z, q.Z), max(p.Z, q.Z)
-    return r
-
-
 def risers_among(elements, band, transform=None):
-    """Risers through several floors that touch `elements`."""
+    """Vertical pipes among `elements` that start below the level and end above
+    the next level (host coordinates)."""
     z0, z1 = band
-    done = set()
     out = []
     for e in elements:
-        if idv(e.Id) in done:
-            continue
         v = _vertical(e)
         if v is None:
             continue
-        r = _riser_from(e, v, transform)
-        done |= r.ids
-        if r.zmin < z0 - RISER_OUT or r.zmax > z1 + RISER_OUT:
+        p = DB.XYZ(v[0], v[1], v[2])
+        q = DB.XYZ(v[0], v[1], v[3])
+        if transform is not None:
+            p, q = transform.OfPoint(p), transform.OfPoint(q)
+        zmin, zmax = min(p.Z, q.Z), max(p.Z, q.Z)
+        if zmin < z0 - RISER_TOL and zmax > z1 + RISER_TOL:
+            r = Riser()
+            r.ids.add(idv(e.Id))
+            r.first = e.Id
+            r.x, r.y, r.zmin, r.zmax = p.X, p.Y, zmin, zmax
+            r.size = _size_mm(e)
+            r.system = _system(e)
             out.append(r)
     return out
 

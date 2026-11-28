@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Відкрийте план поверху і натисніть. Видаляє з виду всі елементи на ворксеті PL, потім копіює з лінка PL усе, що видно на цьому виді, і вставляє на ворксет PL. Стояки через кілька поверхів не чіпає, а порівнює з лінком. Shift+Click — вибрати інший лінк або ворксет."""
+"""Відкрийте план поверху і натисніть. Видаляє з виду всі елементи на ворксеті PL, потім копіює з лінка PL усе, що видно на цьому виді, і вставляє на ворксет PL. Стояки (труби від нижче цього рівня до вище наступного) не чіпає, а порівнює з лінком. Shift+Click — вибрати інший лінк або ворксет."""
 from pyrevit import revit, DB, forms, script, EXEC_PARAMS
 from coordination import link_copy as L
 
@@ -44,14 +44,20 @@ if EXEC_PARAMS.config_mode or workset is None or link_name not in by_name:
 
 link = by_name[link_name]
 p = L.plan(doc, view, workset, link)
+level = view.GenLevel
+above = [lv for lv in DB.FilteredElementCollector(doc).OfClass(DB.Level)
+         if lv.ProjectElevation > level.ProjectElevation + 1000 / 304.8]
+above = min(above, key=lambda lv: lv.ProjectElevation).Name if above else u"наступного рівня"
+rule = u"стояк — вертикальна труба, що сама йде від нижче %s до вище %s" % (level.Name, above)
 
 output.print_md(u"## Copy from Link: %s" % view.Name)
 output.print_md(u"Ворксет **%s**, лінк **%s**." % (ws_name, link_name))
 output.print_md(u"Видалити з виду (старі): **%d**. Скопіювати з лінка (нові): **%d**." % (
     len(p["delete"]), len(p["copy"])))
-output.print_md(u"Стояки через кілька поверхів не чіпаються: у моделі %d стояків (%d елементів залишаться), "
-                u"у лінку %d стояків (%d елементів не копіюються)." % (
-                    len(p["host_risers"]), p["kept_count"], len(p["link_risers"]), p["skipped_count"]))
+output.print_md(u"Стояки не чіпаються (%s): у моделі %d стояків (%d елементів залишаться), "
+                u"у лінку %d стояків (%d елементів не копіюються). Короткі вертикальні труби "
+                u"перекопіюються." % (rule, len(p["host_risers"]), p["kept_count"],
+                                       len(p["link_risers"]), p["skipped_count"]))
 if p["borrowed"]:
     output.print_md(u"**Зайняті іншим користувачем, не будуть видалені (%d):** %s" % (
         len(p["borrowed"]), output.linkify(p["borrowed"][:200])))
@@ -89,8 +95,9 @@ if not p["delete"] and not p["copy"]:
                 exitscript=True)
 
 msg = (u"Вид «%s»\n\n1. Видалити старі елементи %s: %d\n2. Скопіювати з лінка %s і вставити: %d\n"
-       u"Стояки через кілька поверхів не чіпаються." % (
-           view.Name, ws_name, len(p["delete"]), link_name, len(p["copy"])))
+       u"Не чіпаються стояки: %d у моделі, %d у лінку\n(%s)." % (
+           view.Name, ws_name, len(p["delete"]), link_name, len(p["copy"]),
+           len(p["host_risers"]), len(p["link_risers"]), rule))
 if moved or only_host or only_link:
     msg += u"\n\nСтояки, що відрізняються від лінка: %d — дивіться звіт." % (
         len(moved) + len(only_host) + len(only_link))
