@@ -1,0 +1,6 @@
+title: "Check List"
+tooltip: "Список кубів Copy Check останнього Copy from Link: оберіть куб, він відкриється у 3D-виді CLASH Navigator."
+author: Coordination
+context: doc-project
+engine:
+  clean: true

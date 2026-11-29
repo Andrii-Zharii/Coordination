@@ -1,47 +1,85 @@
 # -*- coding: utf-8 -*-
-"""Re-copy a workset's elements of the active plan's floor from a link.
+"""Copy from Link: re-copy a workset's elements of one floor from a link.
 
-The floor (band) = from the bottom of its own floor slab (level -
-floor_below_level_mm) to its ceiling (next level - slab_above_mm: the slab
-above belongs to the floor above), inside the plan's crop box when it is on.
-Settings: section "copy_from_link".
+THE FLOOR (e.g. B1) is found from the slabs of a chosen link (structure):
+  - floor slabs = floors / foundation slabs whose top is near the plan's level
+    (from slab_top_below_level_mm under it to slab_top_above_level_mm over it);
+  - bottom of the floor = bottom of those slabs right under the element
+    (any thickness: 200, 500, 1000 mm);
+  - ceiling = bottom of the slabs of the next level right over the element
+    (that slab belongs to the floor above);
+  - where there is no slab, the level itself is the limit ("no slab" box).
+Optionally only inside the plan's crop box.
 
-1. Delete: every model element of the host on the chosen workset (PL) that
-   goes into the band.
-2. Copy: every model element of the chosen link that goes into the band,
-   pasted into the host on the same workset.
-
-Risers are left alone on both sides: not deleted in the host, not copied
-from the link. A riser = one vertical pipe (duct, conduit) that by itself
-goes below the floor's bottom AND above its ceiling. Shorter vertical
-pipes, pipes in the floor slab, and fittings are re-copied like everything
-else. A riser's insulation stays with it.
-
-Connections of copied elements to things that were not copied (the link's
-risers) are disconnected instead of failing, then free ends that meet a
-kept host riser at the same point are connected again.
-
-Host and link risers are compared by plan position: moved, missing in the
-link, new in the link. Risers are reported, never moved.
+WHAT IS DONE (one undo step):
+  1. Host elements of the workset (PL) that go into the floor are deleted.
+  2. Link elements that go into the floor are copied onto that workset.
+  3. Risers - vertical pipes going below the floor's bottom AND above its
+     ceiling - are not deleted and not copied. A link riser with no host
+     riser near it is a new riser: it is copied.
+  4. "Disconnect from the network" errors are resolved; free ends that meet a
+     kept host riser are connected again.
+  5. Questionable places get a "Copy Check" box (Generic Model family, loaded
+     by the user) on workset Clash, Mark COPY-001..., reason in Comments:
+     crosses the floor limit on one side, not connected, riser moved, riser
+     missing in the link, new riser inserted, duplicate, no slab.
+     Old boxes of this floor (and area) are deleted first.
+  6. The boxes are saved for the navigator (Previous / List / Next).
 
 Not touched: annotations and other view-specific elements, links, imports,
-rooms/areas, levels/grids.
+rooms/areas, levels/grids. Settings: section "copy_from_link".
 """
+import io
+import json
 import math
+import os
+import datetime
 
+import clr
 from pyrevit.api import DB
 from System.Collections.Generic import List
 
+from coordination import config as settings_file
 from coordination.sections.floor import next_level_elevation
 
 MM = 1 / 304.8
 VERTICAL = math.sin(math.radians(85))   # |dz| / length above this = vertical
-RISER_TOL = 10 * MM                     # riser: below the level and above the next level by more
+TOL = 10 * MM                           # beyond a limit by more = crosses it
+INSIDE = 10 * MM                        # an element must go this deep into the floor
 MOVED = 5 * MM                          # host vs link riser: plan shift reported
 MATCH = 1000 * MM                       # search radius to pair host and link risers
 JOIN = 2 * MM                           # free ends this close are connected again
-INSIDE = 20 * MM                        # an element must go this deep into the floor band
+DUP_AXIS = 10 * MM                      # duplicates: axes closer than this
+CLUSTER = 1000 * MM                     # boxes of one reason closer than this are merged
 FAR = 1.0e5                             # feet: no crop box = no limit in plan
+
+DEFAULTS = {
+    "slab_top_below_level_mm": 500,
+    "slab_top_above_level_mm": 300,
+    "box_family": u"Copy Check",
+    "box_workset": u"Clash",
+    "box_mark": u"COPY",
+    "box_margin_mm": 200,
+}
+
+REASONS = {
+    "edge": u"виходить за межу поверху з одного боку",
+    "unconnected": u"не з'єдналось",
+    "riser_moved": u"стояк зсунутий",
+    "riser_missing": u"стояка немає в лінку",
+    "riser_new": u"новий стояк вставлено",
+    "duplicate": u"дублікат",
+    "no_slab": u"немає плити",
+}
+
+RESULTS_FILE = os.path.join(settings_file.USER_DIR, "copy_check.json")
+
+SKIP_CATEGORIES = set(int(c) for c in (
+    DB.BuiltInCategory.OST_PipeInsulations, DB.BuiltInCategory.OST_DuctInsulations,
+    DB.BuiltInCategory.OST_DuctLinings))
+CURVE_CATEGORIES = set(int(c) for c in (
+    DB.BuiltInCategory.OST_PipeCurves, DB.BuiltInCategory.OST_DuctCurves,
+    DB.BuiltInCategory.OST_Conduit, DB.BuiltInCategory.OST_CableTray))
 
 
 def idv(element_id):
@@ -49,25 +87,59 @@ def idv(element_id):
     return element_id.IntegerValue if value is None else value
 
 
+def settings():
+    cfg = dict(DEFAULTS)
+    cfg.update(settings_file.load().get("copy_from_link", {}))
+    return cfg
+
+
+# --- elements ----------------------------------------------------------------------
+
 def _is_model_element(e):
     if e is None or isinstance(e, DB.ElementType):
         return False
     if isinstance(e, (DB.RevitLinkInstance, DB.ImportInstance, DB.SpatialElement,
-                      DB.Level, DB.Grid, DB.View)):
+                      DB.Level, DB.Grid, DB.View, DB.MEPSystem)):
         return False
     if e.OwnerViewId != DB.ElementId.InvalidElementId:
         return False                    # annotation / view-specific
     cat = e.Category
     if cat is None or cat.CategoryType != DB.CategoryType.Model:
         return False
+    if idv(cat.Id) in SKIP_CATEGORIES:
+        return False                    # insulation goes with its host
     if isinstance(e, DB.FamilyInstance) and e.SuperComponent is not None:
         return False                    # nested part: goes with its parent
-    if isinstance(e, DB.MEPSystem):
-        return False
     return e.get_BoundingBox(None) is not None
 
 
-# --- connectors ------------------------------------------------------------------
+def host_box(e, tr=None):
+    """(min, max) of the element's bounding box in host coordinates."""
+    bb = e.get_BoundingBox(None)
+    if bb is None:
+        return None
+    if tr is None:
+        return bb.Min, bb.Max
+    pts = [tr.OfPoint(DB.XYZ(x, y, z)) for x in (bb.Min.X, bb.Max.X)
+           for y in (bb.Min.Y, bb.Max.Y) for z in (bb.Min.Z, bb.Max.Z)]
+    return (DB.XYZ(min(p.X for p in pts), min(p.Y for p in pts), min(p.Z for p in pts)),
+            DB.XYZ(max(p.X for p in pts), max(p.Y for p in pts), max(p.Z for p in pts)))
+
+
+def _candidates(doc, lo, hi, tr=None):
+    """Model elements of `doc` whose box touches the host-coordinate box lo..hi."""
+    corners = [DB.XYZ(x, y, z) for x in (lo.X, hi.X) for y in (lo.Y, hi.Y) for z in (lo.Z, hi.Z)]
+    if tr is not None:
+        inv = tr.Inverse
+        corners = [inv.OfPoint(p) for p in corners]
+    outline = DB.Outline(
+        DB.XYZ(min(p.X for p in corners), min(p.Y for p in corners), min(p.Z for p in corners)),
+        DB.XYZ(max(p.X for p in corners), max(p.Y for p in corners), max(p.Z for p in corners)))
+    return [e for e in (DB.FilteredElementCollector(doc)
+                        .WherePasses(DB.BoundingBoxIntersectsFilter(outline))
+                        .WhereElementIsNotElementType())
+            if _is_model_element(e)]
+
 
 def _conns(e):
     try:
@@ -81,39 +153,22 @@ def _conns(e):
     return []
 
 
-def _neighbours(e):
-    out = []
-    for c in _conns(e):
-        try:
-            if c.ConnectorType == DB.ConnectorType.Logical or not c.IsConnected:
-                continue
-            refs = list(c.AllRefs)
-        except Exception:
-            continue
-        for r in refs:
-            o = r.Owner
-            if o is None or o.Id == e.Id or isinstance(o, DB.MEPSystem):
-                continue
-            if r.ConnectorType == DB.ConnectorType.Logical:
-                continue
-            out.append(o)
-    return out
+def _physical(c):
+    try:
+        return c.ConnectorType != DB.ConnectorType.Logical
+    except Exception:
+        return False
 
-
-# --- risers ----------------------------------------------------------------------
 
 def _vertical(e):
-    """(x, y, zmin, zmax) of a vertical straight MEP curve, else None (own coordinates)."""
     if not isinstance(e, DB.MEPCurve):
-        return None
+        return False
     loc = e.Location
     if not isinstance(loc, DB.LocationCurve) or not isinstance(loc.Curve, DB.Line):
-        return None
+        return False
     a, b = loc.Curve.GetEndPoint(0), loc.Curve.GetEndPoint(1)
     length = a.DistanceTo(b)
-    if length < 1e-6 or abs(b.Z - a.Z) / length < VERTICAL:
-        return None
-    return ((a.X + b.X) / 2.0, (a.Y + b.Y) / 2.0, min(a.Z, b.Z), max(a.Z, b.Z))
+    return length > 1e-6 and abs(b.Z - a.Z) / length >= VERTICAL
 
 
 def _size_mm(e):
@@ -125,151 +180,161 @@ def _size_mm(e):
     return 0
 
 
-def _system(e):
-    for bip in (DB.BuiltInParameter.RBS_SYSTEM_NAME_PARAM, DB.BuiltInParameter.RBS_PIPING_SYSTEM_TYPE_PARAM):
+def system_name(e):
+    for bip in (DB.BuiltInParameter.RBS_SYSTEM_NAME_PARAM, DB.BuiltInParameter.RBS_PIPING_SYSTEM_TYPE_PARAM,
+                DB.BuiltInParameter.RBS_DUCT_SYSTEM_TYPE_PARAM):
         p = e.get_Parameter(bip)
         if p is not None and p.HasValue:
             t = p.AsString() or p.AsValueString()
             if t:
                 return t
-    return u""
+    return e.Category.Name if e.Category is not None else u""
 
+
+# --- slabs and the floor ---------------------------------------------------------------
+
+class Slab(object):
+    """A floor / foundation slab of the structure link, in host coordinates."""
+
+    def __init__(self, e, tr):
+        self.e = e
+        self.tr = tr
+        self.inv = tr.Inverse
+        self.lo, self.hi = host_box(e, tr)
+        self.faces = []
+        if isinstance(e, DB.HostObject):
+            try:
+                for ref in DB.HostObjectUtils.GetBottomFaces(e):
+                    f = e.GetGeometryObjectFromReference(ref)
+                    if isinstance(f, DB.Face):
+                        self.faces.append(f)
+            except Exception:
+                self.faces = []
+
+    @property
+    def thickness_mm(self):
+        return (self.hi.Z - self.lo.Z) / MM
+
+    def bottom_at(self, x, y):
+        """Z of the slab's bottom right at (x, y), or None when the slab is not there."""
+        if not (self.lo.X <= x <= self.hi.X and self.lo.Y <= y <= self.hi.Y):
+            return None
+        if not self.faces:
+            return self.lo.Z
+        a = self.inv.OfPoint(DB.XYZ(x, y, self.hi.Z + 1.0))
+        b = self.inv.OfPoint(DB.XYZ(x, y, self.lo.Z - 1.0))
+        try:
+            line = DB.Line.CreateBound(a, b)
+        except Exception:
+            return None
+        zs = []
+        for f in self.faces:
+            arr = clr.Reference[DB.IntersectionResultArray]()
+            try:
+                res = f.Intersect(line, arr)
+            except Exception:
+                continue
+            if res == DB.SetComparisonResult.Overlap and arr.Value is not None:
+                for ir in arr.Value:
+                    zs.append(self.tr.OfPoint(ir.XYZPoint).Z)
+        return min(zs) if zs else None
+
+
+def collect_slabs(link, z_lo, z_hi):
+    """Slabs of `link` whose top is between z_lo and z_hi (host coordinates)."""
+    if link is None:
+        return []
+    ld = link.GetLinkDocument()
+    tr = link.GetTotalTransform()
+    out = []
+    for bic in (DB.BuiltInCategory.OST_Floors, DB.BuiltInCategory.OST_StructuralFoundation):
+        for e in DB.FilteredElementCollector(ld).OfCategory(bic).WhereElementIsNotElementType():
+            box = host_box(e, tr)
+            if box is None or not (z_lo <= box[1].Z <= z_hi):
+                continue
+            out.append(Slab(e, tr))
+    return out
+
+
+class Floor(object):
+    """Limits of the floor of `level`, found from the slabs of `slab_link`."""
+
+    def __init__(self, doc, level, slab_link, cfg, xy=None):
+        self.level = level
+        self.z0 = level.ProjectElevation
+        z1 = next_level_elevation(doc, level)
+        self.z1 = z1 if z1 is not None else self.z0 + 4000 * MM
+        self.below = cfg["slab_top_below_level_mm"] * MM
+        self.above = cfg["slab_top_above_level_mm"] * MM
+        self.own = collect_slabs(slab_link, self.z0 - self.below, self.z0 + self.above)
+        self.up = collect_slabs(slab_link, self.z1 - self.below, self.z1 + self.above)
+        self.xy = xy
+        self._cache = {}
+
+    def limits(self, x, y):
+        """(bottom, ceiling, no slab below, no slab above) at (x, y)."""
+        key = (round(x, 2), round(y, 2))
+        if key in self._cache:
+            return self._cache[key]
+        bottoms = [z for z in (s.bottom_at(x, y) for s in self.own) if z is not None]
+        ceilings = [z for z in (s.bottom_at(x, y) for s in self.up) if z is not None]
+        res = (min(bottoms) if bottoms else self.z0, min(ceilings) if ceilings else self.z1,
+               not bottoms, not ceilings)
+        self._cache[key] = res
+        return res
+
+    def search_box(self):
+        """Host box that holds everything that can belong to the floor."""
+        zlo = min([s.lo.Z for s in self.own] + [self.z0]) - TOL
+        zhi = self.z1 + self.above
+        x0, y0, x1, y1 = self.xy if self.xy else (-FAR, -FAR, FAR, FAR)
+        return DB.XYZ(x0, y0, zlo), DB.XYZ(x1, y1, zhi)
+
+    def classify(self, e, tr=None):
+        """None (not on this floor) or dict: kind ('in', 'edge', 'riser'), box, no_slab."""
+        box = host_box(e, tr)
+        if box is None:
+            return None
+        lo, hi = box
+        x, y = (lo.X + hi.X) / 2.0, (lo.Y + hi.Y) / 2.0
+        if self.xy and not (self.xy[0] <= x <= self.xy[2] and self.xy[1] <= y <= self.xy[3]):
+            return None
+        bottom, ceiling, no_below, no_above = self.limits(x, y)
+        overlap = min(hi.Z, ceiling) - max(lo.Z, bottom)
+        mid = (lo.Z + hi.Z) / 2.0
+        if not (overlap > INSIDE or (hi.Z - lo.Z < 2 * INSIDE and bottom <= mid <= ceiling)):
+            return None
+        out_below = lo.Z < bottom - TOL
+        out_above = hi.Z > ceiling + TOL
+        if out_below and out_above and _vertical(e):
+            kind = "riser"
+        elif out_below or out_above:
+            kind = "edge"
+        else:
+            kind = "in"
+        no_slab = (no_below and lo.Z < self.z0 + INSIDE) or (no_above and hi.Z > self.z1 - self.below)
+        return {"kind": kind, "box": box, "no_slab": no_slab}
+
+
+# --- risers ------------------------------------------------------------------------------
 
 class Riser(object):
-    def __init__(self):
-        self.ids = set()        # element id value(s) in its own document
-        self.x = self.y = 0.0   # host coordinates
-        self.zmin = self.zmax = 0.0
-        self.size = 0
-        self.system = u""
-        self.first = None       # ElementId of one of its pipes
+    def __init__(self, e, box):
+        self.id = e.Id
+        self.x = (box[0].X + box[1].X) / 2.0
+        self.y = (box[0].Y + box[1].Y) / 2.0
+        self.zmin, self.zmax = box[0].Z, box[1].Z
+        self.box = box
+        self.size = _size_mm(e)
+        self.system = system_name(e)
 
-
-def risers_among(elements, band, transform=None):
-    """Vertical pipes among `elements` that go below the band's bottom and above
-    its top (host coordinates)."""
-    z0, z1 = band
-    out = []
-    for e in elements:
-        v = _vertical(e)
-        if v is None:
-            continue
-        p = DB.XYZ(v[0], v[1], v[2])
-        q = DB.XYZ(v[0], v[1], v[3])
-        if transform is not None:
-            p, q = transform.OfPoint(p), transform.OfPoint(q)
-        zmin, zmax = min(p.Z, q.Z), max(p.Z, q.Z)
-        if zmin < z0 - RISER_TOL and zmax > z1 + RISER_TOL:   # below the floor AND above the ceiling
-            r = Riser()
-            r.ids.add(idv(e.Id))
-            r.first = e.Id
-            r.x, r.y, r.zmin, r.zmax = p.X, p.Y, zmin, zmax
-            r.size = _size_mm(e)
-            r.system = _system(e)
-            out.append(r)
-    return out
-
-
-def _with_insulation(doc, elements, keep_ids):
-    """Drop elements whose id is in keep_ids, and insulation/lining hosted by them."""
-    out = []
-    for e in elements:
-        if idv(e.Id) in keep_ids:
-            continue
-        if isinstance(e, DB.InsulationLiningBase) and idv(e.HostElementId) in keep_ids:
-            continue
-        out.append(e)
-    return out
-
-
-def floor_band(doc, level, cfg=None):
-    """(bottom, top) of the floor in host coordinates: from the bottom of its own
-    floor slab (level - floor_below_level_mm) to its ceiling (next level - slab_above_mm)."""
-    cfg = cfg or {}
-    z0 = level.ProjectElevation
-    z1 = next_level_elevation(doc, level)
-    if z1 is None:
-        z1 = z0 + 4000 * MM
-    return (z0 - cfg.get("floor_below_level_mm", 500) * MM,
-            z1 - cfg.get("slab_above_mm", 300) * MM)
-
-
-def crop_xy(view):
-    """(xmin, ymin, xmax, ymax) of the plan's crop box when it is on, else None."""
-    if not view.CropBoxActive:
-        return None
-    box = view.CropBox
-    pts = [box.Transform.OfPoint(DB.XYZ(x, y, box.Min.Z))
-           for x in (box.Min.X, box.Max.X) for y in (box.Min.Y, box.Max.Y)]
-    return (min(p.X for p in pts), min(p.Y for p in pts),
-            max(p.X for p in pts), max(p.Y for p in pts))
-
-
-def _in_band(doc, band, xy, transform=None):
-    """Model elements of `doc` whose bounding box goes into the band by more
-    than INSIDE (only touching its edge does not count)."""
-    zb, zt = band[0] + INSIDE, band[1] - INSIDE
-    x0, y0, x1, y1 = xy if xy else (-FAR, -FAR, FAR, FAR)
-    corners = [DB.XYZ(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (zb, zt)]
-    if transform is not None:
-        inv = transform.Inverse
-        corners = [inv.OfPoint(p) for p in corners]
-    outline = DB.Outline(
-        DB.XYZ(min(p.X for p in corners), min(p.Y for p in corners), min(p.Z for p in corners)),
-        DB.XYZ(max(p.X for p in corners), max(p.Y for p in corners), max(p.Z for p in corners)))
-    return [e for e in (DB.FilteredElementCollector(doc)
-                        .WherePasses(DB.BoundingBoxIntersectsFilter(outline))
-                        .WhereElementIsNotElementType())
-            if _is_model_element(e)]
-
-
-# --- what to do ------------------------------------------------------------------
-
-def plan(doc, view, workset, link, cfg=None):
-    """dict: delete (ids), borrowed (ids), copy (link ids), host_risers, link_risers,
-    kept_ids (host riser element id values), pairs (riser comparison)."""
-    band = floor_band(doc, view.GenLevel, cfg)
-    xy = crop_xy(view)
-    host, borrowed = [], []
-    for e in _in_band(doc, band, xy):
-        if e.WorksetId != workset.Id:
-            continue
-        try:
-            other = DB.WorksharingUtils.GetCheckoutStatus(doc, e.Id) == DB.CheckoutStatus.OwnedByOtherUser
-        except Exception:
-            other = False
-        (borrowed if other else host).append(e)
-    linked = _in_band(link.GetLinkDocument(), band, xy, link.GetTotalTransform())
-
-    tr = link.GetTotalTransform()
-    host_risers = risers_among(host + borrowed, band)
-    link_risers = risers_among(linked, band, tr)
-    kept = set()
-    for r in host_risers:
-        kept |= r.ids
-    skipped = set()
-    for r in link_risers:
-        skipped |= r.ids
-    delete = _with_insulation(doc, host, kept)
-    copy = _with_insulation(link.GetLinkDocument(), linked, skipped)
-    return {
-        "band": band,
-        "cropped": xy is not None,
-        "delete": [e.Id for e in delete],
-        "borrowed": [e.Id for e in borrowed],
-        "copy": [e.Id for e in copy],
-        "kept": kept,
-        "kept_count": len(host) - len(delete),
-        "skipped_count": len(linked) - len(copy),
-        "host_risers": host_risers,
-        "link_risers": link_risers,
-        "compare": compare_risers(host_risers, link_risers),
-    }
+    def text(self):
+        return (u"%s ø%d" % (self.system, self.size)) if self.size else self.system
 
 
 def compare_risers(host_risers, link_risers):
-    """[(kind, host riser or None, link riser or None, plan shift mm)];
-    kind: 'moved', 'same', 'only_host', 'only_link'."""
+    """[(kind, host riser or None, link riser or None, shift mm)];
+    kind: 'same', 'moved', 'only_host', 'only_link'."""
     out = []
     used = set()
     for h in host_risers:
@@ -284,15 +349,97 @@ def compare_risers(host_risers, link_risers):
             out.append(("only_host", h, None, None))
             continue
         used.add(best)
-        kind = "moved" if dist > MOVED else "same"
-        out.append((kind, h, link_risers[best], dist / MM))
+        out.append(("moved" if dist > MOVED else "same", h, link_risers[best], dist / MM))
     for k, l in enumerate(link_risers):
         if k not in used:
             out.append(("only_link", None, l, None))
     return out
 
 
-# --- transaction ------------------------------------------------------------------
+# --- plan -------------------------------------------------------------------------------
+
+def plan(doc, floor, workset, link):
+    """What will be done. Returns a dict (see keys below)."""
+    lo, hi = floor.search_box()
+    tr = link.GetTotalTransform()
+    ld = link.GetLinkDocument()
+
+    delete, borrowed, host_risers = [], [], []
+    for e in _candidates(doc, lo, hi):
+        if e.WorksetId != workset.Id:
+            continue
+        c = floor.classify(e)
+        if c is None:
+            continue
+        if c["kind"] == "riser":
+            host_risers.append(Riser(e, c["box"]))
+            continue
+        try:
+            other = DB.WorksharingUtils.GetCheckoutStatus(doc, e.Id) == DB.CheckoutStatus.OwnedByOtherUser
+        except Exception:
+            other = False
+        (borrowed if other else delete).append(e.Id)
+
+    copy, link_risers, edge, no_slab = [], [], [], []
+    for e in _candidates(ld, lo, hi, tr):
+        c = floor.classify(e, tr)
+        if c is None:
+            continue
+        if c["kind"] == "riser":
+            link_risers.append(Riser(e, c["box"]))
+            continue
+        copy.append(e.Id)
+        if c["kind"] == "edge":
+            edge.append((e.Id, c["box"], system_name(e)))
+        if c["no_slab"]:
+            no_slab.append((e.Id, c["box"], system_name(e)))
+
+    compare = compare_risers(host_risers, link_risers)
+    new_risers = [l for kind, h, l, d in compare if kind == "only_link"]
+    copy += [r.id for r in new_risers]
+
+    # Insulation / lining of the copied link elements goes with them.
+    copied = set(idv(i) for i in copy)
+    for i in list(copy):
+        for getter in (DB.InsulationLiningBase.GetInsulationIds, DB.InsulationLiningBase.GetLiningIds):
+            try:
+                for iid in getter(ld, i):
+                    if idv(iid) not in copied:
+                        copied.add(idv(iid))
+                        copy.append(iid)
+            except Exception:
+                pass
+
+    # Link connections that leave the copied set: these ends must be connected again.
+    open_ends = []
+    for i in copy:
+        e = ld.GetElement(i)
+        for c in _conns(e):
+            if not _physical(c):
+                continue
+            try:
+                if not c.IsConnected:
+                    continue
+                refs = list(c.AllRefs)
+            except Exception:
+                continue
+            for r in refs:
+                o = r.Owner
+                if o is None or o.Id == e.Id or isinstance(o, DB.MEPSystem) or not _physical(r):
+                    continue
+                if idv(o.Id) not in copied:
+                    open_ends.append((tr.OfPoint(c.Origin), system_name(e)))
+                    break
+
+    return {
+        "delete": delete, "borrowed": borrowed, "copy": copy,
+        "host_risers": host_risers, "link_risers": link_risers, "compare": compare,
+        "new_risers": new_risers, "edge": edge, "no_slab": no_slab, "open_ends": open_ends,
+        "transform": tr,
+    }
+
+
+# --- transactions ------------------------------------------------------------------------
 
 class _UseHostTypes(DB.IDuplicateTypeNamesHandler):
     def OnDuplicateTypeNamesFound(self, args):
@@ -337,65 +484,102 @@ def _commit(t):
     return ok, fp.errors, fp.resolved
 
 
-def _rejoin(doc, new_ids, kept_ids):
-    """Connect free ends of new elements to free ends of kept risers at the same point."""
-    targets = []
-    for i in kept_ids:
-        try:
-            e = doc.GetElement(DB.ElementId(i))
-        except Exception:
-            e = None
-        if e is None:
-            continue
-        for c in _conns(e):
-            try:
-                if c.ConnectorType != DB.ConnectorType.Logical and not c.IsConnected:
-                    targets.append((e, c))
-            except Exception:
-                pass
-    joined = 0
-    if not targets:
-        return joined
-    for i in new_ids:
+def _free_connectors(doc, ids):
+    out = []
+    for i in ids:
         e = doc.GetElement(i)
         if e is None:
             continue
         for c in _conns(e):
             try:
-                if c.ConnectorType == DB.ConnectorType.Logical or c.IsConnected:
+                if _physical(c) and not c.IsConnected:
+                    out.append((e, c))
+            except Exception:
+                pass
+    return out
+
+
+def _rejoin(doc, new_ids, kept_ids):
+    """Connect free ends of new elements to free ends of kept risers at the same point."""
+    targets = _free_connectors(doc, kept_ids)
+    joined = 0
+    if not targets:
+        return joined
+    for e, c in _free_connectors(doc, new_ids):
+        for owner, h in targets:
+            try:
+                if h.IsConnected or c.IsConnected or c.Origin.DistanceTo(h.Origin) > JOIN:
                     continue
             except Exception:
                 continue
-            for owner, h in targets:
-                if h.IsConnected or c.Origin.DistanceTo(h.Origin) > JOIN:
-                    continue
-                if isinstance(owner, DB.MEPCurve) and isinstance(e, DB.MEPCurve):
-                    continue            # two pipe ends need a fitting between them
-                try:
-                    c.ConnectTo(h)
-                    joined += 1
-                    break
-                except Exception:
-                    pass
+            if isinstance(owner, DB.MEPCurve) and isinstance(e, DB.MEPCurve):
+                continue            # two pipe ends need a fitting between them
+            try:
+                c.ConnectTo(h)
+                joined += 1
+                break
+            except Exception:
+                pass
     return joined
 
 
+def _line(e):
+    loc = e.Location
+    if isinstance(loc, DB.LocationCurve) and isinstance(loc.Curve, DB.Line):
+        return loc.Curve
+    return None
+
+
+def _duplicates(doc, new_ids):
+    """New straight MEP curves lying on an old host curve (same axis, overlapping)."""
+    new_set = set(idv(i) for i in new_ids)
+    out = []
+    for i in new_ids:
+        e = doc.GetElement(i)
+        if e is None or e.Category is None or idv(e.Category.Id) not in CURVE_CATEGORIES:
+            continue
+        ln = _line(e)
+        bb = e.get_BoundingBox(None)
+        if ln is None or bb is None:
+            continue
+        d = ln.Direction
+        a = ln.GetEndPoint(0)
+        flt = DB.BoundingBoxIntersectsFilter(DB.Outline(bb.Min, bb.Max))
+        for o in DB.FilteredElementCollector(doc).WherePasses(flt).WhereElementIsNotElementType():
+            if idv(o.Id) in new_set or o.Category is None or idv(o.Category.Id) not in CURVE_CATEGORIES:
+                continue
+            ol = _line(o)
+            if ol is None or abs(ol.Direction.DotProduct(d)) < 0.999:
+                continue
+            w = ol.GetEndPoint(0) - a
+            off = (w - d.Multiply(w.DotProduct(d))).GetLength()
+            if off > DUP_AXIS:
+                continue
+            s0 = (ol.GetEndPoint(0) - a).DotProduct(d)
+            s1 = (ol.GetEndPoint(1) - a).DotProduct(d)
+            if max(s0, s1) - INSIDE > 0 and min(s0, s1) + INSIDE < ln.Length:
+                out.append((e.Id, o.Id, (bb.Min, bb.Max), system_name(e)))
+                break
+    return out
+
+
+def start(doc):
+    """Open the transaction group of one run (one undo step)."""
+    group = DB.TransactionGroup(doc, "Copy from Link")
+    group.Start()
+    return group
+
+
 def run(doc, p, link, workset):
-    """Delete, copy, rejoin - one undo step. Returns dict: new_ids, errors, step,
-    disconnected, joined. On errors nothing is changed."""
-    res = {"new_ids": [], "errors": [], "step": None, "disconnected": 0, "joined": 0}
+    """Delete, copy, rejoin - inside an open transaction group (see start).
+    Returns dict: new_ids, errors, step, disconnected, joined,
+    unconnected [(point, system)], duplicates. On errors the caller rolls back."""
+    res = {"new_ids": [], "errors": [], "step": None, "disconnected": 0, "joined": 0,
+           "unconnected": [], "duplicates": []}
     table = doc.GetWorksetTable()
     old_active = table.GetActiveWorksetId()
     table.SetActiveWorksetId(workset.Id)
-    group = DB.TransactionGroup(doc, "Copy from Link")
-    group.Start()
     t = None
-
-    def fail(step, errors):
-        group.RollBack()
-        res.update(step=step, errors=errors or [u"Revit відхилив зміни"], new_ids=[])
-        return res
-
     try:
         if p["delete"]:
             t = DB.Transaction(doc, "Delete old")
@@ -403,15 +587,15 @@ def run(doc, p, link, workset):
             doc.Delete(List[DB.ElementId](p["delete"]))
             ok, errors, _ = _commit(t)
             if not ok:
-                return fail(u"видалення", errors)
+                res.update(step=u"видалення", errors=errors or [u"Revit не дав видалити"])
+                return res
         if p["copy"]:
             t = DB.Transaction(doc, "Copy from link")
             t.Start()
             opts = DB.CopyPasteOptions()
             opts.SetDuplicateTypeNamesHandler(_UseHostTypes())
             new_ids = list(DB.ElementTransformUtils.CopyElements(
-                link.GetLinkDocument(), List[DB.ElementId](p["copy"]), doc,
-                link.GetTotalTransform(), opts))
+                link.GetLinkDocument(), List[DB.ElementId](p["copy"]), doc, p["transform"], opts))
             for i in new_ids:
                 e = doc.GetElement(i)
                 if e is None or e.WorksetId == workset.Id:
@@ -421,24 +605,31 @@ def run(doc, p, link, workset):
                     prm.Set(idv(workset.Id))
             ok, errors, resolved = _commit(t)
             if not ok:
-                return fail(u"вставка", errors)
+                res.update(step=u"вставка", errors=errors or [u"Revit не дав вставити"])
+                return res
             res["disconnected"] = resolved
             res["new_ids"] = [i for i in new_ids if doc.GetElement(i) is not None]
-        if res["new_ids"] and p["kept"]:
+        kept = [r.id for r in p["host_risers"]]
+        if res["new_ids"] and kept:
             t = DB.Transaction(doc, "Rejoin risers")
             t.Start()
-            joined = _rejoin(doc, res["new_ids"], p["kept"])
+            joined = _rejoin(doc, res["new_ids"], kept)
             ok, errors, _ = _commit(t)
             if ok:
                 res["joined"] = joined
-        group.Assimilate()
+        # Ends that were connected in the link and are still free now.
+        free = _free_connectors(doc, res["new_ids"])
+        for point, system in p["open_ends"]:
+            for e, c in free:
+                if c.Origin.DistanceTo(point) <= JOIN and not c.IsConnected:
+                    res["unconnected"].append((point, system))
+                    break
+        res["duplicates"] = _duplicates(doc, res["new_ids"])
         return res
     except Exception as ex:
         if t is not None and t.HasStarted() and not t.HasEnded():
             t.RollBack()
-        if group.HasStarted() and not group.HasEnded():
-            group.RollBack()
-        res.update(step=u"виконання", errors=[u"%s" % ex], new_ids=[])
+        res.update(step=u"виконання", errors=[u"%s" % ex])
         return res
     finally:
         try:
@@ -447,7 +638,212 @@ def run(doc, p, link, workset):
             pass
 
 
-# --- links and worksets ----------------------------------------------------------
+# --- Copy Check boxes ---------------------------------------------------------------------
+
+def box_symbol(doc, cfg):
+    for s in DB.FilteredElementCollector(doc).OfClass(DB.FamilySymbol):
+        if s.FamilyName == cfg["box_family"]:
+            return s
+    return None
+
+
+def _cluster(items):
+    """items [(reason, lo, hi, text, element ids)] -> merged by reason when close."""
+    out = []
+    for reason, lo, hi, text, ids in items:
+        for c in out:
+            if c["reason"] != reason:
+                continue
+            if (lo.X - CLUSTER <= c["hi"].X and hi.X + CLUSTER >= c["lo"].X and
+                    lo.Y - CLUSTER <= c["hi"].Y and hi.Y + CLUSTER >= c["lo"].Y and
+                    lo.Z - CLUSTER <= c["hi"].Z and hi.Z + CLUSTER >= c["lo"].Z):
+                c["lo"] = DB.XYZ(min(c["lo"].X, lo.X), min(c["lo"].Y, lo.Y), min(c["lo"].Z, lo.Z))
+                c["hi"] = DB.XYZ(max(c["hi"].X, hi.X), max(c["hi"].Y, hi.Y), max(c["hi"].Z, hi.Z))
+                if text and text not in c["texts"]:
+                    c["texts"].append(text)
+                c["ids"] += [i for i in ids if i not in c["ids"]]
+                c["count"] += 1
+                break
+        else:
+            out.append({"reason": reason, "lo": lo, "hi": hi, "texts": [text] if text else [],
+                        "ids": list(ids), "count": 1})
+    return out
+
+
+def collect_boxes(p, res, new_ids_near):
+    """Questionable places as box dicts. new_ids_near(lo, hi) -> host ids of new elements there."""
+    items = []
+    for i, box, text in p["edge"]:
+        items.append(("edge", box[0], box[1], text, []))
+    for i, box, text in p["no_slab"]:
+        items.append(("no_slab", box[0], box[1], text, []))
+    for kind, h, l, d in p["compare"]:
+        if kind == "moved":
+            lo = DB.XYZ(min(h.box[0].X, l.box[0].X), min(h.box[0].Y, l.box[0].Y), max(h.box[0].Z, l.box[0].Z))
+            hi = DB.XYZ(max(h.box[1].X, l.box[1].X), max(h.box[1].Y, l.box[1].Y), min(h.box[1].Z, l.box[1].Z))
+            if hi.Z <= lo.Z:
+                lo, hi = DB.XYZ(lo.X, lo.Y, h.box[0].Z), DB.XYZ(hi.X, hi.Y, h.box[1].Z)
+            items.append(("riser_moved", lo, hi, u"%s, %.0f мм" % (h.text(), d), [idv(h.id)]))
+        elif kind == "only_host":
+            items.append(("riser_missing", h.box[0], h.box[1], h.text(), [idv(h.id)]))
+        elif kind == "only_link":
+            items.append(("riser_new", l.box[0], l.box[1], l.text(), new_ids_near(l.box[0], l.box[1])))
+    for point, text in res["unconnected"]:
+        items.append(("unconnected", point, point, text, new_ids_near(point, point)))
+    for new_id, old_id, box, text in res["duplicates"]:
+        items.append(("duplicate", box[0], box[1], text, [idv(new_id), idv(old_id)]))
+    return _cluster(items)
+
+
+def _workset_id(doc, name):
+    for w in DB.FilteredWorksetCollector(doc).OfKind(DB.WorksetKind.UserWorkset):
+        if w.Name == name:
+            return w.Id
+    return DB.Workset.Create(doc, name).Id
+
+
+def _level_below(levels, z):
+    below = [l for l in levels if l.ProjectElevation <= z + 1e-6]
+    if below:
+        return max(below, key=lambda l: l.ProjectElevation)
+    return min(levels, key=lambda l: l.ProjectElevation)
+
+
+def place_boxes(doc, floor, boxes, cfg):
+    """Delete old Copy Check boxes of this floor (area), place the new ones.
+    Run inside the open transaction group. Returns (placed, deleted); raises on errors."""
+    symbol = box_symbol(doc, cfg)
+    margin = cfg["box_margin_mm"] * MM
+    levels = list(DB.FilteredElementCollector(doc).OfClass(DB.Level))
+    lo, hi = floor.search_box()
+    t = DB.Transaction(doc, "Copy Check boxes")
+    t.Start()
+    try:
+        ws_id = _workset_id(doc, cfg["box_workset"])
+        old = List[DB.ElementId]()
+        for inst in DB.FilteredElementCollector(doc).OfClass(DB.FamilyInstance):
+            if inst.Symbol.FamilyName != cfg["box_family"]:
+                continue
+            bb = inst.get_BoundingBox(None)
+            if bb is None:
+                continue
+            c = (bb.Min + bb.Max) * 0.5
+            if lo.X <= c.X <= hi.X and lo.Y <= c.Y <= hi.Y and lo.Z <= c.Z <= hi.Z:
+                old.Add(inst.Id)
+        if old.Count:
+            doc.Delete(old)
+        if not symbol.IsActive:
+            symbol.Activate()
+        for n, b in enumerate(boxes):
+            bl = b["lo"] - DB.XYZ(margin, margin, margin)
+            bh = b["hi"] + DB.XYZ(margin, margin, margin)
+            centre = (bl + bh) * 0.5
+            size = bh - bl
+            level = _level_below(levels, centre.Z)
+            inst = doc.Create.NewFamilyInstance(DB.XYZ(centre.X, centre.Y, level.ProjectElevation), symbol,
+                                                level, DB.Structure.StructuralType.NonStructural)
+            inst.get_Parameter(DB.BuiltInParameter.ELEM_PARTITION_PARAM).Set(idv(ws_id))
+            inst.get_Parameter(DB.BuiltInParameter.INSTANCE_ELEVATION_PARAM).Set(centre.Z - level.ProjectElevation)
+            for name, value in ((u"Width", size.X), (u"Length", size.Y), (u"Height", size.Z)):
+                prm = inst.LookupParameter(name)
+                if prm is not None and not prm.IsReadOnly:
+                    prm.Set(value)
+            b["name"] = u"%s-%03d" % (cfg["box_mark"], n + 1)
+            b["comment"] = u"%s: %s" % (REASONS[b["reason"]], u", ".join(b["texts"][:3]))
+            if b["count"] > 1:
+                b["comment"] += u" (%d місць)" % b["count"]
+            inst.get_Parameter(DB.BuiltInParameter.ALL_MODEL_MARK).Set(b["name"])
+            inst.get_Parameter(DB.BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS).Set(b["comment"][:250])
+            b["box_id"] = idv(inst.Id)
+            b["lo"], b["hi"] = bl, bh
+    except Exception:
+        if t.HasStarted() and not t.HasEnded():
+            t.RollBack()
+        raise
+    ok, errors, _ = _commit(t)
+    if not ok:
+        raise Exception(u"; ".join(errors[:3]) or u"Revit не дав поставити куби")
+    return len(boxes), old.Count
+
+
+def new_ids_finder(doc, new_ids):
+    """Function (lo, hi) -> id values of new elements whose box touches lo..hi (+300 mm)."""
+    boxes = []
+    for i in new_ids:
+        e = doc.GetElement(i)
+        bb = e.get_BoundingBox(None) if e is not None else None
+        if bb is not None:
+            boxes.append((idv(i), bb.Min, bb.Max))
+    pad = 300 * MM
+
+    def find(lo, hi):
+        return [i for i, a, b in boxes
+                if a.X <= hi.X + pad and b.X >= lo.X - pad and a.Y <= hi.Y + pad and b.Y >= lo.Y - pad
+                and a.Z <= hi.Z + pad and b.Z >= lo.Z - pad][:50]
+    return find
+
+
+# --- results for the navigator -------------------------------------------------------------
+
+def save_results(doc, view, boxes, link_ids):
+    data = {
+        "document": doc.Title,
+        "view": view.Name,
+        "created": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "links": link_ids,
+        "current": -1,
+        "highlighted": [],
+        "boxes": [{"name": b["name"], "reason": b["reason"], "comment": b["comment"],
+                   "box_id": b["box_id"], "ids": b["ids"],
+                   "min": [b["lo"].X, b["lo"].Y, b["lo"].Z], "max": [b["hi"].X, b["hi"].Y, b["hi"].Z]}
+                  for b in boxes],
+    }
+    _write(data)
+
+
+def _write(data):
+    if not os.path.isdir(settings_file.USER_DIR):
+        os.makedirs(settings_file.USER_DIR)
+    with io.open(RESULTS_FILE, "w", encoding="utf-8") as f:
+        f.write(json.dumps(data, ensure_ascii=False, indent=1))
+
+
+def load_results():
+    if not os.path.isfile(RESULTS_FILE):
+        return None
+    with io.open(RESULTS_FILE, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def box_label(b):
+    return u"%s  %s" % (b["name"], b["comment"])
+
+
+def navigate(uidoc, step=None, index=None):
+    """Show the next / previous / given Copy Check box in the CLASH Navigator 3D view."""
+    from coordination.clash import core as gc
+    data = load_results()
+    if not data or not data.get("boxes"):
+        raise ValueError(u"Немає кубів Copy Check. Спершу запустіть «Copy from Link».")
+    if data.get("document") != uidoc.Document.Title:
+        raise ValueError(u"Останній Copy from Link робили в моделі «%s»." % data.get("document"))
+    boxes = data["boxes"]
+    if index is None:
+        index = (data.get("current", -1) + (step or 1)) % len(boxes)
+    b = boxes[index]
+    doc = uidoc.Document
+    ids = [b["box_id"]] + [i for i in b["ids"] if i != b["box_id"]]
+    ids = [i for i in ids if doc.GetElement(DB.ElementId(i)) is not None]
+    fake = {"min": b["min"], "max": b["max"],
+            "members": [{"a": {"link_id": None, "id": i}, "b": {"link_id": None, "id": i}} for i in ids]}
+    data["highlighted"] = gc.show_clash(uidoc, fake, data.get("highlighted", []), data.get("links") or [],
+                                        margin_mm=500.0)
+    data["current"] = index
+    _write(data)
+    return u"%s  (%d з %d)" % (b["name"], index + 1, len(boxes)), b["comment"]
+
+
+# --- links and worksets ----------------------------------------------------------------
 
 def loaded_links(doc):
     """[(name, link instance)] of loaded links; the name is unique."""
@@ -474,3 +870,13 @@ def workset_by_name(doc, name):
         if w.Name == name:
             return w
     return None
+
+
+def crop_xy(view):
+    """(xmin, ymin, xmax, ymax) of the plan's crop box, or None when it is off."""
+    if not view.CropBoxActive:
+        return None
+    box = view.CropBox
+    pts = [box.Transform.OfPoint(DB.XYZ(x, y, box.Min.Z))
+           for x in (box.Min.X, box.Max.X) for y in (box.Min.Y, box.Max.Y)]
+    return (min(p.X for p in pts), min(p.Y for p in pts), max(p.X for p in pts), max(p.Y for p in pts))

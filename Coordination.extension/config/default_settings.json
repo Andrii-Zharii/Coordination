@@ -148,10 +148,14 @@
   },
 
   "copy_from_link": {
-    "_comment": "Copy from Link (Links panel). The floor = from the bottom of its own floor slab to its ceiling (bottom of the slab above, which belongs to the floor above). Everything of the workset in this band (and inside the plan's crop box when it is on) is deleted and copied again from the link. A riser = a vertical pipe going below the floor's bottom AND above its ceiling: not touched.",
-    "floor_below_level_mm": 500,
-    "_floor_below_level_mm": "How deep under the plan's level its floor slab goes (slab + fill): bottom of the band = level - this.",
-    "slab_above_mm": 300,
-    "_slab_above_mm": "Thickness of the slab above (floor of the next level): top of the band (ceiling) = next level - this."
+    "_comment": "Copy from Link (Links panel). The floor = from the bottom of its own floor slabs to the bottom of the slabs of the next level (the ceiling), measured right under / over every element. Slabs (floors, foundation slabs) come from the structure link chosen in the button.",
+    "slab_top_below_level_mm": 500,
+    "slab_top_above_level_mm": 300,
+    "_slab_top": "A slab belongs to a level when its top is from slab_top_below_level_mm under the level to slab_top_above_level_mm over it (the same for the ceiling slabs around the next level).",
+    "box_family": "Copy Check",
+    "box_workset": "Clash",
+    "box_mark": "COPY",
+    "box_margin_mm": 200,
+    "_box": "Boxes of questionable places: Generic Model family box_family (instance parameters Width, Length, Height) on workset box_workset, Mark COPY-001..., the reason in Comments; box_margin_mm around the place."
   }
 }

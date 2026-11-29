@@ -110,9 +110,32 @@ Code: `lib/coordination/trays/tees.py` (logic) and `tee_ui.py` (window).
 
 | Button | What it does |
 |---|---|
-| **Copy from Link** | Open a floor plan, click. **The floor** = from the bottom of its own floor slab (level − `floor_below_level_mm`, 500) to its ceiling (next level − `slab_above_mm`, 300: the slab above belongs to the floor above), inside the crop box when it is on; settings section `copy_from_link`. 1) Deletes every old host element of the floor on workset **PL**. 2) Copies from the **PL link** everything of the floor and pastes it on workset PL. **Risers** — vertical pipes going both below the floor's bottom and above its ceiling — are not deleted and not copied; pipes in the floor slab, short vertical pipes and all fittings are re-copied. Branches copied from the link are disconnected from the link's risers and connected again to the model's risers where the ends meet. Model and link risers are compared by plan position (moved by N mm, missing in the link, new in the link) — reported, never moved. Shows the counts and asks first; one undo step; if Revit refuses, nothing is changed. The first run asks the workset and the link (remembered); **Shift+Click** to choose others. |
+| **Copy from Link** | Open a floor plan, click. Re-copies the floor's elements of workset **PL** from the **PL link**: the old ones are deleted, the link's are pasted on workset PL (one undo step; if Revit refuses, nothing is changed). |
+| **Check ◀ / Check List / Check ▶** | Previous / chosen / next **Copy Check** box of the last run in the `CLASH Navigator` 3D view (section box around it, the box and its elements selected and painted). |
 
-Code: `lib/coordination/link_copy.py`.
+**The floor** (e.g. B1) is found from the slabs of the **structure link** chosen in the button: floors and foundation
+slabs whose top is near the level (from 500 mm under it to 300 mm over it — `slab_top_below_level_mm`,
+`slab_top_above_level_mm`). Bottom of the floor = bottom of those slabs **right under each element** (200, 500 or
+1000 mm thick — as modelled); ceiling = bottom of the next level's slabs right over the element (that slab belongs
+to the floor above). Where there is no slab, the level is the limit. If the plan has a crop box on, the button asks:
+whole floor or only the crop box.
+
+**Rules**
+- Everything of workset PL that goes into the floor is deleted; everything of the link that goes into it is copied.
+- **Risers** — vertical pipes going below the floor's bottom **and** above its ceiling — are not deleted and not copied.
+  A link riser with no model riser near it is **new**: it is copied.
+- Elements crossing a floor limit on one side only are copied.
+- Branches that were connected to the link's risers are connected to the model's risers where the ends meet.
+
+**Copy Check boxes** — family `Copy Check` (Generic Model, instance parameters Width / Length / Height; make it as a
+copy of Clash Region and load it), workset **Clash**, Mark `COPY-001…`, the reason in Comments. Placed where: an element
+crosses the floor limit on one side, a connection from the link stayed free, a riser moved (model vs link), a riser
+is missing in the link, a new riser was inserted, a pasted pipe lies on an old one (duplicate), there is no slab.
+Close boxes of one reason are merged. A new run deletes the old boxes of that floor. The clash check ignores them.
+The list is in the pyRevit report and in Check List.
+
+The first run asks the workset, the network link and the structure link (remembered); **Shift+Click** to choose others.
+Settings: section `copy_from_link` of the rules file. Code: `lib/coordination/link_copy.py`.
 
 ### Sections panel
 

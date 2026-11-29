@@ -38,7 +38,7 @@ DEFAULT_LINK_CATEGORIES = (u"Walls", u"Floors", u"Structural Framing", u"Structu
                            u"Structural Foundations")
 DEFAULT_FOCUS_CATEGORIES = (u"Pipes", u"Pipe Fittings", u"Cable Trays", u"Cable Tray Fittings")
 OPENING_MARKERS = (u"שרוול", u"פתח", u"-OP")
-IGNORED_MARKERS = (u"CHANNEL DRAIN", u"EBL_LIGHT_FIX_CEIL_LED")
+IGNORED_MARKERS = (u"CHANNEL DRAIN", u"EBL_LIGHT_FIX_CEIL_LED", u"COPY CHECK")  # COPY CHECK: boxes of Copy from Link
 IGNORED_WALL_PREFIXES = (u"INT",)
 # Type names of floors that are placeholders, not structure (Revit's default "Wood Joist..." type in a concrete building).
 IGNORED_FLOOR_TYPE_MARKERS = (u"WOOD JOIST",)
