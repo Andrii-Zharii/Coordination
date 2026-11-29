@@ -7,7 +7,8 @@ THE FLOOR (e.g. B1) is found from the slabs of a chosen link (structure):
   - bottom of the floor = bottom of those slabs right under the element
     (any thickness: 200, 500, 1000 mm);
   - ceiling = bottom of the slabs of the next level right over the element
-    (that slab belongs to the floor above);
+    (that slab belongs to the floor above); the next level is the first one up
+    whose slabs are in the structure link - a stray level with no slabs is skipped;
   - where there is no slab, the level itself is the limit ("no slab" box).
 Optionally only inside the plan's crop box.
 
@@ -23,7 +24,10 @@ WHAT IS DONE (one undo step):
      by the user) on workset Clash, Mark COPY-001..., reason in Comments:
      crosses the floor limit on one side, not connected, riser moved, riser
      missing in the link, new riser inserted, duplicate, no slab.
+     A box is small: at most SPOT each way from the problem spot (where the
+     element crosses the limit), merged with its neighbours only up to MAX_BOX.
      Old boxes of this floor (and area) are deleted first.
+     View cameras and elements bigger than MAX_ELEMENT are ignored.
   6. The boxes are saved for the navigator (Previous / List / Next).
 
 Not touched: annotations and other view-specific elements, links, imports,
@@ -40,7 +44,6 @@ from pyrevit.api import DB
 from System.Collections.Generic import List
 
 from coordination import config as settings_file
-from coordination.sections.floor import next_level_elevation
 
 MM = 1 / 304.8
 VERTICAL = math.sin(math.radians(85))   # |dz| / length above this = vertical
@@ -50,7 +53,13 @@ MOVED = 5 * MM                          # host vs link riser: plan shift reporte
 MATCH = 1000 * MM                       # search radius to pair host and link risers
 JOIN = 2 * MM                           # free ends this close are connected again
 DUP_AXIS = 10 * MM                      # duplicates: axes closer than this
-CLUSTER = 1000 * MM                     # boxes of one reason closer than this are merged
+CLUSTER = 300 * MM                      # boxes of one reason closer than this are merged...
+MAX_BOX = 2000 * MM                     # ...while the merged box stays within this size
+SPOT = 500 * MM                         # a box spans at most this each way from the spot
+MAX_ELEMENT = 200000 * MM               # bigger elements (view cameras, broken families) are ignored
+MIN_STOREY = 1000 * MM                  # a level above must be at least this much higher
+CEILING_LEVELS = 4                      # how many levels above are tried for the ceiling slabs
+CEILING_SHARE = 0.25                    # their slabs must cover this share of the floor slabs
 FAR = 1.0e5                             # feet: no crop box = no limit in plan
 
 DEFAULTS = {
@@ -76,7 +85,7 @@ RESULTS_FILE = os.path.join(settings_file.USER_DIR, "copy_check.json")
 
 SKIP_CATEGORIES = set(int(c) for c in (
     DB.BuiltInCategory.OST_PipeInsulations, DB.BuiltInCategory.OST_DuctInsulations,
-    DB.BuiltInCategory.OST_DuctLinings))
+    DB.BuiltInCategory.OST_DuctLinings, DB.BuiltInCategory.OST_Cameras))
 CURVE_CATEGORIES = set(int(c) for c in (
     DB.BuiltInCategory.OST_PipeCurves, DB.BuiltInCategory.OST_DuctCurves,
     DB.BuiltInCategory.OST_Conduit, DB.BuiltInCategory.OST_CableTray))
@@ -111,7 +120,11 @@ def _is_model_element(e):
         return False                    # insulation goes with its host
     if isinstance(e, DB.FamilyInstance) and e.SuperComponent is not None:
         return False                    # nested part: goes with its parent
-    return e.get_BoundingBox(None) is not None
+    bb = e.get_BoundingBox(None)
+    if bb is None:
+        return False
+    size = bb.Max - bb.Min
+    return max(size.X, size.Y, size.Z) <= MAX_ELEMENT
 
 
 def host_box(e, tr=None):
@@ -257,20 +270,44 @@ def collect_slabs(link, z_lo, z_hi):
     return out
 
 
+def _plan_area(slabs):
+    return sum((s.hi.X - s.lo.X) * (s.hi.Y - s.lo.Y) for s in slabs)
+
+
 class Floor(object):
-    """Limits of the floor of `level`, found from the slabs of `slab_link`."""
+    """Limits of the floor of `level`, found from the slabs of `slab_link`.
+
+    The ceiling is the next level up whose slabs really are in the structure link
+    (covering at least CEILING_SHARE of this floor's slabs). A level with no slabs
+    of its own, e.g. a stray level between two floors, is skipped (`skipped`)."""
 
     def __init__(self, doc, level, slab_link, cfg, xy=None):
         self.level = level
         self.z0 = level.ProjectElevation
-        z1 = next_level_elevation(doc, level)
-        self.z1 = z1 if z1 is not None else self.z0 + 4000 * MM
         self.below = cfg["slab_top_below_level_mm"] * MM
         self.above = cfg["slab_top_above_level_mm"] * MM
         self.own = collect_slabs(slab_link, self.z0 - self.below, self.z0 + self.above)
-        self.up = collect_slabs(slab_link, self.z1 - self.below, self.z1 + self.above)
+        self.up_level, self.z1, self.up, self.skipped = self._ceiling(doc, slab_link)
         self.xy = xy
         self._cache = {}
+
+    def _ceiling(self, doc, slab_link):
+        above = sorted([l for l in DB.FilteredElementCollector(doc).OfClass(DB.Level)
+                        if l.ProjectElevation > self.z0 + MIN_STOREY], key=lambda l: l.ProjectElevation)
+        if not above:
+            return None, self.z0 + 4000 * MM, [], []
+        if slab_link is None:
+            return above[0], above[0].ProjectElevation, [], []
+        need = CEILING_SHARE * _plan_area(self.own)
+        skipped = []
+        for lvl in above[:CEILING_LEVELS]:
+            z = lvl.ProjectElevation
+            slabs = collect_slabs(slab_link, z - self.below, z + self.above)
+            if slabs and _plan_area(slabs) >= need:
+                return lvl, z, slabs, skipped
+            skipped.append(lvl)
+        z = above[0].ProjectElevation
+        return above[0], z, collect_slabs(slab_link, z - self.below, z + self.above), []
 
     def limits(self, x, y):
         """(bottom, ceiling, no slab below, no slab above) at (x, y)."""
@@ -313,8 +350,38 @@ class Floor(object):
             kind = "edge"
         else:
             kind = "in"
-        no_slab = (no_below and lo.Z < self.z0 + INSIDE) or (no_above and hi.Z > self.z1 - self.below)
-        return {"kind": kind, "box": box, "no_slab": no_slab}
+        slab_below = no_below and lo.Z < self.z0 + INSIDE
+        slab_above = no_above and hi.Z > self.z1 - self.below
+        return {"kind": kind, "box": box, "no_slab": slab_below or slab_above,
+                "edge_spot": _spot_on(e, tr, box, bottom if out_below else ceiling),
+                "slab_spot": _spot_on(e, tr, box, lo.Z if slab_below else hi.Z)}
+
+
+def _spot_on(e, tr, box, z):
+    """Point of the element at height z: where its axis meets z, or its middle at z."""
+    lo, hi = box
+    loc = e.Location
+    if isinstance(loc, DB.LocationCurve):
+        try:
+            a, b = loc.Curve.GetEndPoint(0), loc.Curve.GetEndPoint(1)
+            if tr is not None:
+                a, b = tr.OfPoint(a), tr.OfPoint(b)
+            if abs(b.Z - a.Z) > 1e-6:
+                t = max(0.0, min(1.0, (z - a.Z) / (b.Z - a.Z)))
+                return a + (b - a) * t
+            m = (a + b) * 0.5
+            return DB.XYZ(m.X, m.Y, min(max(z, lo.Z), hi.Z))
+        except Exception:
+            pass
+    return DB.XYZ((lo.X + hi.X) / 2.0, (lo.Y + hi.Y) / 2.0, min(max(z, lo.Z), hi.Z))
+
+
+def spot_box(lo, hi, spot=None):
+    """The part of lo..hi within SPOT of the spot (default: the middle) - a small box at the problem."""
+    if spot is None:
+        spot = (lo + hi) * 0.5
+    return (DB.XYZ(max(lo.X, spot.X - SPOT), max(lo.Y, spot.Y - SPOT), max(lo.Z, spot.Z - SPOT)),
+            DB.XYZ(min(hi.X, spot.X + SPOT), min(hi.Y, spot.Y + SPOT), min(hi.Z, spot.Z + SPOT)))
 
 
 # --- risers ------------------------------------------------------------------------------
@@ -391,9 +458,9 @@ def plan(doc, floor, workset, link):
             continue
         copy.append(e.Id)
         if c["kind"] == "edge":
-            edge.append((e.Id, c["box"], system_name(e)))
+            edge.append((e.Id, spot_box(c["box"][0], c["box"][1], c["edge_spot"]), system_name(e)))
         if c["no_slab"]:
-            no_slab.append((e.Id, c["box"], system_name(e)))
+            no_slab.append((e.Id, spot_box(c["box"][0], c["box"][1], c["slab_spot"]), system_name(e)))
 
     compare = compare_risers(host_risers, link_risers)
     new_risers = [l for kind, h, l, d in compare if kind == "only_link"]
@@ -655,11 +722,15 @@ def _cluster(items):
         for c in out:
             if c["reason"] != reason:
                 continue
-            if (lo.X - CLUSTER <= c["hi"].X and hi.X + CLUSTER >= c["lo"].X and
+            if not (lo.X - CLUSTER <= c["hi"].X and hi.X + CLUSTER >= c["lo"].X and
                     lo.Y - CLUSTER <= c["hi"].Y and hi.Y + CLUSTER >= c["lo"].Y and
                     lo.Z - CLUSTER <= c["hi"].Z and hi.Z + CLUSTER >= c["lo"].Z):
-                c["lo"] = DB.XYZ(min(c["lo"].X, lo.X), min(c["lo"].Y, lo.Y), min(c["lo"].Z, lo.Z))
-                c["hi"] = DB.XYZ(max(c["hi"].X, hi.X), max(c["hi"].Y, hi.Y), max(c["hi"].Z, hi.Z))
+                continue
+            mlo = DB.XYZ(min(c["lo"].X, lo.X), min(c["lo"].Y, lo.Y), min(c["lo"].Z, lo.Z))
+            mhi = DB.XYZ(max(c["hi"].X, hi.X), max(c["hi"].Y, hi.Y), max(c["hi"].Z, hi.Z))
+            size = mhi - mlo
+            if max(size.X, size.Y, size.Z) <= MAX_BOX:
+                c["lo"], c["hi"] = mlo, mhi
                 if text and text not in c["texts"]:
                     c["texts"].append(text)
                 c["ids"] += [i for i in ids if i not in c["ids"]]
@@ -684,15 +755,19 @@ def collect_boxes(p, res, new_ids_near):
             hi = DB.XYZ(max(h.box[1].X, l.box[1].X), max(h.box[1].Y, l.box[1].Y), min(h.box[1].Z, l.box[1].Z))
             if hi.Z <= lo.Z:
                 lo, hi = DB.XYZ(lo.X, lo.Y, h.box[0].Z), DB.XYZ(hi.X, hi.Y, h.box[1].Z)
+            lo, hi = spot_box(lo, hi)
             items.append(("riser_moved", lo, hi, u"%s, %.0f мм" % (h.text(), d), [idv(h.id)]))
         elif kind == "only_host":
-            items.append(("riser_missing", h.box[0], h.box[1], h.text(), [idv(h.id)]))
+            lo, hi = spot_box(h.box[0], h.box[1])
+            items.append(("riser_missing", lo, hi, h.text(), [idv(h.id)]))
         elif kind == "only_link":
-            items.append(("riser_new", l.box[0], l.box[1], l.text(), new_ids_near(l.box[0], l.box[1])))
+            lo, hi = spot_box(l.box[0], l.box[1])
+            items.append(("riser_new", lo, hi, l.text(), new_ids_near(l.box[0], l.box[1])))
     for point, text in res["unconnected"]:
         items.append(("unconnected", point, point, text, new_ids_near(point, point)))
     for new_id, old_id, box, text in res["duplicates"]:
-        items.append(("duplicate", box[0], box[1], text, [idv(new_id), idv(old_id)]))
+        lo, hi = spot_box(box[0], box[1])
+        items.append(("duplicate", lo, hi, text, [idv(new_id), idv(old_id)]))
     return _cluster(items)
 
 

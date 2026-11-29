@@ -117,8 +117,10 @@ Code: `lib/coordination/trays/tees.py` (logic) and `tee_ui.py` (window).
 slabs whose top is near the level (from 500 mm under it to 300 mm over it — `slab_top_below_level_mm`,
 `slab_top_above_level_mm`). Bottom of the floor = bottom of those slabs **right under each element** (200, 500 or
 1000 mm thick — as modelled); ceiling = bottom of the next level's slabs right over the element (that slab belongs
-to the floor above). Where there is no slab, the level is the limit. If the plan has a crop box on, the button asks:
-whole floor or only the crop box.
+to the floor above). The next level is the first one up whose slabs are in the structure link (covering at least a
+quarter of this floor's slabs): a stray level with no slabs between two floors is skipped and named in the report.
+Where there is no slab, the level is the limit. If the plan has a crop box on, the button asks: whole floor or only
+the crop box. View cameras of the link (category Cameras) and elements bigger than 200 m are ignored.
 
 **Rules**
 - Everything of workset PL that goes into the floor is deleted; everything of the link that goes into it is copied.
@@ -131,7 +133,9 @@ whole floor or only the crop box.
 copy of Clash Region and load it), workset **Clash**, Mark `COPY-001…`, the reason in Comments. Placed where: an element
 crosses the floor limit on one side, a connection from the link stayed free, a riser moved (model vs link), a riser
 is missing in the link, a new riser was inserted, a pasted pipe lies on an old one (duplicate), there is no slab.
-Close boxes of one reason are merged. A new run deletes the old boxes of that floor. The clash check ignores them.
+A box is small — at most 0.5 m each way from the problem spot (where the element crosses the limit) plus 200 mm
+margin; boxes of one reason closer than 300 mm are merged only while the result stays within 2 m. A new run deletes
+the old boxes of that floor. The clash check ignores them.
 The list is in the pyRevit report and in Check List.
 
 The first run asks the workset, the network link and the structure link (remembered); **Shift+Click** to choose others.

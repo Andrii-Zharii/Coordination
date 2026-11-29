@@ -89,10 +89,14 @@ def slabs_text(slabs):
 output.print_md(u"## Copy from Link: %s" % view.Name)
 output.print_md(u"Ворксет **%s**, мережі з лінка **%s**, плити з лінка **%s**%s." % (
     ws_name, link_name, slab_name, u", лише crop box" if xy else u", весь поверх"))
-output.print_md(u"Плити підлоги %s: %s. Плити над поверхом (стеля): %s. "
+up_name = floor.up_level.Name if floor.up_level is not None else u"—"
+output.print_md(u"Плити підлоги %s: %s. Плити над поверхом (стеля, рівень %s): %s. "
                 u"Шукаю плити з верхом від −%d до +%d мм від рівня (Rules Settings, `copy_from_link`)." % (
-                    level.Name, slabs_text(floor.own), slabs_text(floor.up),
+                    level.Name, slabs_text(floor.own), up_name, slabs_text(floor.up),
                     cfg["slab_top_below_level_mm"], cfg["slab_top_above_level_mm"]))
+if floor.skipped:
+    output.print_md(u"Пропущено рівні без плит у лінку конструкцій: %s." % u", ".join(
+        u"«%s» (%+.0f мм)" % (l.Name, l.ProjectElevation * 304.8) for l in floor.skipped))
 output.print_md(u"Видалити (старі): **%d**. Скопіювати з лінка (нові): **%d**." % (len(p["delete"]), len(p["copy"])))
 output.print_md(u"Стояки (виходять і нижче плити підлоги, і вище стелі) не чіпаються: у моделі %d, у лінку %d; "
                 u"нових стояків з лінка буде вставлено: %d." % (
@@ -107,10 +111,10 @@ if not p["delete"] and not p["copy"]:
 
 moved = len([c for c in p["compare"] if c[0] == "moved"])
 missing = len([c for c in p["compare"] if c[0] == "only_host"])
-msg = (u"Поверх %s%s\n\n1. Видалити старі елементи %s: %d\n2. Скопіювати з лінка %s: %d\n\n"
+msg = (u"Поверх %s → стеля %s%s\n\n1. Видалити старі елементи %s: %d\n2. Скопіювати з лінка %s: %d\n\n"
        u"Стояки не чіпаються (у моделі %d). Нових стояків з лінка: %d, зсунутих: %d, немає в лінку: %d.\n"
        u"Спірні місця позначаться кубами «%s»." % (
-           level.Name, u" (crop box)" if xy else u"", ws_name, len(p["delete"]), link_name, len(p["copy"]),
+           level.Name, up_name, u" (crop box)" if xy else u"", ws_name, len(p["delete"]), link_name, len(p["copy"]),
            len(p["host_risers"]), len(p["new_risers"]), moved, missing, cfg["box_family"]))
 if not floor.own or not floor.up:
     msg += u"\n\nУВАГА: плити %s не знайдено — межа взята за рівнем." % (
