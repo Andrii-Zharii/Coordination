@@ -7,7 +7,9 @@ from coordination import link_copy as L
 data = L.load_results()
 if not data or not data.get("boxes"):
     forms.alert(u"Немає кубів Copy Check. Спершу запустіть «Copy from Link».", exitscript=True)
-labels = [L.box_label(b) for b in data["boxes"]]
+doc = revit.doc
+labels = [L.box_label(b) + (u"" if L.box_exists(doc, b) else u"  [переглянуто: куб видалено]")
+          for b in data["boxes"]]
 current = data.get("current", -1)
 if 0 <= current < len(labels):
     labels[current] = u"► " + labels[current]

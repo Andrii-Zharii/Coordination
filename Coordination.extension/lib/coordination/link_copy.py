@@ -908,19 +908,41 @@ def navigate(uidoc, step=None, index=None):
     if data.get("document") != uidoc.Document.Title:
         raise ValueError(u"Останній Copy from Link робили в моделі «%s»." % data.get("document"))
     boxes = data["boxes"]
-    if index is None:
-        index = (data.get("current", -1) + (step or 1)) % len(boxes)
-    b = boxes[index]
     doc = uidoc.Document
+    if index is None:
+        # ◀ / ▶ skip the spots whose box the user has already deleted (reviewed);
+        # Check List still opens any spot by index.
+        step = step or 1
+        current = data.get("current", -1)
+        if current < 0 and step < 0:
+            current = 0
+        index = None
+        for k in range(1, len(boxes) + 1):
+            i = (current + step * k) % len(boxes)
+            if box_exists(doc, boxes[i]):
+                index = i
+                break
+        if index is None:
+            raise ValueError(u"Усі куби Copy Check уже видалені — усі місця переглянуто.\n"
+                             u"Видалені місця можна відкрити через Check List.")
+    b = boxes[index]
     ids = [b["box_id"]] + [i for i in b["ids"] if i != b["box_id"]]
     ids = [i for i in ids if doc.GetElement(DB.ElementId(i)) is not None]
     fake = {"min": b["min"], "max": b["max"],
             "members": [{"a": {"link_id": None, "id": i}, "b": {"link_id": None, "id": i}} for i in ids]}
-    data["highlighted"] = gc.show_clash(uidoc, fake, data.get("highlighted", []), data.get("links") or [],
-                                        margin_mm=500.0)
+    previous = [i for i in data.get("highlighted", []) if doc.GetElement(DB.ElementId(i)) is not None]
+    data["highlighted"] = gc.show_clash(uidoc, fake, previous, data.get("links") or [], margin_mm=500.0)
     data["current"] = index
     _write(data)
-    return u"%s  (%d з %d)" % (b["name"], index + 1, len(boxes)), b["comment"]
+    left = len([x for x in boxes if box_exists(doc, x)])
+    note = u"" if box_exists(doc, b) else u"  [куб видалено]"
+    return (u"%s  (%d з %d, лишилось кубів: %d)%s" % (b["name"], index + 1, len(boxes), left, note),
+            b["comment"])
+
+
+def box_exists(doc, b):
+    """True while the Copy Check box of this spot is still in the model (not yet reviewed)."""
+    return doc.GetElement(DB.ElementId(b["box_id"])) is not None
 
 
 # --- links and worksets ----------------------------------------------------------------

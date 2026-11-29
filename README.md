@@ -111,7 +111,7 @@ Code: `lib/coordination/trays/tees.py` (logic) and `tee_ui.py` (window).
 | Button | What it does |
 |---|---|
 | **Copy from Link** | Open a floor plan, click. Re-copies the floor's elements of workset **PL** from the **PL link**: the old ones are deleted, the link's are pasted on workset PL (one undo step; if Revit refuses, nothing is changed). |
-| **Check ◀ / Check List / Check ▶** | Previous / chosen / next **Copy Check** box of the last run in the `CLASH Navigator` 3D view (section box around it, the box and its elements selected and painted). |
+| **Check ◀ / Check List / Check ▶** | Previous / chosen / next **Copy Check** box of the last run in the `CLASH Navigator` 3D view (section box around it, the box and its elements selected and painted). Delete a box once its spot is reviewed: ◀ / ▶ skip spots whose box is deleted, Check List still opens them (marked as reviewed). |
 
 **The floor** (e.g. B1) is found from the slabs of the **structure link** chosen in the button: floors and foundation
 slabs whose top is near the level (from 500 mm under it to 300 mm over it — `slab_top_below_level_mm`,
