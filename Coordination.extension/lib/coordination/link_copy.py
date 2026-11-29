@@ -109,8 +109,8 @@ def _is_model_element(e):
     if e is None or isinstance(e, DB.ElementType):
         return False
     if isinstance(e, (DB.RevitLinkInstance, DB.ImportInstance, DB.SpatialElement,
-                      DB.Level, DB.Grid, DB.View, DB.MEPSystem)):
-        return False
+                      DB.Level, DB.Grid, DB.View, DB.MEPSystem, DB.BasePoint, DB.InternalOrigin)):
+        return False                    # base points / internal origin cannot be copied
     if e.OwnerViewId != DB.ElementId.InvalidElementId:
         return False                    # annotation / view-specific
     cat = e.Category
