@@ -141,7 +141,10 @@ except Exception as ex:
 group.Assimilate()
 
 link_ids = [L.idv(link.Id)] + ([L.idv(slab_link.Id)] if slab_link is not None else [])
-L.save_results(doc, view, boxes, link_ids)
+try:
+    L.save_results(doc, view, boxes, link_ids)
+except Exception as ex:
+    output.print_md(u"**Список кубів для навігатора не збережено:** %s" % ex)
 
 new_ids = res["new_ids"]
 if new_ids:

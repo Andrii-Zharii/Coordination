@@ -18,7 +18,7 @@ def element_id_value(element_id):
     value = getattr(element_id, "Value", None)
     if value is None:
         value = element_id.IntegerValue
-    return value
+    return int(value)
 
 
 def category_name(element):

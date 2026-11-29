@@ -83,8 +83,9 @@ CURVE_CATEGORIES = set(int(c) for c in (
 
 
 def idv(element_id):
+    """Plain Python int of an ElementId (Revit 2024+ .Value is a .NET Int64 that json cannot write)."""
     value = getattr(element_id, "Value", None)
-    return element_id.IntegerValue if value is None else value
+    return int(element_id.IntegerValue if value is None else value)
 
 
 def settings():
@@ -802,17 +803,21 @@ def save_results(doc, view, boxes, link_ids):
 
 
 def _write(data):
+    text = json.dumps(data, ensure_ascii=False, indent=1)
     if not os.path.isdir(settings_file.USER_DIR):
         os.makedirs(settings_file.USER_DIR)
     with io.open(RESULTS_FILE, "w", encoding="utf-8") as f:
-        f.write(json.dumps(data, ensure_ascii=False, indent=1))
+        f.write(u"%s" % text)
 
 
 def load_results():
     if not os.path.isfile(RESULTS_FILE):
         return None
-    with io.open(RESULTS_FILE, "r", encoding="utf-8") as f:
-        return json.load(f)
+    try:
+        with io.open(RESULTS_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except ValueError:
+        return None
 
 
 def box_label(b):

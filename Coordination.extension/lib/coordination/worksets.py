@@ -37,7 +37,7 @@ BELOW_LEVEL = mm_to_ft(300)
 
 def idv(element_id):
     value = getattr(element_id, "Value", None)
-    return element_id.IntegerValue if value is None else value
+    return int(element_id.IntegerValue if value is None else value)
 
 
 def _connectors(e):
