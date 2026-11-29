@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Відкрийте план поверху і натисніть. Видаляє з виду всі елементи на ворксеті PL, потім копіює з лінка PL усе, що видно на цьому виді, і вставляє на ворксет PL. Стояки (труби від нижче цього рівня до вище наступного) не чіпає, а порівнює з лінком. Shift+Click — вибрати інший лінк або ворксет."""
+"""Відкрийте план поверху і натисніть. Видаляє всі елементи поверху на ворксеті PL, потім копіює з лінка PL усе, що є на цьому поверсі, і вставляє на ворксет PL. Поверх — від низу його плити підлоги до стелі. Стояки (труби, що виходять і нижче, і вище) не чіпає, а порівнює з лінком. Shift+Click — вибрати інший лінк або ворксет."""
 from pyrevit import revit, DB, forms, script, EXEC_PARAMS
 from coordination import link_copy as L
+from coordination import config as settings_file
 
 doc = revit.doc
 view = revit.active_view
@@ -43,16 +44,22 @@ if EXEC_PARAMS.config_mode or workset is None or link_name not in by_name:
     script.save_config()
 
 link = by_name[link_name]
-p = L.plan(doc, view, workset, link)
+cfg = settings_file.load().get("copy_from_link", {})
+p = L.plan(doc, view, workset, link, cfg)
 level = view.GenLevel
 above = [lv for lv in DB.FilteredElementCollector(doc).OfClass(DB.Level)
          if lv.ProjectElevation > level.ProjectElevation + 1000 / 304.8]
 above = min(above, key=lambda lv: lv.ProjectElevation).Name if above else u"наступного рівня"
-rule = u"стояк — вертикальна труба, що сама йде від нижче %s до вище %s" % (level.Name, above)
+zb, zt = p["band"]
+band_text = u"від %.0f до %+.0f мм від рівня %s (низ плити підлоги %s — стеля під %s)%s" % (
+    (zb - level.ProjectElevation) * 304.8, (zt - level.ProjectElevation) * 304.8, level.Name,
+    level.Name, above, u", в межах crop box" if p["cropped"] else u"")
+rule = u"стояк — вертикальна труба, що виходить і нижче низу плити %s, і вище стелі" % level.Name
 
 output.print_md(u"## Copy from Link: %s" % view.Name)
 output.print_md(u"Ворксет **%s**, лінк **%s**." % (ws_name, link_name))
-output.print_md(u"Видалити з виду (старі): **%d**. Скопіювати з лінка (нові): **%d**." % (
+output.print_md(u"Поверх: %s. Межі — у Rules Settings, розділ `copy_from_link`." % band_text)
+output.print_md(u"Видалити з поверху (старі): **%d**. Скопіювати з лінка (нові): **%d**." % (
     len(p["delete"]), len(p["copy"])))
 output.print_md(u"Стояки не чіпаються (%s): у моделі %d стояків (%d елементів залишаться), "
                 u"у лінку %d стояків (%d елементів не копіюються). Короткі вертикальні труби "
@@ -62,8 +69,8 @@ if p["borrowed"]:
     output.print_md(u"**Зайняті іншим користувачем, не будуть видалені (%d):** %s" % (
         len(p["borrowed"]), output.linkify(p["borrowed"][:200])))
 if not p["copy"]:
-    output.print_md(u"**З лінка на цьому виді нічого не видно.** Перевірте, що лінк увімкнений "
-                    u"у Visibility/Graphics цього виду і потрапляє у view range.")
+    output.print_md(u"**У лінку на цьому поверсі нічого не знайдено.** Перевірте, що вибрано "
+                    u"правильний лінк (Shift+Click) і crop box плану.")
 
 # Risers: model vs link.
 moved = [c for c in p["compare"] if c[0] == "moved"]
@@ -91,12 +98,12 @@ else:
     output.print_md(u"Стояки моделі й лінка збігаються.")
 
 if not p["delete"] and not p["copy"]:
-    forms.alert(u"На виді немає ні елементів %s, ні видимих елементів лінка %s." % (ws_name, link_name),
+    forms.alert(u"На поверсі немає ні елементів %s, ні елементів лінка %s." % (ws_name, link_name),
                 exitscript=True)
 
-msg = (u"Вид «%s»\n\n1. Видалити старі елементи %s: %d\n2. Скопіювати з лінка %s і вставити: %d\n"
+msg = (u"Вид «%s»\nПоверх: %s\n\n1. Видалити старі елементи %s: %d\n2. Скопіювати з лінка %s і вставити: %d\n"
        u"Не чіпаються стояки: %d у моделі, %d у лінку\n(%s)." % (
-           view.Name, ws_name, len(p["delete"]), link_name, len(p["copy"]),
+           view.Name, band_text, ws_name, len(p["delete"]), link_name, len(p["copy"]),
            len(p["host_risers"]), len(p["link_risers"]), rule))
 if moved or only_host or only_link:
     msg += u"\n\nСтояки, що відрізняються від лінка: %d — дивіться звіт." % (

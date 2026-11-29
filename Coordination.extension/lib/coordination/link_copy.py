@@ -1,17 +1,21 @@
 # -*- coding: utf-8 -*-
-"""Re-copy a workset's elements on the active plan from a link.
+"""Re-copy a workset's elements of the active plan's floor from a link.
+
+The floor (band) = from the bottom of its own floor slab (level -
+floor_below_level_mm) to its ceiling (next level - slab_above_mm: the slab
+above belongs to the floor above), inside the plan's crop box when it is on.
+Settings: section "copy_from_link".
 
 1. Delete: every model element of the host on the chosen workset (PL) that
-   the active plan shows.
-2. Copy: every model element of the chosen link that the plan shows
-   (Revit's own visibility: view range, crop box, visibility/graphics),
+   goes into the band.
+2. Copy: every model element of the chosen link that goes into the band,
    pasted into the host on the same workset.
 
 Risers are left alone on both sides: not deleted in the host, not copied
 from the link. A riser = one vertical pipe (duct, conduit) that by itself
-starts below the plan's level and ends above the next level (e.g. on B1:
-from below B1 to above B0). Shorter vertical pipes, and fittings, are
-re-copied like everything else. A riser's insulation stays with it.
+goes below the floor's bottom AND above its ceiling. Shorter vertical
+pipes, pipes in the floor slab, and fittings are re-copied like everything
+else. A riser's insulation stays with it.
 
 Connections of copied elements to things that were not copied (the link's
 risers) are disconnected instead of failing, then free ends that meet a
@@ -36,6 +40,8 @@ RISER_TOL = 10 * MM                     # riser: below the level and above the n
 MOVED = 5 * MM                          # host vs link riser: plan shift reported
 MATCH = 1000 * MM                       # search radius to pair host and link risers
 JOIN = 2 * MM                           # free ends this close are connected again
+INSIDE = 20 * MM                        # an element must go this deep into the floor band
+FAR = 1.0e5                             # feet: no crop box = no limit in plan
 
 
 def idv(element_id):
@@ -140,8 +146,8 @@ class Riser(object):
 
 
 def risers_among(elements, band, transform=None):
-    """Vertical pipes among `elements` that start below the level and end above
-    the next level (host coordinates)."""
+    """Vertical pipes among `elements` that go below the band's bottom and above
+    its top (host coordinates)."""
     z0, z1 = band
     out = []
     for e in elements:
@@ -153,7 +159,7 @@ def risers_among(elements, band, transform=None):
         if transform is not None:
             p, q = transform.OfPoint(p), transform.OfPoint(q)
         zmin, zmax = min(p.Z, q.Z), max(p.Z, q.Z)
-        if zmin < z0 - RISER_TOL and zmax > z1 + RISER_TOL:
+        if zmin < z0 - RISER_TOL and zmax > z1 + RISER_TOL:   # below the floor AND above the ceiling
             r = Riser()
             r.ids.add(idv(e.Id))
             r.first = e.Id
@@ -176,29 +182,64 @@ def _with_insulation(doc, elements, keep_ids):
     return out
 
 
-def floor_band(doc, level):
+def floor_band(doc, level, cfg=None):
+    """(bottom, top) of the floor in host coordinates: from the bottom of its own
+    floor slab (level - floor_below_level_mm) to its ceiling (next level - slab_above_mm)."""
+    cfg = cfg or {}
     z0 = level.ProjectElevation
     z1 = next_level_elevation(doc, level)
-    return z0, (z1 if z1 is not None else z0 + 4000 * MM)
+    if z1 is None:
+        z1 = z0 + 4000 * MM
+    return (z0 - cfg.get("floor_below_level_mm", 500) * MM,
+            z1 - cfg.get("slab_above_mm", 300) * MM)
+
+
+def crop_xy(view):
+    """(xmin, ymin, xmax, ymax) of the plan's crop box when it is on, else None."""
+    if not view.CropBoxActive:
+        return None
+    box = view.CropBox
+    pts = [box.Transform.OfPoint(DB.XYZ(x, y, box.Min.Z))
+           for x in (box.Min.X, box.Max.X) for y in (box.Min.Y, box.Max.Y)]
+    return (min(p.X for p in pts), min(p.Y for p in pts),
+            max(p.X for p in pts), max(p.Y for p in pts))
+
+
+def _in_band(doc, band, xy, transform=None):
+    """Model elements of `doc` whose bounding box goes into the band by more
+    than INSIDE (only touching its edge does not count)."""
+    zb, zt = band[0] + INSIDE, band[1] - INSIDE
+    x0, y0, x1, y1 = xy if xy else (-FAR, -FAR, FAR, FAR)
+    corners = [DB.XYZ(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (zb, zt)]
+    if transform is not None:
+        inv = transform.Inverse
+        corners = [inv.OfPoint(p) for p in corners]
+    outline = DB.Outline(
+        DB.XYZ(min(p.X for p in corners), min(p.Y for p in corners), min(p.Z for p in corners)),
+        DB.XYZ(max(p.X for p in corners), max(p.Y for p in corners), max(p.Z for p in corners)))
+    return [e for e in (DB.FilteredElementCollector(doc)
+                        .WherePasses(DB.BoundingBoxIntersectsFilter(outline))
+                        .WhereElementIsNotElementType())
+            if _is_model_element(e)]
 
 
 # --- what to do ------------------------------------------------------------------
 
-def plan(doc, view, workset, link):
+def plan(doc, view, workset, link, cfg=None):
     """dict: delete (ids), borrowed (ids), copy (link ids), host_risers, link_risers,
     kept_ids (host riser element id values), pairs (riser comparison)."""
-    band = floor_band(doc, view.GenLevel)
+    band = floor_band(doc, view.GenLevel, cfg)
+    xy = crop_xy(view)
     host, borrowed = [], []
-    for e in DB.FilteredElementCollector(doc, view.Id).WhereElementIsNotElementType():
-        if e.WorksetId != workset.Id or not _is_model_element(e):
+    for e in _in_band(doc, band, xy):
+        if e.WorksetId != workset.Id:
             continue
         try:
             other = DB.WorksharingUtils.GetCheckoutStatus(doc, e.Id) == DB.CheckoutStatus.OwnedByOtherUser
         except Exception:
             other = False
         (borrowed if other else host).append(e)
-    linked = [e for e in DB.FilteredElementCollector(doc, view.Id, link.Id).WhereElementIsNotElementType()
-              if _is_model_element(e)]
+    linked = _in_band(link.GetLinkDocument(), band, xy, link.GetTotalTransform())
 
     tr = link.GetTotalTransform()
     host_risers = risers_among(host + borrowed, band)
@@ -212,6 +253,8 @@ def plan(doc, view, workset, link):
     delete = _with_insulation(doc, host, kept)
     copy = _with_insulation(link.GetLinkDocument(), linked, skipped)
     return {
+        "band": band,
+        "cropped": xy is not None,
         "delete": [e.Id for e in delete],
         "borrowed": [e.Id for e in borrowed],
         "copy": [e.Id for e in copy],
