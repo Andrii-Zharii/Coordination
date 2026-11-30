@@ -41,10 +41,19 @@
   },
 
   "fix_joints": {
-    "_comment": "Fix Joints (Pipes panel): re-joins orphan tees / outlets (run connectors not connected) of the current clash. Distances in mm.",
+    "_comment": "Fix Joints (Pipes panel), inside a zone (plan rectangle / 3D section box / selection). Distances in mm.",
+    "head_main_distance_mm": 150,
+    "_head": "A detached sprinkler head is joined to the pipe of its system whose axis passes within head_main_distance_mm of it in plan (none or two such pipes -> reported). The pipe stays; the head moves onto its axis, at the level of the joined heads nearby on that pipe.",
     "align_tolerance_mm": 40,
-    "_align": "An orphan fitting belongs to a pipe of its size whose axis passes within align_tolerance_mm; a sprinkler head is on the branch line when its connector is within this distance of it (the head is moved onto the line).",
-    "head_reach_mm": 1500
+    "min_nipple_mm": 10,
+    "max_raise_mm": 150,
+    "_raise": "A head whose nipple from the tee would be shorter than min_nipple_mm is raised, at most max_raise_mm. It never goes closer to the slab / beam above than the joined heads nearby (or slab_gap_mm when there are none) - lower where the slab is lower.",
+    "slab_gap_mm": 25,
+    "clash_step_mm": 25,
+    "_clash": "If the new head / pipe clashes with another network (last 'Clash у зоні' settings): tried 1-2 steps lower and 2-4 steps along the pipe, then reported.",
+    "align_offset_mm": 5,
+    "align_gap_mm": 100,
+    "_offset": "Two free ends of the same size facing each other, out of line by up to align_offset_mm and at most align_gap_mm apart: the smaller side (Move Set, up to its next bend) moves onto the other's axis and the ends are joined."
   },
 
   "sections": {
