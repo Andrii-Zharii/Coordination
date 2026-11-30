@@ -88,6 +88,10 @@ structure — *through* only when it leaves on both sides, with no end, terminal
 The thickness of the structure is measured on its solid (slabs: vertically; walls: across; beams/columns: across
 their axis). If it cannot be measured, the angle rule is used (perpendicular → through, parallel → inside).
 
+Elements of one connected MEP network are never checked against each other. A nested part of a fitting (e.g. the
+grooved couplings built into Victaulic tees and elbows) counts as its fitting, so it is not a clash with that fitting,
+its other couplings or the pipes the fitting is joined to.
+
 **Clash groups.** The check no longer hides repeated clashes; it groups them (a group never mixes kinds). Clashes join one group when
 they are between the same pair of networks (System Type; insulation counts as its pipe/duct; all cable trays
 are one network; linked elements by category) and their centres are within **1 m** — or within **4 m** when
@@ -127,7 +131,22 @@ all directions, branches of tees and taps included. Every pipe reached is compar
 
 Settings: section `move_set` of the rules file.
 
-Code: `lib/coordination/pipes/move_set.py`.
+| **Fix Joints** | Re-joins badly connected fittings of the **current clash** of the navigator (or of the selected elements). Lists what it will do and asks; one undo step; a place that fails is rolled back alone and reported. |
+
+**Fix Joints — handled cases** (sprinklers, 2026-11-30). An *orphan outlet*: a tee / mechanical-T outlet whose two run
+connectors are free, left beside the main (within `align_tolerance_mm`, 40 mm) or floating on the free end of a nipple,
+with a sprinkler head straight along its branch (up to `head_reach_mm`):
+
+- no fitting on the main there — a tee is cut into the main (family from the pipe type's routing preferences) and the head
+  moves with the orphan's offset onto the main axis (a few mm);
+- the main already has a fitting there (the orphan is a duplicate) — the branch is rebuilt from that fitting.
+
+One straight pipe of the branch size then joins the tee to the head; the orphan and the old stubs / nipples on the branch
+line are deleted. More cases are added as they come up.
+
+Settings: section `fix_joints` of the rules file.
+
+Code: `lib/coordination/pipes/move_set.py`, `joints.py`.
 
 ### Links panel
 

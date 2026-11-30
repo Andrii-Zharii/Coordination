@@ -367,11 +367,17 @@ def is_ignored(element):
 
 
 def _host_of(source, element):
-    """The pipe/duct of an insulation or lining element; the element itself otherwise."""
+    """The pipe/duct of an insulation or lining element; the outermost fitting of a nested
+    component (e.g. the grooved couplings built into Victaulic fittings); the element itself otherwise."""
     if isinstance(element, DB.InsulationLiningBase):
         host = source.doc.GetElement(element.HostElementId)
         if host is not None:
             return host
+    if isinstance(element, DB.FamilyInstance):
+        top = element
+        while top.SuperComponent is not None:
+            top = top.SuperComponent
+        return top
     return element
 
 

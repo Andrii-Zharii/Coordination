@@ -40,6 +40,13 @@
     "section_box_margin_mm": 500
   },
 
+  "fix_joints": {
+    "_comment": "Fix Joints (Pipes panel): re-joins orphan tees / outlets (run connectors not connected) of the current clash. Distances in mm.",
+    "align_tolerance_mm": 40,
+    "_align": "An orphan fitting belongs to a pipe of its size whose axis passes within align_tolerance_mm; a sprinkler head is on the branch line when its connector is within this distance of it (the head is moved onto the line).",
+    "head_reach_mm": 1500
+  },
+
   "sections": {
     "_comment": "Place Sections (vision section 4). Distances in mm.",
     "count": 30,
