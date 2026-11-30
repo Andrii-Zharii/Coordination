@@ -106,6 +106,29 @@ Cases record what the navigator shows (a group or one clash). Distances: `group_
 
 Code: `lib/coordination/trays/tees.py` (logic) and `tee_ui.py` (window).
 
+### Pipes panel
+
+| Button | What it does |
+|---|---|
+| **Move Set** | Select the pipe (duct, cable tray, conduit) you want to move, click and choose *horizontal* or *vertical* move. Everything that moves together with it is selected: pipes, fittings, accessories, branches. In a 3D view the section box is fitted around them (+0.5 m, along the pipe in plan); in other views the view zooms to them. |
+
+**Move Set rules** (team decisions 2026-11-23). From the selected pipe the connected network is followed through connectors in
+all directions, branches of tees and taps included. Every pipe reached is compared with the selected one:
+
+- *vertical move* — its slope must be the same. A riser, a 45° offset or another slope is where the network changes height:
+  that pipe stretches, so it is not selected, but the fitting before it is. A horizontal branch off a tee rises too, with
+  everything behind it, up to its own height changes.
+- *horizontal move* (left, right, forward, back — no matter) — its direction in plan must be the same. Any turn in plan,
+  a perpendicular branch or a riser stops the network there.
+- Any deviation counts, 5° or 90° alike (tolerance `angle_tolerance_deg` 0.1° for modelling noise; slopes 1 % = 0.57°).
+- Fittings and accessories move with the network. Flexible pipes and ducts stretch. Equipment stops it and is not selected.
+- Sprinkler heads, air terminals and the short drops to them (steep pipes / flex, up to `drop_max_elements` 8 elements,
+  ending only in terminals): the button asks every time whether they move too.
+
+Settings: section `move_set` of the rules file.
+
+Code: `lib/coordination/pipes/move_set.py`.
+
 ### Links panel
 
 | Button | What it does |
