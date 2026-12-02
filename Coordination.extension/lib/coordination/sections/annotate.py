@@ -339,9 +339,20 @@ def _ends(vertical, cuts, frame):
     return left, right
 
 
+def dimension_type_name(cfg, scale):
+    """The dimension type for a view at this scale: annotation.dimension_type_by_scale["50"],
+    else annotation.dimension_type."""
+    by_scale = cfg.get("dimension_type_by_scale") or {}
+    return by_scale.get(str(scale)) or cfg.get("dimension_type", "Diagonal - 2.5mm Arial RED")
+
+
 def dimension_section(doc, frame, cuts, vertical, horizontal, level, settings):
     cfg = settings["sections"]["annotation"]
-    dim_type = _dim_type(doc, cfg.get("dimension_type", "Diagonal - 2.5mm Arial RED"))
+    type_name = dimension_type_name(cfg, frame.view.Scale)
+    dim_type = _dim_type(doc, type_name)
+    if dim_type is None:
+        raise ValueError(u"У моделі немає типу розміру «%s» (масштаб 1:%d) — перевірте Rules Settings, "
+                         u"sections → annotation → dimension_type_by_scale." % (type_name, frame.view.Scale))
     floor_ref = level.GetPlaneReference()
     z_floor = level.ProjectElevation
     mep_top = max([c.z + c.height / 2.0 for c in cuts] or [z_floor + mm_to_ft(2000)])
@@ -613,7 +624,11 @@ def straighten_tags(doc, frame, settings):
 
 
 def annotate(doc, view, level, settings):
-    """Annotate one section view (inside an open transaction). Returns a summary dict."""
+    """Annotate one section view (inside an open transaction). Returns a summary dict.
+    Raises ValueError (nothing drawn) when the dimension type for the view's scale is missing."""
+    type_name = dimension_type_name(settings["sections"]["annotation"], view.Scale)
+    if _dim_type(doc, type_name) is None:
+        raise ValueError(u"у моделі немає типу розміру «%s» для масштабу 1:%d" % (type_name, view.Scale))
     frame = Frame(view)
     cuts = cut_elements(doc, frame, settings)
     vertical, horizontal = linked_faces(doc, frame, settings)

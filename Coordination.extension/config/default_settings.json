@@ -123,6 +123,8 @@
     "annotation": {
       "_comment": "Annotate Sections: dimensions and tags of what the section cuts (team rules 2026-11-22).",
       "dimension_type": "Diagonal - 2.5mm Arial RED",
+      "dimension_type_by_scale": {"50": "Diagonal -1.5mm Arial RED"},
+      "_dimension_type": "Dimension type by the section's scale (\"50\" = 1:50); other scales use dimension_type.",
       "line_style": "<Thin Lines>",
       "cross_factor": 1.2,
       "oblique_deg": 0.5,

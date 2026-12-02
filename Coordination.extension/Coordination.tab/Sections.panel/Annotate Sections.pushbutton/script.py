@@ -36,11 +36,21 @@ def level_of(view):
 
 
 rows = []
+skipped = []
 with revit.Transaction("Annotate Sections"):
     for view in views:
-        result = annotate.annotate(doc, view, level_of(view), settings)
-        rows.append([output.linkify(view.Id, view.Name), str(len(result["cuts"])),
-                     str(len(result["dimensions"])), str(len(result["tags"])), str(result["helpers"])])
+        try:
+            result = annotate.annotate(doc, view, level_of(view), settings)
+        except ValueError as error:
+            skipped.append(u"%s: %s" % (view.Name, error))
+            continue
+        rows.append([output.linkify(view.Id, view.Name), "1:%d" % view.Scale,
+                     annotate.dimension_type_name(settings["sections"]["annotation"], view.Scale),
+                     str(len(result["cuts"])), str(len(result["dimensions"])), str(len(result["tags"])),
+                     str(result["helpers"])])
 output.print_md("# Annotate Sections")
-output.print_table(table_data=rows, columns=["Section", "Cut objects", "Dimensions", "Tags", "Helper lines"])
+output.print_table(table_data=rows, columns=["Section", "Scale", "Dimension type", "Cut objects", "Dimensions",
+                                             "Tags", "Helper lines"])
+for text in skipped:
+    output.print_md(u"- **Не анотовано** %s" % text)
 output.print_md("*Placing the dimensions and tags neatly is not done yet: move them by hand for now.*")

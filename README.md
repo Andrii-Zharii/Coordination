@@ -249,7 +249,11 @@ section **cuts** (pipes, ducts, cable trays, conduits through the cut plane), no
 | Pipes (vertical) | floor → centres → ceiling, one chain per group of pipes along the section (up to 3) |
 
 A sloped pipe (cut at an angle) gets a cross of detail lines (`<Thin Lines>`, arms 1.2 × diameter) at its centre and the
-dimensions use it; cable trays and rectangular ducts get an outline of detail lines. Dimension type `Diagonal - 2.5mm Arial RED`.
+dimensions use it; cable trays and rectangular ducts get an outline of detail lines. Dimension type by the section's scale:
+`dimension_type_by_scale` (1:50 → `Diagonal -1.5mm Arial RED`), other scales `dimension_type` (`Diagonal - 2.5mm Arial RED`);
+a section whose type is missing in the model is skipped and reported (nothing drawn on it).
+Which sections: the ones selected in the Project Browser, or the open section — the button does not pick them itself, and
+running it twice on a section adds a second set.
 Tags (1:50): pipes `M_Pipe Size Inch_Type : 1.5 1 decimal`, trays `M_Cable Tray Size+Type Tag : 1.5+Service Type`,
 ducts `M_Duct Size_Type Tag : 1.5`; free leader end at the centre of the object, the leader straight down to the middle
 of the text (each tag is measured: pipe tags start their text at the insertion point). Sloped pipes: their tag families turn
