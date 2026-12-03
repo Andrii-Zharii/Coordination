@@ -104,6 +104,21 @@ def _centre_reference(element, view):
     return None
 
 
+def _insulation(doc, element):
+    """Thickness (feet) of the insulation on a pipe or duct, 0 when it has none."""
+    try:
+        ids = DB.InsulationLiningBase.GetInsulationIds(doc, element.Id)
+    except Exception:
+        return 0.0
+    best = 0.0
+    for i in ids:
+        ins = doc.GetElement(i)
+        thickness = getattr(ins, "Thickness", None) if ins is not None else None
+        if thickness:
+            best = max(best, thickness)
+    return best
+
+
 def cut_elements(doc, frame, settings):
     """MEP elements of the view whose axis passes through the cut plane inside the crop."""
     from coordination.sections.floor import cross_size
@@ -130,6 +145,9 @@ def cut_elements(doc, frame, settings):
             if not (frame.t_min <= t <= frame.t_max and frame.z_bottom <= x.Z <= frame.z_top):
                 continue
             width, height = cross_size(element)
+            insulation = _insulation(doc, element)   # the outline goes round the insulation
+            width += 2 * insulation
+            height += 2 * insulation
             round_shape = cat in ("Pipes", "Conduits") or (
                 cat == "Ducts" and element.get_Parameter(DB.BuiltInParameter.RBS_CURVE_DIAMETER_PARAM)
                 is not None and element.get_Parameter(DB.BuiltInParameter.RBS_CURVE_DIAMETER_PARAM).HasValue
@@ -296,21 +314,92 @@ def draw_helpers(doc, frame, cuts, settings):
     return count
 
 
+class _Quiet(DB.IFailuresPreprocessor):
+    """Warnings are dropped; an error rolls the transaction back (no dialog) and is remembered."""
+
+    def __init__(self):
+        self.errors = []
+
+    def PreprocessFailures(self, accessor):
+        rollback = False
+        for f in accessor.GetFailureMessages():
+            if f.GetSeverity() == DB.FailureSeverity.Warning:
+                accessor.DeleteWarning(f)
+            else:
+                self.errors.append(f.GetDescriptionText())
+                rollback = True
+        if rollback:
+            return DB.FailureProcessingResult.ProceedWithRollBack
+        return DB.FailureProcessingResult.Continue
+
+
+def in_transaction(doc, name, action):
+    """Runs action() in its own transaction. Returns (result, errors); result is None when Revit
+    rolled the transaction back (errors then say why)."""
+    t = DB.Transaction(doc, name)
+    pre = _Quiet()
+    t.Start()
+    options = t.GetFailureHandlingOptions()
+    options.SetFailuresPreprocessor(pre)
+    options.SetClearAfterRollback(True)
+    t.SetFailureHandlingOptions(options)
+    try:
+        result = action()
+    except Exception as error:
+        if t.GetStatus() == DB.TransactionStatus.Started:
+            t.RollBack()
+        return None, [str(error)]
+    status = t.Commit()
+    if status != DB.TransactionStatus.Committed:
+        return None, pre.errors or [str(status)]
+    return result, pre.errors
+
+
+def _try_dimension(doc, frame, refs, a, b, dim_type):
+    def make():
+        arr = DB.ReferenceArray()
+        for _, ref in refs:
+            arr.Append(ref)
+        return doc.Create.NewDimension(frame.view, DB.Line.CreateBound(a, b), arr, dim_type)
+    d, _ = in_transaction(doc, u"Section dimension", make)
+    return d if d is not None and d.IsValidObject else None
+
+
+DROPPED = []   # (view name, position) of references Revit refused in a dimension (reported by the button)
+
+
 def _dimension(doc, frame, refs, a, b, dim_type):
-    """refs: list of (position, reference); duplicates (same position) are dropped."""
+    """refs: list of (position, reference); duplicates (same position) are dropped. Each dimension is
+    made in its own transaction; when Revit refuses it ("references are or have become invalid"),
+    the references it refuses are found one by one and left out."""
     refs = sorted(refs, key=lambda r: r[0])
-    arr = DB.ReferenceArray()
-    last = None
-    n = 0
+    clean = []
     for pos, ref in refs:
-        if ref is None or (last is not None and abs(pos - last) < mm_to_ft(5)):
+        if ref is None or (clean and abs(pos - clean[-1][0]) < mm_to_ft(5)):
             continue
-        arr.Append(ref)
-        last = pos
-        n += 1
-    if n < 2:
+        clean.append((pos, ref))
+    if len(clean) < 2:
         return None
-    return doc.Create.NewDimension(frame.view, DB.Line.CreateBound(a, b), arr, dim_type)
+    d = _try_dimension(doc, frame, clean, a, b, dim_type)
+    if d is not None:
+        return d
+    # Revit refuses the chain (seen: the underside of a linked slab together with the level and
+    # the objects). Build it reference by reference and leave out the ones that break it.
+    current = None
+    good = [clean[0]]
+    for item in clean[1:]:
+        test = _try_dimension(doc, frame, good + [item], a, b, dim_type)
+        if test is not None:
+            if current is not None:
+                in_transaction(doc, u"Section dimension test", lambda: doc.Delete(current.Id))
+            current = test
+            good.append(item)
+        elif len(good) == 1:
+            DROPPED.append((frame.view.Name, good[0][0]))
+            good = [item]          # the first one may be the bad one: start again from this one
+        else:
+            DROPPED.append((frame.view.Name, item[0]))
+    return current
 
 
 def _dim_type(doc, name):
@@ -511,6 +600,7 @@ def tag_cuts(doc, frame, cuts, settings):
     head_dx = mm_to_ft(cfg.get("sloped_head_dx_mm", 110))
     head_dz = mm_to_ft(cfg.get("sloped_head_dz_mm", 60))
     tags = []
+    straight = []
     for c in cuts:
         cat = mep.category_name(c.element)
         symbol = types.get(cat)
@@ -535,9 +625,30 @@ def tag_cuts(doc, frame, cuts, settings):
                                            DB.TagOrientation.Horizontal, head)
             _free_leader(tag, ref, end)
             tag.TagHeadPosition = head
-            align_tag(doc, frame, tag, ref, end)
+            straight.append((tag, ref, end))
         tags.append(tag)
+    _align_all(doc, frame, straight)
     return tags
+
+
+def _align_all(doc, frame, straight):
+    """align_tag for many tags with two regenerations instead of one per tag (the model is big:
+    each regeneration takes seconds)."""
+    if not straight:
+        return
+    for tag, _, _ in straight:
+        tag.HasLeader = False
+    doc.Regenerate()
+    centres = []
+    for tag, _, _ in straight:
+        box = tag.get_BoundingBox(frame.view)
+        centres.append((frame.t_of(box.Min) + frame.t_of(box.Max)) / 2.0 if box is not None else None)
+    along = DB.XYZ(frame.along[0], frame.along[1], 0)
+    for (tag, ref, end), centre in zip(straight, centres):
+        tag.HasLeader = True
+        _free_leader(tag, ref, end)
+        if centre is not None:
+            tag.TagHeadPosition = tag.TagHeadPosition + along * (frame.t_of(end) - centre)
 
 
 def realign_straight_tags(doc, frame, max_shift_mm=400):
@@ -624,7 +735,7 @@ def straighten_tags(doc, frame, settings):
 
 
 def annotate(doc, view, level, settings):
-    """Annotate one section view (inside an open transaction). Returns a summary dict.
+    """Annotate one section view (outside a transaction: it opens its own). Returns a summary dict.
     Raises ValueError (nothing drawn) when the dimension type for the view's scale is missing."""
     type_name = dimension_type_name(settings["sections"]["annotation"], view.Scale)
     if _dim_type(doc, type_name) is None:
@@ -632,9 +743,15 @@ def annotate(doc, view, level, settings):
     frame = Frame(view)
     cuts = cut_elements(doc, frame, settings)
     vertical, horizontal = linked_faces(doc, frame, settings)
-    helpers = draw_helpers(doc, frame, cuts, settings)
+    # each step (and each dimension) in its own transaction: call outside a transaction,
+    # inside a TransactionGroup, so a dimension Revit refuses does not undo the rest
+    helpers, errors = in_transaction(doc, u"Section helper lines", lambda: draw_helpers(doc, frame, cuts, settings))
+    if helpers is None:
+        raise ValueError(u"допоміжні лінії: %s" % u"; ".join(errors))
     dims, ceiling, beams = dimension_section(doc, frame, cuts, vertical, horizontal, level, settings)
-    tags = tag_cuts(doc, frame, cuts, settings)
+    tags, errors = in_transaction(doc, u"Section tags", lambda: tag_cuts(doc, frame, cuts, settings))
+    if tags is None:
+        raise ValueError(u"марки: %s" % u"; ".join(errors))
     return {
         "view": view, "cuts": cuts, "helpers": helpers, "dimensions": dims, "tags": tags,
         "ceiling": ceiling, "beams": beams,
