@@ -362,7 +362,21 @@ def _try_dimension(doc, frame, refs, a, b, dim_type):
             arr.Append(ref)
         return doc.Create.NewDimension(frame.view, DB.Line.CreateBound(a, b), arr, dim_type)
     d, _ = in_transaction(doc, u"Section dimension", make)
-    return d if d is not None and d.IsValidObject else None
+    if d is None or not d.IsValidObject:
+        return None
+    # the dimension line must stay where it was asked for (a chain of pipes was once found up in
+    # the slab): move it back across its direction if Revit put it elsewhere
+    try:
+        line = d.Curve
+        want = a
+        off = want - line.Origin
+        off = off - line.Direction * off.DotProduct(line.Direction)
+        if off.GetLength() > mm_to_ft(1):
+            in_transaction(doc, u"Section dimension place",
+                           lambda: DB.ElementTransformUtils.MoveElement(doc, d.Id, off))
+    except Exception:
+        pass
+    return d
 
 
 DROPPED = []   # (view name, position) of references Revit refused in a dimension (reported by the button)
