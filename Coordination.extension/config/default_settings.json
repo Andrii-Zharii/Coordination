@@ -155,6 +155,19 @@
     }
   },
 
+  "plan_tags": {
+    "_comment": "Tag Plan (Sections panel): one size tag with a leader per straight run (bend to bend, same size and system) of pipes, ducts and cable trays on the active plan.",
+    "tag_types": {
+      "Pipes": ["Pipe Tags", "M_Pipe Size Inch_Type", "1.5"],
+      "Ducts": ["Duct Tags", "M_Duct Size_Insulation_Type Tag", "1.5"],
+      "Cable Trays": ["Cable Tray Tags", "M_Cable Tray Size+Type Tag", "1.5+Service Type"]
+    },
+    "skip_system_types": ["ספרינקלר"],
+    "min_run_mm": 1000,
+    "leader_lengths_mm": [6, 10, 15],
+    "_leader": "Distances from the element to the tag tried, in mm on paper (x view scale in the model)."
+  },
+
   "openings": {
     "_comment": "Place Openings (Openings panel): an opening family on the face of the linked wall / slab where a pipe passes through without an opening.",
     "workset": "Openings",

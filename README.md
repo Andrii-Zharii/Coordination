@@ -264,6 +264,14 @@ of the text (each tag is measured: pipe tags start their text at the insertion p
 the text along the pipe, so (as the team did on 00-01) the leader goes down-right to an elbow and the tag stands next to it.
 Placing dimensions and tags neatly (no overlaps) is the next step. Code: `lib/coordination/sections/annotate.py`.
 
+**Tag Plan** — open a plan (or a ceiling plan) and click. One size tag (1.5 types from `plan_tags.tag_types`) **with a
+leader** per straight *run* of pipes, ducts and cable trays: segments joined through fittings that keep the direction in
+plan, the size and the system — so a pipe with three bends gets about three or four tags. Not tagged: risers, sprinkler
+networks (`skip_system_types`), runs shorter than `min_run_mm` (1 m), runs that already have a tag (running it again only
+adds missing ones). The tag goes on the longest segment of the run; its head is tried at five points along it and at
+6 / 10 / 15 mm (on paper) on both sides, and the place that overlaps no other tag / text and the fewest elements wins.
+Tags that could not be placed fully free are listed. Code: `lib/coordination/plan_tags.py`.
+
 ## Repository layout
 
 ```
