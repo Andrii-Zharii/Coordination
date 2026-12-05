@@ -267,9 +267,12 @@ Placing dimensions and tags neatly (no overlaps) is the next step. Code: `lib/co
 **Tag Plan** — open a plan (or a ceiling plan) and click. One size tag (1.5 types from `plan_tags.tag_types`) **with a
 leader** per straight *run* of pipes, ducts and cable trays: segments joined through fittings that keep the direction in
 plan, the size and the system — so a pipe with three bends gets about three or four tags. Not tagged: risers, sprinkler
-networks (`skip_system_types`), runs shorter than `min_run_mm` (1 m), runs that already have a tag (running it again only
-adds missing ones). The tag goes on the longest segment of the run; its head is tried at five points along it and at
-6 / 10 / 15 mm (on paper) on both sides, and the place that overlaps no other tag / text and the fewest elements wins.
+networks (`skip_system_types`), runs shorter than `min_run_mm` (3 m), a run of the same system and size as a tagged run
+within `same_tag_radius_mm` (12 m) (parallel pieces, the same pipe after a jog), runs that already have a tag (running it
+again only adds missing ones). The tag goes on the longest segment of the run with a **free-end leader** straight and
+perpendicular to the element: the text box is centred on the normal through the leader end. Its place is tried at five
+points along the segment and at 6 / 10 / 15 mm (on paper) on both sides; the one that overlaps no other tag / text and
+the fewest elements wins.
 Tags that could not be placed fully free are listed. Code: `lib/coordination/plan_tags.py`.
 
 ## Repository layout

@@ -163,7 +163,9 @@
       "Cable Trays": ["Cable Tray Tags", "M_Cable Tray Size+Type Tag", "1.5+Service Type"]
     },
     "skip_system_types": ["ספרינקלר"],
-    "min_run_mm": 1000,
+    "min_run_mm": 3000,
+    "same_tag_radius_mm": 12000,
+    "_density": "Runs shorter than min_run_mm get no tag; a run of the same system and size as a tagged one within same_tag_radius_mm (between their middles) gets none either.",
     "leader_lengths_mm": [6, 10, 15],
     "_leader": "Distances from the element to the tag tried, in mm on paper (x view scale in the model)."
   },

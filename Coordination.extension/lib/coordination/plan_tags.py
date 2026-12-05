@@ -287,19 +287,33 @@ def plan(doc, view, settings):
     cfg = settings.get("plan_tags", {})
     taggable, obstacles = collect(doc, view, settings)
     done = tagged_ids(doc, view)
-    min_run = mm_to_ft(cfg.get("min_run_mm", 1000))
-    chosen, short, already = [], 0, 0
+    min_run = mm_to_ft(cfg.get("min_run_mm", 3000))
+    radius = mm_to_ft(cfg.get("same_tag_radius_mm", 12000))
+    chosen, short, already, repeated = [], 0, 0, 0
+    tagged_keys = []          # (system, size, middle) of runs that have a tag (old or new)
+    candidates = []
     for group in runs(taggable):
+        seg = max(group, key=lambda s: s.length)
+        mid = ((seg.p.X + seg.q.X) / 2.0, (seg.p.Y + seg.q.Y) / 2.0)
         if any(s.id in done for s in group):
             already += 1
+            tagged_keys.append((seg.system, seg.size, mid))
             continue
         length = sum(s.length for s in group)
         if length < min_run:
             short += 1
             continue
-        chosen.append((max(group, key=lambda s: s.length), length))
-    chosen.sort(key=lambda x: -x[1])
-    return chosen, obstacles, {"already": already, "short": short}
+        candidates.append((seg, length, mid))
+    # longest first; a run of the same system and size as one already tagged nearby is not tagged
+    # again (parallel pieces, the same pipe after a short jog): the tag nearby already says it
+    for seg, length, mid in sorted(candidates, key=lambda x: -x[1]):
+        if radius > 0 and any(k[0] == seg.system and k[1] == seg.size and
+                              math.hypot(k[2][0] - mid[0], k[2][1] - mid[1]) < radius for k in tagged_keys):
+            repeated += 1
+            continue
+        tagged_keys.append((seg.system, seg.size, mid))
+        chosen.append((seg, length))
+    return chosen, obstacles, {"already": already, "short": short, "repeated": repeated}
 
 
 def place(doc, view, chosen, obstacles, settings):
@@ -339,21 +353,25 @@ def place(doc, view, chosen, obstacles, settings):
             sizes.append((-paper(5), -paper(1), paper(5), paper(1)))
         else:
             sizes.append((bb.Min.X - head.X, bb.Min.Y - head.Y, bb.Max.X - head.X, bb.Max.Y - head.Y))
-    # 2. choose a place for each, the longest runs first
+    # 2. choose a place for each, the longest runs first. The text box is centred on the normal to
+    # the element through the leader end, so the leader is straight and perpendicular to it.
     fractions = [0.5, 0.35, 0.65, 0.2, 0.8]
     distances = [paper(d) for d in cfg.get("leader_lengths_mm", [6, 10, 15])]
     tags = []
     for (seg, tag, mid), rel in zip(made, sizes):
         best = None
         nx, ny = -seg.dir[1], seg.dir[0]
+        w, h = rel[2] - rel[0], rel[3] - rel[1]
+        rcx, rcy = (rel[0] + rel[2]) / 2.0, (rel[1] + rel[3]) / 2.0       # box centre from the head
+        half_n = abs(nx) * w / 2.0 + abs(ny) * h / 2.0                    # half the box across the element
         for f in fractions:
             end = seg.p + (seg.q - seg.p) * f
             for dist in distances:
                 for side in (1, -1):
-                    hx = end.X + nx * side * (dist + seg.half)
-                    hy = end.Y + ny * side * (dist + seg.half)
-                    box = (hx + rel[0], hy + rel[1], hx + rel[2], hy + rel[3])
-                    # keep the box off the leader's own element: shift it out along the normal
+                    reach = seg.half + dist + half_n
+                    cx, cy = end.X + nx * side * reach, end.Y + ny * side * reach
+                    hx, hy = cx - rcx, cy - rcy
+                    box = (cx - w / 2.0, cy - h / 2.0, cx + w / 2.0, cy + h / 2.0)
                     score = dist / paper(1) * 0.2 + abs(f - 0.5) * 2
                     for kind, item in grid.near(*box):
                         if kind == "box":

@@ -21,9 +21,10 @@ if not chosen:
 counts = {}
 for seg, _ in chosen:
     counts[seg.cat] = counts.get(seg.cat, 0) + 1
-message = u"План «%s» (1:%d): поставити %d марок?\n\n%s\n\nДілянки з маркою вже: %d (пропущено). Коротші за %d мм: %d." % (
+message = (u"План «%s» (1:%d): поставити %d марок?\n\n%s\n\nПропущено: з маркою вже %d; коротші за %d мм %d; "
+           u"та сама система й розмір, що й марка поруч, %d.") % (
     view.Name, view.Scale, len(chosen), u"\n".join(u"%s: %d" % kv for kv in sorted(counts.items())),
-    info["already"], settings.get("plan_tags", {}).get("min_run_mm", 1000), info["short"])
+    info["already"], settings.get("plan_tags", {}).get("min_run_mm", 3000), info["short"], info.get("repeated", 0))
 if not forms.alert(message, yes=True, no=True):
     script.exit()
 
