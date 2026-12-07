@@ -275,6 +275,15 @@ points along the segment and at 6 / 10 / 15 mm (on paper) on both sides; the one
 the fewest elements wins.
 Tags that could not be placed fully free are listed. Code: `lib/coordination/plan_tags.py`.
 
+**Sheet Layout** — open a sheet, select viewports on it (nothing selected = all sections of the sheet) and click. They go
+in rows left to right **by view name** (00-01, 00-02, …), starting at the top-left of the title block (`margin_mm`
+inside it), each `gap_mm` (5 mm) from the next counting its title; a row ends at the title block's right side or before
+another viewport / schedule of the sheet and the next row starts under it. In a row the view frames stand on one line.
+Each title starts at the frame's left side and its **line is as long as the view is wide**; all titles get the same
+height under the frame. Detail numbers follow the order (1, 2, …, skipping numbers other viewports of the sheet hold;
+`renumber_detail_numbers`). Views that do not fit in the title block are listed. Settings: `sheet_layout`. Code:
+`lib/coordination/sheet_layout.py`.
+
 ## Repository layout
 
 ```

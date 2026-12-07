@@ -170,6 +170,14 @@
     "_leader": "Distances from the element to the tag tried, in mm on paper (x view scale in the model)."
   },
 
+  "sheet_layout": {
+    "_comment": "Sheet Layout (Sections panel): the selected viewports (none selected = all sections of the sheet) in rows by view name, left to right from the top-left of the title block. Distances in mm on the sheet.",
+    "gap_mm": 5,
+    "margin_mm": 25,
+    "_margin": "The rows stay margin_mm inside the title block; a row ends at its right side or before another viewport / schedule.",
+    "renumber_detail_numbers": true
+  },
+
   "openings": {
     "_comment": "Place Openings (Openings panel): an opening family on the face of the linked wall / slab where a pipe passes through without an opening.",
     "workset": "Openings",
