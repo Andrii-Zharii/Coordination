@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """Sheet Layout: viewports in rows, tight, with title lines as wide as the view.
 
+Views selected in the Project Browser are put on the open sheet first (with
+the viewport type most viewports of the sheet have, or sheet_layout.viewport_type).
 The chosen viewports go left to right in order of their view names (00-01,
 00-02, ...), a gap_mm apart, starting at the top-left corner of the title block
 (margin_mm inside it). A row ends at the title block's right side or before
@@ -48,15 +50,84 @@ def settings_of(settings):
             "renumber": s.get("renumber_detail_numbers", True)}
 
 
-def chosen_viewports(doc, sheet, selected_ids):
-    """Selected viewports on the sheet; none selected -> all section viewports on it."""
-    on_sheet = [doc.GetElement(i) for i in sheet.GetAllViewports()]
-    picked = set(int(i.Value) for i in selected_ids)
-    chosen = [vp for vp in on_sheet if int(vp.Id.Value) in picked]
-    if not chosen:
-        chosen = [vp for vp in on_sheet if doc.GetElement(vp.ViewId).ViewType == DB.ViewType.Section]
-    chosen.sort(key=lambda vp: _natural(doc.GetElement(vp.ViewId).Name))
-    return chosen
+def view_name(doc, vp):
+    return doc.GetElement(vp.ViewId).Name
+
+
+def choose(doc, sheet, selected_ids):
+    """What to lay out, from the selection (viewports on the sheet and / or views in the Project Browser).
+
+    Returns (viewports, to_add, elsewhere): viewports of the sheet to arrange; views
+    to put on the sheet first; [(view, sheet number)] of views that cannot be put on it
+    (already on another sheet). Nothing selected -> all section viewports of the sheet.
+    """
+    on_sheet = dict((int(doc.GetElement(i).ViewId.Value), doc.GetElement(i)) for i in sheet.GetAllViewports())
+    sheet_of = {}
+    for vp in DB.FilteredElementCollector(doc).OfClass(DB.Viewport):
+        sheet_of[int(vp.ViewId.Value)] = doc.GetElement(vp.SheetId)
+    viewports, to_add, elsewhere, seen = [], [], [], set()
+    for element_id in selected_ids:
+        e = doc.GetElement(element_id)
+        if isinstance(e, DB.Viewport) and e.SheetId == sheet.Id:
+            view_id = int(e.ViewId.Value)
+        elif isinstance(e, DB.View) and not isinstance(e, DB.ViewSheet) and not e.IsTemplate:
+            view_id = int(e.Id.Value)
+        else:
+            continue
+        if view_id in seen:
+            continue
+        seen.add(view_id)
+        if view_id in on_sheet:
+            viewports.append(on_sheet[view_id])
+        elif DB.Viewport.CanAddViewToSheet(doc, sheet.Id, DB.ElementId(view_id)):
+            to_add.append(doc.GetElement(DB.ElementId(view_id)))
+        else:
+            other = sheet_of.get(view_id)
+            elsewhere.append((doc.GetElement(DB.ElementId(view_id)), other.SheetNumber if other else u"?"))
+    if not seen:
+        viewports = [vp for vp in on_sheet.values() if doc.GetElement(vp.ViewId).ViewType == DB.ViewType.Section]
+    to_add.sort(key=lambda v: _natural(v.Name))
+    elsewhere.sort(key=lambda p: _natural(p[0].Name))
+    return viewports, to_add, elsewhere
+
+
+def _viewport_type(doc, sheet, settings):
+    """The viewport type for new viewports: sheet_layout.viewport_type if set, else the one
+    most viewports of this sheet have, else the one most section viewports of the model have."""
+    wanted = settings.get("sheet_layout", {}).get("viewport_type")
+    on_sheet, sections = {}, {}
+    for vp in DB.FilteredElementCollector(doc).OfClass(DB.Viewport):
+        type_id = vp.GetTypeId()
+        if wanted:
+            t = doc.GetElement(type_id)
+            if t is not None and t.get_Parameter(DB.BuiltInParameter.SYMBOL_NAME_PARAM).AsString() == wanted:
+                return type_id
+        key = int(type_id.Value)
+        if vp.SheetId == sheet.Id:
+            on_sheet[key] = on_sheet.get(key, 0) + 1
+        view = doc.GetElement(vp.ViewId)
+        if view is not None and view.ViewType == DB.ViewType.Section:
+            sections[key] = sections.get(key, 0) + 1
+    counts = on_sheet or sections
+    if not counts:
+        return None
+    return DB.ElementId(max(sorted(counts), key=lambda k: counts[k]))
+
+
+def add_views(doc, sheet, views, settings):
+    """Put the views on the sheet (anywhere: arrange() places them). Call inside a transaction."""
+    blocks = DB.FilteredElementCollector(doc, sheet.Id).OfCategory(DB.BuiltInCategory.OST_TitleBlocks).ToElements()
+    bb = blocks[0].get_BoundingBox(sheet) if blocks else None
+    point = (bb.Min + bb.Max) * 0.5 if bb else DB.XYZ(0, 0, 0)
+    type_id = _viewport_type(doc, sheet, settings)
+    added = []
+    for view in views:
+        vp = DB.Viewport.Create(doc, sheet.Id, view.Id, point)
+        if type_id is not None and vp.GetTypeId() != type_id:
+            vp.ChangeTypeId(type_id)
+        added.append(vp)
+    doc.Regenerate()
+    return added
 
 
 def _area(doc, sheet, margin):
@@ -151,6 +222,7 @@ def arrange(doc, sheet, chosen, settings):
     """
     cfg = settings_of(settings)
     gap = cfg["gap"]
+    chosen = sorted(chosen, key=lambda vp: _natural(view_name(doc, vp)))
     chosen_ids = set(int(vp.Id.Value) for vp in chosen)
     obstacles = _obstacles(doc, sheet, chosen_ids)
     _set_titles(doc, chosen, cfg["title_gap"])

@@ -275,7 +275,10 @@ points along the segment and at 6 / 10 / 15 mm (on paper) on both sides; the one
 the fewest elements wins.
 Tags that could not be placed fully free are listed. Code: `lib/coordination/plan_tags.py`.
 
-**Sheet Layout** — open a sheet, select viewports on it (nothing selected = all sections of the sheet) and click. They go
+**Sheet Layout** — open a sheet, select viewports on it and / or views in the Project Browser (nothing selected = all
+sections of the sheet) and click. Views selected in the Project Browser are **put on the sheet** first, with the
+viewport type most viewports of the sheet have (or `viewport_type`); views already on another sheet are skipped and
+listed. Then they go
 in rows left to right **by view name** (00-01, 00-02, …), starting at the top-left of the title block (`margin_mm`
 inside it), each `gap_mm` (5 mm) from the next counting its title; a row ends at the title block's right side or before
 another viewport / schedule of the sheet and the next row starts under it. In a row the view frames stand on one line.
