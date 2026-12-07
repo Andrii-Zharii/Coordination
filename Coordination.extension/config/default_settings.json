@@ -173,7 +173,11 @@
   "sheet_layout": {
     "_comment": "Sheet Layout (Sections panel): the selected viewports (none selected = all sections of the sheet) in rows by view name, left to right from the top-left of the title block. Distances in mm on the sheet.",
     "gap_mm": 5,
+    "row_gap_mm": 5,
+    "_gaps": "Defaults of the dialog (it remembers the last values in %APPDATA%/Coordination/sheet_layout_last.json).",
     "margin_mm": 25,
+    "title_block_width_parameter": "L",
+    "_width": "With a number of rows given, the title block's width parameter is set so the sheet ends margin_mm left of the rows (they stand just left of the other viewports).",
     "_margin": "The rows stay margin_mm inside the title block; a row ends at its right side or before another viewport / schedule.",
     "title_gap_mm": 2,
     "_title": "Each title (detail number + line) spans its view frame and stands title_gap_mm under it.",

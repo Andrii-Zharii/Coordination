@@ -4,13 +4,15 @@
 Views selected in the Project Browser are put on the open sheet first (with
 the viewport type most viewports of the sheet have, or sheet_layout.viewport_type).
 The chosen viewports go left to right in order of their view names (00-01,
-00-02, ...), a gap_mm apart, starting at the top-left corner of the title block
-(margin_mm inside it). A row ends at the title block's right side or before
-another viewport / schedule on the sheet, the next row starts under it. In a
-row the view frames stand on one line, so their titles are in one line too.
-The title of each one starts at the left side of the view frame and its line
-is as long as the frame is wide; it stands title_gap_mm under the frame. Detail numbers follow the order (1, 2, ...,
-skipping numbers held by other viewports on the sheet).
+00-02, ...), a gap apart (rows a row gap apart), from the top-left corner of the
+title block (margin_mm inside it). Either a row ends at the title block's right
+side or before another viewport / schedule on the sheet, or the views are split
+into a given number of rows (the widest as narrow as possible) and the title
+block's width parameter (L) is set so the sheet ends margin_mm left of them,
+the rows standing just left of the other viewports. In a row the view frames
+stand on one line and the row is as tall as it needs. The title of each view
+(number + line) spans its frame, title_gap_mm under it. Detail numbers follow
+the order (1, 2, ..., skipping numbers held by other viewports on the sheet).
 """
 import re
 
@@ -45,9 +47,10 @@ class Box(object):
 
 def settings_of(settings):
     s = settings.get("sheet_layout", {})
-    return {"gap": s.get("gap_mm", 5) / MM, "margin": s.get("margin_mm", 25) / MM,
-            "title_gap": s.get("title_gap_mm", 2) / MM,
-            "renumber": s.get("renumber_detail_numbers", True)}
+    return {"gap": s.get("gap_mm", 5) / MM, "row_gap": s.get("row_gap_mm", s.get("gap_mm", 5)) / MM,
+            "margin": s.get("margin_mm", 25) / MM, "title_gap": s.get("title_gap_mm", 2) / MM,
+            "renumber": s.get("renumber_detail_numbers", True),
+            "width_parameter": s.get("title_block_width_parameter", "L")}
 
 
 def view_name(doc, vp):
@@ -214,69 +217,157 @@ def _renumber(doc, sheet, chosen):
         vp.get_Parameter(DB.BuiltInParameter.VIEWPORT_DETAIL_NUMBER).Set(str(n))
 
 
-def arrange(doc, sheet, chosen, settings):
+
+def _row_layout(row, x0, top, gap, obstacles, x_limit):
+    """x of each item of one row starting at x0, stepping over obstacles.
+
+    Frames stand on one line under top (the row is as tall as it needs). Returns
+    (xs, base, height), or None when the row does not fit before x_limit.
+    """
+    above = max(rel.y1 for _, _, rel in row)
+    below = -min(rel.y0 for _, _, rel in row)
+    base = top - above
+    xs, x = [], x0
+    for _, _, rel in row:
+        width = rel.x1 - rel.x0
+        while True:
+            blocker = [o for o in obstacles if Box(x, base - below, x + width, top).hits(o, gap)]
+            if not blocker:
+                break
+            x = max(o.x1 for o in blocker) + gap
+        if x + width > x_limit + 1e-6 and (xs or x > x0 + 1e-6):
+            return None
+        xs.append(x)
+        x += width + gap
+    return xs, base, above + below
+
+
+def _put(item, x, base):
+    vp, frame, rel = item
+    vp.SetBoxCenter(vp.GetBoxCenter() + DB.XYZ((x - rel.x0) - frame.x0, base - frame.y0, 0))
+
+
+def _split(items, rows, gap):
+    """Consecutive items into at most `rows` rows, the widest row as narrow as possible."""
+    widths = [rel.x1 - rel.x0 for _, _, rel in items]
+
+    def greedy(limit):
+        groups, current, used = [], [], 0.0
+        for item, w in zip(items, widths):
+            need = w if not current else used + gap + w
+            if current and need > limit + 1e-9:
+                groups.append(current)
+                current, need = [], w
+            current.append(item)
+            used = need
+        if current:
+            groups.append(current)
+        return groups
+
+    lo, hi = max(widths), sum(widths) + gap * (len(widths) - 1)
+    for _ in range(60):
+        mid = (lo + hi) / 2.0
+        if len(greedy(mid)) <= rows:
+            hi = mid
+        else:
+            lo = mid
+    return greedy(hi)
+
+
+def _width_parameter(doc, sheet, name):
+    for tb in DB.FilteredElementCollector(doc, sheet.Id).OfCategory(DB.BuiltInCategory.OST_TitleBlocks):
+        p = tb.LookupParameter(name) if name else None
+        if p is not None and not p.IsReadOnly and p.StorageType == DB.StorageType.Double:
+            return tb, p
+    return None, None
+
+
+def arrange(doc, sheet, chosen, settings, gap=None, row_gap=None, rows=0, fit_width=False):
     """Lay the chosen viewports out in rows. Call inside a transaction.
 
-    Returns (rows, outside): the number of rows and the viewports that ended up
-    below the title block.
+    rows = 0: rows fill the title block's width (stepping over other viewports).
+    rows = N: the views are split into N rows (the widest as narrow as possible);
+    with fit_width the title block's width parameter is set so the sheet ends
+    margin_mm left of them, the rows standing just left of the other viewports.
+
+    Returns a dict: rows, outside (viewports under the title block), overlaps
+    (viewports on other things of the sheet), width (old, new) of the title block
+    in mm or None.
     """
     cfg = settings_of(settings)
-    gap = cfg["gap"]
+    gap = cfg["gap"] if gap is None else gap
+    row_gap = cfg["row_gap"] if row_gap is None else row_gap
     chosen = sorted(chosen, key=lambda vp: _natural(view_name(doc, vp)))
     chosen_ids = set(int(vp.Id.Value) for vp in chosen)
     obstacles = _obstacles(doc, sheet, chosen_ids)
     _set_titles(doc, chosen, cfg["title_gap"])
     items = _footprints(chosen)
+    result = {"rows": 0, "outside": [], "overlaps": [], "width": None}
 
     area = _area(doc, sheet, cfg["margin"])
     if area is None:
-        frames = [f for _, f, _ in items]
-        area = reduce(lambda p, q: p.union(q), frames)
-        area = Box(area.x0, area.y0 - 1e6, area.x0 + max(area.x1 - area.x0, sum(f.x1 - f.x0 for f in frames) / 3.0), area.y1)
+        frames = reduce(lambda p, q: p.union(q), [f for _, f, _ in items])
+        area = Box(frames.x0, frames.y0 - 1e6, frames.x0 + sum(f.x1 - f.x0 for _, f, _ in items) / 3.0, frames.y1)
 
-    # One pitch for every row: the tallest frame + its title; frames stand on one line.
-    above = max(f.y1 for _, _, f in items)
-    below = -min(f.y0 for _, _, f in items)
-    pitch = above + below
-
-    rows, outside = 0, []
-    top = area.y1
-    i = 0
-    while i < len(items):
-        rows += 1
-        base = top - above  # frames stand on this line
-        x = area.x0
-        placed_in_row = 0
+    placed = []   # (item, x, base, height)
+    if rows and rows > 0:
+        groups = _split(items, rows, gap)
+        widths = [sum(rel.x1 - rel.x0 for _, _, rel in g) + gap * (len(g) - 1) for g in groups]
+        heights = [max(rel.y1 for _, _, rel in g) - min(rel.y0 for _, _, rel in g) for g in groups]
+        block_w = max(widths)
+        block_h = sum(heights) + row_gap * (len(groups) - 1)
+        left = area.x0
+        tb, param = _width_parameter(doc, sheet, cfg["width_parameter"]) if fit_width else (None, None)
+        if param is not None:
+            band = Box(area.x0 - 1e6, area.y1 - block_h, area.x1, area.y1)
+            right = min([o.x0 for o in obstacles if o.y0 < band.y1 and band.y0 < o.y1] + [area.x1 + gap])
+            left = right - gap - block_w
+            old = param.AsDouble()
+            new = old - ((left - cfg["margin"]) - (area.x0 - cfg["margin"]))
+            if new > 0 and abs(new - old) > 0.5 / MM:
+                param.Set(new)
+                doc.Regenerate()
+                result["width"] = (old * MM, new * MM)
+        top = area.y1
+        for group, height in zip(groups, heights):
+            laid = _row_layout(group, left, top, gap, [], 1e9)
+            xs, base, _ = laid
+            for item, x in zip(group, xs):
+                placed.append((item, x, base, height))
+            top -= height + row_gap
+        result["rows"] = len(groups)
+    else:
+        top, i = area.y1, 0
         while i < len(items):
-            vp, frame, rel = items[i]
-            width = rel.x1 - rel.x0
-            spot = None
-            while True:
-                cand = Box(x, base - below, x + width, top)
-                if cand.x1 > area.x1 and placed_in_row:
+            j = i + 1
+            laid = _row_layout(items[i:j], area.x0, top, gap, obstacles, area.x1)
+            if laid is None:   # even one view does not fit here: go down past what blocks it
+                vp, frame, rel = items[i]
+                top -= (rel.y1 - rel.y0) + row_gap
+                if top < area.y0 - 1e5 / MM:
                     break
-                blocker = [o for o in obstacles if cand.hits(o, gap)]
-                if not blocker:
-                    spot = cand
+                continue
+            while j < len(items):
+                more = _row_layout(items[i:j + 1], area.x0, top, gap, obstacles, area.x1)
+                if more is None:
                     break
-                x = max(o.x1 for o in blocker) + gap
-                if x + width > area.x1:
-                    break
-            if spot is None:
-                break  # next row (a row blocked over its whole width stays empty)
-            # frame's bottom-left goes to (spot.x0 - rel.x0, base)
-            dx = (spot.x0 - rel.x0) - frame.x0
-            dy = base - frame.y0
-            vp.SetBoxCenter(vp.GetBoxCenter() + DB.XYZ(dx, dy, 0))
-            if base - below < area.y0:
-                outside.append(vp)
-            x = spot.x1 + gap
-            placed_in_row += 1
-            i += 1
-        top -= pitch + gap
-        if rows > 500:
-            outside.extend(vp for vp, _, _ in items[i:])
-            break
+                laid, j = more, j + 1
+            xs, base, height = laid
+            for item, x in zip(items[i:j], xs):
+                placed.append((item, x, base, height))
+            top -= height + row_gap
+            i = j
+            result["rows"] += 1
+        result["outside"].extend(vp for vp, _, _ in items[i:])
+
+    for item, x, base, height in placed:
+        _put(item, x, base)
+        vp, _, rel = item
+        box = Box(x, base + rel.y0, x + rel.x1 - rel.x0, base + rel.y1)
+        if box.y0 < area.y0 - 1e-6:
+            result["outside"].append(vp)
+        elif any(box.hits(o, 0) for o in obstacles):
+            result["overlaps"].append(vp)
     if cfg["renumber"]:
         _renumber(doc, sheet, chosen)
-    return rows, outside
+    return result

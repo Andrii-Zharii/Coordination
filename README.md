@@ -278,7 +278,10 @@ Tags that could not be placed fully free are listed. Code: `lib/coordination/pla
 **Sheet Layout** — open a sheet, select viewports on it and / or views in the Project Browser (nothing selected = all
 sections of the sheet) and click. Views selected in the Project Browser are **put on the sheet** first, with the
 viewport type most viewports of the sheet have (or `viewport_type`); views already on another sheet are skipped and
-listed. Then they go
+listed. A dialog asks for the **gap between views**, the **gap between rows** (mm) and the **number of rows**; it
+remembers the last values. With a number of rows the views are split into that many rows (the widest as narrow as
+possible) and, if ticked, the title block's width parameter (`title_block_width_parameter`, `L`) is set so the sheet
+ends `margin_mm` left of the rows, which stand just left of the other viewports (e.g. the plan). With 0 rows they go
 in rows left to right **by view name** (00-01, 00-02, …), starting at the top-left of the title block (`margin_mm`
 inside it), each `gap_mm` (5 mm) from the next counting its title; a row ends at the title block's right side or before
 another viewport / schedule of the sheet and the next row starts under it. In a row the view frames stand on one line.
