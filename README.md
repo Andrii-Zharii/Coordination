@@ -279,8 +279,8 @@ Tags that could not be placed fully free are listed. Code: `lib/coordination/pla
 in rows left to right **by view name** (00-01, 00-02, …), starting at the top-left of the title block (`margin_mm`
 inside it), each `gap_mm` (5 mm) from the next counting its title; a row ends at the title block's right side or before
 another viewport / schedule of the sheet and the next row starts under it. In a row the view frames stand on one line.
-Each title starts at the frame's left side and its **line is as long as the view is wide**; all titles get the same
-height under the frame. Detail numbers follow the order (1, 2, …, skipping numbers other viewports of the sheet hold;
+Each title (detail number + line) **spans the view frame exactly** and stands `title_gap_mm` (2 mm) under it, so it
+covers nothing in the view. Detail numbers follow the order (1, 2, …, skipping numbers other viewports of the sheet hold;
 `renumber_detail_numbers`). Views that do not fit in the title block are listed. Settings: `sheet_layout`. Code:
 `lib/coordination/sheet_layout.py`.
 

@@ -7,7 +7,7 @@ The chosen viewports go left to right in order of their view names (00-01,
 another viewport / schedule on the sheet, the next row starts under it. In a
 row the view frames stand on one line, so their titles are in one line too.
 The title of each one starts at the left side of the view frame and its line
-is as long as the frame is wide. Detail numbers follow the order (1, 2, ...,
+is as long as the frame is wide; it stands title_gap_mm under the frame. Detail numbers follow the order (1, 2, ...,
 skipping numbers held by other viewports on the sheet).
 """
 import re
@@ -44,6 +44,7 @@ class Box(object):
 def settings_of(settings):
     s = settings.get("sheet_layout", {})
     return {"gap": s.get("gap_mm", 5) / MM, "margin": s.get("margin_mm", 25) / MM,
+            "title_gap": s.get("title_gap_mm", 2) / MM,
             "renumber": s.get("renumber_detail_numbers", True)}
 
 
@@ -88,29 +89,25 @@ def _obstacles(doc, sheet, chosen_ids):
     return found
 
 
-def _set_titles(doc, chosen):
-    """Title starts at the frame's left side, its line as long as the frame is wide.
+def _set_titles(doc, chosen, title_gap):
+    """The whole title (number + line) spans the frame, title_gap under it.
 
-    All titles get the same height under the frame: the one most of them have.
+    The title family's detail number sticks out left of its origin and its text
+    above it: measured once with offset 0, then the title is shifted right by the
+    overhang (the line shortened by as much) and down to title_gap under the frame.
     """
-    heights = {}
-    for vp in chosen:
-        key = round(vp.LabelOffset.Y * MM)
-        heights[key] = heights.get(key, 0) + 1
-    y = max(sorted(heights), key=lambda k: heights[k]) / MM
     for vp in chosen:
         o = vp.GetBoxOutline()
-        vp.LabelOffset = DB.XYZ(0, y, 0)
+        vp.LabelOffset = DB.XYZ(0, 0, 0)
         vp.LabelLineLength = o.MaximumPoint.X - o.MinimumPoint.X
     doc.Regenerate()
-    # The title family's detail number sticks out left of its origin: shift the title right
-    # by that much and shorten the line, so the whole title (number + line) spans the frame.
     for vp in chosen:
         o = vp.GetBoxOutline()
-        overhang = o.MinimumPoint.X - vp.GetLabelOutline().MinimumPoint.X
-        if overhang > 0:
-            vp.LabelOffset = DB.XYZ(overhang, y, 0)
-            vp.LabelLineLength = max(o.MaximumPoint.X - o.MinimumPoint.X - overhang, 1 / MM)
+        label = vp.GetLabelOutline()
+        overhang = max(o.MinimumPoint.X - label.MinimumPoint.X, 0)
+        down = (o.MinimumPoint.Y - title_gap) - label.MaximumPoint.Y
+        vp.LabelOffset = DB.XYZ(overhang, down, 0)
+        vp.LabelLineLength = max(o.MaximumPoint.X - o.MinimumPoint.X - overhang, 1 / MM)
     doc.Regenerate()
 
 
@@ -156,7 +153,7 @@ def arrange(doc, sheet, chosen, settings):
     gap = cfg["gap"]
     chosen_ids = set(int(vp.Id.Value) for vp in chosen)
     obstacles = _obstacles(doc, sheet, chosen_ids)
-    _set_titles(doc, chosen)
+    _set_titles(doc, chosen, cfg["title_gap"])
     items = _footprints(chosen)
 
     area = _area(doc, sheet, cfg["margin"])

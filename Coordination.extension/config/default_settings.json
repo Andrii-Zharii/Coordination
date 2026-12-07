@@ -175,6 +175,8 @@
     "gap_mm": 5,
     "margin_mm": 25,
     "_margin": "The rows stay margin_mm inside the title block; a row ends at its right side or before another viewport / schedule.",
+    "title_gap_mm": 2,
+    "_title": "Each title (detail number + line) spans its view frame and stands title_gap_mm under it.",
     "renumber_detail_numbers": true
   },
 
