@@ -39,20 +39,32 @@ if not analysis_title:
 analysis = [code for code, title in gc.ANALYSES if title == analysis_title][0]
 OPENINGS = analysis == u"openings"
 
+selected = gc.selection_ids(doc, revit.uidoc.Selection.GetElementIds())
+
 RECT = u"Прямокутник на плані (як рамка виділення)"
 GRIDS = u"4 осі"
 WHOLE = u"Весь поверх"
+SELECTED = u"Виділені елементи (%d)" % len(selected)
 modes = {RECT: u"rect", GRIDS: u"grids", WHOLE: u"level"}
 last_mode = settings.get("zone_mode", u"grids")
 options = sorted(modes, key=lambda k: modes[k] != last_mode)
+if selected:
+    modes[SELECTED] = u"selected"
+    options.insert(0, SELECTED)
 mode_name = forms.CommandSwitchWindow.show(options, message=u"Зона перевірки:")
 if not mode_name:
     script.exit()
 zone_mode = modes[mode_name]
+SELECTION = zone_mode == u"selected"
 
 zone_rect = None
 picked_grids = []
-if zone_mode == u"rect":
+if SELECTION:
+    try:
+        zone, zone_text = gc.zone_of_elements(doc, selected)
+    except ValueError as error:
+        forms.alert(unicode(error), exitscript=True)
+elif zone_mode == u"rect":
     view = revit.active_view
     if not isinstance(view, DB.ViewPlan):
         forms.alert(u"Відкрийте план поверху: прямокутник вказується на плані.", exitscript=True)
@@ -76,29 +88,31 @@ elif zone_mode == u"grids":
     if len(picked_grids) != 4:
         forms.alert(u"Потрібно рівно 4 осі.", exitscript=True)
 
-levels = sorted(DB.FilteredElementCollector(doc).OfClass(DB.Level), key=lambda l: l.ProjectElevation)
-last_level = settings.get("level")
-levels.sort(key=lambda l: l.Name != last_level)
-level = pick(levels, u"Рівень", "Name", [], multiselect=False)
-if not level:
-    script.exit()
+zone_settings = {}
+if not SELECTION:
+    levels = sorted(DB.FilteredElementCollector(doc).OfClass(DB.Level), key=lambda l: l.ProjectElevation)
+    last_level = settings.get("level")
+    levels.sort(key=lambda l: l.Name != last_level)
+    level = pick(levels, u"Рівень", "Name", [], multiselect=False)
+    if not level:
+        script.exit()
 
-bottom, top = ask_numbers(settings.get("heights", u"-1500 0"),
-                          u"Діапазон висоти від рівня %s, мм: низ і верх через пробіл" % level.Name, 2)
-if bottom >= top:
-    forms.alert(u"Низ має бути нижче за верх.", exitscript=True)
+    bottom, top = ask_numbers(settings.get("heights", u"-1500 0"),
+                              u"Діапазон висоти від рівня %s, мм: низ і верх через пробіл" % level.Name, 2)
+    if bottom >= top:
+        forms.alert(u"Низ має бути нижче за верх.", exitscript=True)
 
-zone_settings = {"zone_mode": zone_mode, "level": level.Name, "heights": u"%g %g" % (bottom, top)}
-if zone_rect is not None:
-    zone_settings["zone_rect"] = zone_rect
-if picked_grids:
-    zone_settings["grids"] = [g.Name for g in picked_grids]
-try:
-    merged = dict(settings)
-    merged.update(zone_settings)
-    zone, zone_text = gc.zone_from_settings(doc, merged)
-except (ValueError, KeyError) as error:
-    forms.alert(unicode(error), exitscript=True)
+    zone_settings = {"zone_mode": zone_mode, "level": level.Name, "heights": u"%g %g" % (bottom, top)}
+    if zone_rect is not None:
+        zone_settings["zone_rect"] = zone_rect
+    if picked_grids:
+        zone_settings["grids"] = [g.Name for g in picked_grids]
+    try:
+        merged = dict(settings)
+        merged.update(zone_settings)
+        zone, zone_text = gc.zone_from_settings(doc, merged)
+    except (ValueError, KeyError) as error:
+        forms.alert(unicode(error), exitscript=True)
 
 
 class Named(object):
@@ -108,21 +122,25 @@ class Named(object):
 
 
 worksets = sorted(w.Name for w in DB.FilteredWorksetCollector(doc).OfKind(DB.WorksetKind.UserWorkset))
-picked_ws = pick([Named(w) for w in worksets], u"Воркcети моделі", "name",
+picked_ws = pick([Named(w) for w in worksets],
+                 u"Воркcети моделі, з якими перевіряти виділене" if SELECTION else u"Воркcети моделі", "name",
                  settings.get("worksets", [u"EL", u"ME", u"PL"]))
 if picked_ws is None:
     script.exit()
 picked_ws = set(w.name for w in picked_ws)
 
 host = gc.Source(doc)
-host_categories = gc.zone_categories(host, zone)
-picked_focus = pick([Named(c) for c in host_categories], u"Що саме перевіряти у вашій моделі", "name",
-                    settings.get("focus", gc.DEFAULT_FOCUS_CATEGORIES))
-if picked_focus is None:
-    script.exit()
-focus = set(c.name for c in picked_focus)
-if not focus:
-    forms.alert(u"Не обрано жодної категорії.", exitscript=True)
+if SELECTION:
+    focus = None   # the selected elements themselves are what is checked
+else:
+    host_categories = gc.zone_categories(host, zone)
+    picked_focus = pick([Named(c) for c in host_categories], u"Що саме перевіряти у вашій моделі", "name",
+                        settings.get("focus", gc.DEFAULT_FOCUS_CATEGORIES))
+    if picked_focus is None:
+        script.exit()
+    focus = set(c.name for c in picked_focus)
+    if not focus:
+        forms.alert(u"Не обрано жодної категорії.", exitscript=True)
 
 links =[Named(gc.link_display_name(li), li) for li in gc.loaded_links(doc)]
 picked_links = pick(links, u"Лінки для перевірки (можна жодного)", "name", settings.get("links", [])) if links else []
@@ -139,33 +157,37 @@ if sources:
         script.exit()
     link_categories = set(c.name for c in picked_cats)
 
-if not picked_ws and not sources:
+if not picked_ws and not sources and not SELECTION:
     forms.alert(u"Не обрано ні воркcетів, ні лінків.", exitscript=True)
 
 min_depth = ask_numbers(unicode(settings.get("min_depth", 10)),
                         u"Мінімальне заходження, мм. Менші перетини (дотики фітингів) ігноруються", 1)[0]
 
-settings.update(zone_settings)
+settings.update(zone_settings)   # empty for a selection: the last zone stays for the next zone check
 settings["analysis"] = analysis
 settings.update({
-    "level": level.Name,
-    "heights": u"%g %g" % (bottom, top),
     "worksets": sorted(picked_ws),
-    "focus": sorted(focus),
     "links": [l.name for l in picked_links],
     "min_depth": min_depth,
 })
+if focus is not None:
+    settings["focus"] = sorted(focus)
 if sources:
     settings["link_categories"] = sorted(link_categories)
 gc.save_settings(settings)
 
 with forms.ProgressBar(title=u"Пошук колізій... ({value} з {max_value})") as bar:
-    items = gc.collect(host, zone, worksets=picked_ws) if picked_ws else []
+    if SELECTION:   # the selected elements whatever their workset, and the chosen worksets around them
+        items = [i for i in gc.collect(host, zone)
+                 if i.workset in picked_ws or gc.id_int(i.element.Id) in selected]
+    else:
+        items = gc.collect(host, zone, worksets=picked_ws) if picked_ws else []
     for source in sources:
         items += gc.collect(source, zone, categories=link_categories)
     stats = {}
     found = gc.find_clashes(items, zone, min_depth_mm=min_depth, progress=bar.update_progress, focus=focus,
-                            openings=gc.opening_boxes(host, zone), stats=stats, analysis=analysis)
+                            openings=gc.opening_boxes(host, zone), stats=stats, analysis=analysis,
+                            only=selected if SELECTION else None)
     found, ignored_count = gc.drop_ignored(doc, found)
     clashes = gc.group_clashes(found, settings.get("group_near_mm", gc.GROUP_NEAR_MM),
                                settings.get("group_far_mm", gc.GROUP_FAR_MM))
@@ -201,7 +223,8 @@ output.print_md(u"*Версія коду: %s*" % gc.code_version())
 if ignored_count:
     output.print_md(u"Не показано **%d** колізій зі списку «не колізія» (%s)." % (ignored_count, gc.ignore_file(doc)))
 output.print_md(u"**Зона:** %s  \n**Перевіряється:** %s  \n**Воркcети:** %s  \n**Лінки:** %s  \n**Мінімальне заходження:** %g мм  \n**Перевірено елементів:** %d  \n**Усього перетинів:** %d, зібрано в групи: та сама пара мереж поруч (до %g мм, або до %g мм уздовж тієї самої мережі)  \n**Проходи крізь шрулі й отвори (не колізії):** %d" % (
-    zone_text, u", ".join(sorted(focus)), u", ".join(sorted(picked_ws)) or u"-",
+    zone_text, u"виділені елементи (%d)" % len(selected) if SELECTION else u", ".join(sorted(focus)),
+    u", ".join(sorted(picked_ws)) or u"-",
     u", ".join(l.name for l in picked_links) or u"-", min_depth, len(items), len(found),
     settings.get("group_near_mm", gc.GROUP_NEAR_MM), settings.get("group_far_mm", gc.GROUP_FAR_MM), stats["in_openings"]))
 if region_error:

@@ -520,6 +520,10 @@ def _in_focus(item, focus):
     return item.source.key == HOST_KEY and item.element.Category.Name in focus
 
 
+def _in_only(item, only):
+    return item.source.key == HOST_KEY and id_int(item.element.Id) in only
+
+
 def _describe(item):
     element = item.element
     doc = item.source.doc
@@ -733,8 +737,42 @@ def _is_structure(item):
     return category is not None and category.Name in PLANE_STRUCTURE + LINE_STRUCTURE
 
 
+def selection_ids(doc, element_ids):
+    """Host model elements of a selection (with their nested sub-components) as a set of ints."""
+    found = set()
+
+    def add(element):
+        if element is None or id_int(element.Id) in found:
+            return
+        category = element.Category
+        if category is None or element.ViewSpecific or category.CategoryType != DB.CategoryType.Model:
+            return
+        found.add(id_int(element.Id))
+        if isinstance(element, DB.FamilyInstance):
+            for sub in element.GetSubComponentIds():
+                add(doc.GetElement(sub))
+
+    for element_id in element_ids:
+        add(doc.GetElement(element_id))
+    return found
+
+
+def zone_of_elements(doc, ids, margin_mm=50.0):
+    """(zone box, text) around the given host elements."""
+    box = None
+    for i in ids:
+        bb = doc.GetElement(make_id(i)).get_BoundingBox(None)
+        if bb is None:
+            continue
+        b = Box(bb.Min, bb.Max)
+        box = b if box is None else box.union(b)
+    if box is None:
+        raise ValueError(u"У виділених елементів нема геометрії.")
+    return box.expanded(to_ft(margin_mm)), u"виділені елементи: %d" % len(ids)
+
+
 def find_clashes(items, zone, min_depth_mm=0.0, progress=None, focus=None, openings=(), stats=None,
-                 analysis=u"all"):
+                 analysis=u"all", only=None):
     """Clashes between items as JSON-ready dicts, deepest first.
 
     analysis: "all"; "mep" - only pairs without building structure; "openings" - only MEP x structure
@@ -748,6 +786,7 @@ def find_clashes(items, zone, min_depth_mm=0.0, progress=None, focus=None, openi
     stats["in_openings"] counts those.
     depth_mm is the intersection volume divided by the largest face of its bounding box, so
     thin slivers where fittings touch come out at a few millimetres; shallower hits are dropped.
+    only: a set of host element ids (ints); if given, a pair counts only if one of them is in it.
     """
     min_depth = to_ft(min_depth_mm)
     tolerance = to_ft(10)
@@ -774,6 +813,8 @@ def find_clashes(items, zone, min_depth_mm=0.0, progress=None, focus=None, openi
                 if analysis == u"openings" and a_structure == b_structure:
                     continue
             if focus is not None and not (_in_focus(a, focus) or _in_focus(b, focus)):
+                continue
+            if only is not None and not (_in_only(a, only) or _in_only(b, only)):
                 continue
             if not a.box.overlaps(b.box):
                 continue
