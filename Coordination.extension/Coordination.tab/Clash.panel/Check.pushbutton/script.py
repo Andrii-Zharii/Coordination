@@ -189,17 +189,19 @@ with forms.ProgressBar(title=u"Пошук колізій... ({value} з {max_val
     found = gc.find_clashes(items, zone, min_depth_mm=min_depth, progress=bar.update_progress, focus=focus,
                             openings=gc.opening_boxes(host, zone), stats=stats, analysis=analysis,
                             only=selected if SELECTION else None)
-    all_found = found
-    found, ignored_count = gc.drop_ignored(doc, found)
-    kept_keys = set(gc.clash_key(c) for c in found)
-    ignored_found = [c for c in all_found if gc.clash_key(c) not in kept_keys]
-    clashes = gc.group_clashes(found, settings.get("group_near_mm", gc.GROUP_NEAR_MM),
-                               settings.get("group_far_mm", gc.GROUP_FAR_MM))
+    found, ignored_found = gc.split_ignored(doc, found)
+    ignored_count = len(ignored_found)
+    near_mm = settings.get("group_near_mm", gc.GROUP_NEAR_MM)
+    far_mm = settings.get("group_far_mm", gc.GROUP_FAR_MM)
+    clashes = gc.group_clashes(found, near_mm, far_mm)
+    # the ones on the «не колізія» list go last: in the List and with boxes, skipped by Next / Previous
+    ignored_groups = gc.mark_ignored_groups(gc.group_clashes(ignored_found, near_mm, far_mm))
+    first_ignored = len(clashes)
 
 region_error = None
 placed = deleted = 0
 try:
-    placed, deleted = gc.place_regions(doc, clashes, zone)
+    placed, deleted = gc.place_regions(doc, clashes + ignored_groups, zone)
 except Exception as error:
     region_error = unicode(error)
 
@@ -208,7 +210,7 @@ gc.save_results({
     "created": datetime.now().strftime("%Y-%m-%d %H:%M"),
     "zone": zone_text,
     "links": [gc.id_int(l.value.Id) for l in picked_links],
-    "clashes": clashes,
+    "clashes": clashes + ignored_groups,
     "current": -1,
 })
 
@@ -225,7 +227,8 @@ output.print_md(u"  ·  ".join(u"**%s:** %d" % (gc.KIND_TITLES[k], sum(1 for c i
                                for k in gc.KIND_ORDER))
 output.print_md(u"*Версія коду: %s*" % gc.code_version())
 if ignored_count:
-    output.print_md(u"Не показано **%d** колізій зі списку «не колізія» (%s)." % (ignored_count, gc.ignore_file(doc)))
+    output.print_md(u"Ще **%d** колізій зі списку «не колізія» (%s) — окремою таблицею в кінці." % (
+        ignored_count, gc.ignore_file(doc)))
 output.print_md(u"**Зона:** %s  \n**Перевіряється:** %s  \n**Воркcети:** %s  \n**Лінки:** %s  \n**Мінімальне заходження:** %g мм  \n**Перевірено елементів:** %d  \n**Усього перетинів:** %d, зібрано в групи: та сама пара мереж поруч (до %g мм, або до %g мм уздовж тієї самої мережі)  \n**Проходи крізь шрулі й отвори (не колізії):** %d" % (
     zone_text, u"виділені елементи (%d)" % len(selected) if SELECTION else u", ".join(sorted(focus)),
     u", ".join(sorted(picked_ws)) or u"-",
@@ -286,15 +289,28 @@ if clashes:
                            columns=[u"№", u"Мережі", u"Колізій", u"Елемент A", u"Елемент B", u"Заходження, мм", u"Бокс"])
     output.print_md(u"**Наступна / Попередня** — по групах. **Список** — оберіть групу, потім усю групу або одну її колізію.")
 
-if SELECTION and ignored_found:
-    output.print_md(u"### Колізії виділених елементів зі списку «не колізія»: %d" % len(ignored_found))
-    output.print_md(u"Їх позначили раніше кнопкою **Не колізія**; повернути — Shift+клік на ній. "
-                    u"У навігатор і бокси вони не потрапляють.")
-    output.print_table([[cell(c["a"]), cell(c["b"]), c["depth_mm"]] for c in ignored_found[:300]],
-                       columns=[u"Елемент A", u"Елемент B", u"Заходження, мм"])
+def ignored_rows():
+    """A row per clash on the «не колізія» list, numbered as in the List (after the real groups)."""
+    rows = []
+    for i, group in enumerate(ignored_groups):
+        index = first_ignored + i
+        members = group.get("members") or [group]
+        for j, member in enumerate(members):
+            number = u"%d" % (index + 1) if len(members) == 1 else u"%d.%d" % (index + 1, j + 1)
+            rows.append([number, cell(member["a"]), cell(member["b"]), member["depth_mm"],
+                         gc.ignore_text(member), region_link(member, gc.clash_name(index, j, group))])
+    return rows
 
-hidden_note = (u"Ще %d — зі списку «не колізія» (позначені раніше; %s)." % (
-    ignored_count, u"перелічені в таблиці" if SELECTION else u"не показані") if ignored_count else u"")
+
+if ignored_groups:
+    output.print_md(u"### Не колізія — позначені раніше: %d груп, %d колізій" % (len(ignored_groups), ignored_count))
+    output.print_md(u"Знайдені знову, але в списку «не колізія». Є в кінці **Списку** і мають бокси Clash Region; "
+                    u"**Наступна / Попередня** їх пропускають. Повернути в перевірку — Shift+клік на «Не колізія».")
+    output.print_table(ignored_rows(), columns=[u"№", u"Елемент A", u"Елемент B", u"Заходження, мм",
+                                                u"Позначено", u"Бокс"])
+
+hidden_note = (u"Ще %d — зі списку «не колізія»: у кінці Списку, з боксами." % ignored_count
+               if ignored_count else u"")
 if clashes:
     forms.alert(u"Знайдено груп: %d (колізій: %d)." % (len(clashes), len(found)),
                 sub_msg=(hidden_note + u"\n" if hidden_note else u"") +

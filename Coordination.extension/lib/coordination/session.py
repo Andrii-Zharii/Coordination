@@ -177,8 +177,8 @@ def start_session(doc, view, progress=None, clashes=None):
     zone, zone_text = zone_from_settings(doc, settings)
     if clashes is None:
         clashes = run_check(doc, settings, zone, progress)
-    else:
-        clashes = flatten(clashes)
+    else:   # groups on the «не колізія» list are not clashes of the session
+        clashes = flatten([c for c in clashes if not c.get("ignored")])
     started = datetime.now()
     folder = os.path.join(cases.CASES_DIR, cases._safe_name(doc.Title), "sessions",
                           started.strftime("%Y-%m-%d %H-%M"))

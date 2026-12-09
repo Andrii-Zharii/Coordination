@@ -31,8 +31,9 @@ if not results or not results.get("clashes") or results.get("document") != doc.T
     forms.alert(u"Спершу запустіть «Clash у зоні» (краще «План отворів»).", exitscript=True)
 
 groups = results["clashes"]
+real_groups = [g for g in groups if not g.get("ignored")]   # the «не колізія» ones are at the end
 CURRENT = u"Поточна група (з навігатора)"
-ALL = u"Усі групи останньої перевірки ({})".format(len(groups))
+ALL = u"Усі групи останньої перевірки ({})".format(len(real_groups))
 options = [ALL]
 current = results.get("current", -1)
 if 0 <= current < len(groups):
@@ -40,7 +41,7 @@ if 0 <= current < len(groups):
 scope = forms.CommandSwitchWindow.show(options, message=u"Де ставити отвори?")
 if not scope:
     script.exit()
-chosen = [groups[current]] if scope == CURRENT else groups
+chosen = [groups[current]] if scope == CURRENT else real_groups
 offset = current if scope == CURRENT else 0
 
 try:

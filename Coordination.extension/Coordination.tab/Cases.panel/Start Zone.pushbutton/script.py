@@ -25,7 +25,8 @@ CHECK_NOW = u"Check clashes now (slower, exact)"
 options = [CHECK_NOW]
 use_last = None
 if last is not None:
-    use_last = u"Use the last check: {} clashes at {}".format(len(last.get("clashes") or []), last.get("created"))
+    use_last = u"Use the last check: {} clashes at {}".format(
+        len([c for c in last.get("clashes") or [] if not c.get("ignored")]), last.get("created"))
     options.insert(0, use_last)
 choice = forms.CommandSwitchWindow.show(
     options, message=u"Start a session in {}?\n(zone of the last 'Clash у зоні'; to change it, run the check first)".format(zone_text))

@@ -1029,8 +1029,14 @@ def current_item(results):
 
 def clash_label(index, clash):
     kind = KIND_TITLES.get(clash.get("kind", u"mep"), u"")
-    if clash.get("ignored"):
+    if clash.get("ignored") and clash.get("resolved"):   # marked in this check with «Не колізія»
         return u"%d. [%s] %s  —  не колізія" % (index + 1, kind, short_systems(clash))
+    if clash.get("ignored"):   # found again, on the list from before
+        if clash.get("members") and clash.get("count", 1) > 1:
+            body = u"%s  —  %d колізій" % (short_systems(clash), clash["count"])
+        else:
+            body = u"%s  x  %s  (%d мм)" % (short_side(clash["a"]), short_side(clash["b"]), clash["depth_mm"])
+        return u"%d. НЕ КОЛІЗІЯ [%s] %s  |  %s" % (index + 1, kind, body, ignore_text(clash))
     if clash.get("resolved"):
         return u"%d. [%s] %s  —  вирішено" % (index + 1, kind, short_systems(clash))
     if clash.get("members") and clash.get("count", 1) > 1:
@@ -1340,6 +1346,46 @@ def drop_ignored(doc, clashes):
     return kept, len(clashes) - len(kept)
 
 
+def reason_title(reason):
+    return dict(IGNORE_REASONS).get(reason, reason or u"")
+
+
+def split_ignored(doc, clashes):
+    """(clashes not on the 'not a clash' list, clashes on it). Each of the latter gets
+    clash["ignore"] = {reason, note, user, time} from its list entry."""
+    entries = dict((e["key"], e) for e in load_ignored(doc))
+    kept, marked = [], []
+    for clash in clashes:
+        entry = entries.get(clash_key(clash))
+        if entry is None:
+            kept.append(clash)
+            continue
+        clash["ignore"] = {"reason": entry.get("reason", u""), "note": entry.get("note", u""),
+                           "user": entry.get("user", u""), "time": entry.get("time", u"")}
+        marked.append(clash)
+    return kept, marked
+
+
+def mark_ignored_groups(groups):
+    """Flags groups made of 'not a clash' clashes: Next / Previous skip them, List shows them marked."""
+    for group in groups:
+        group["ignored"] = True
+        members = group.get("members") or [group]
+        if "ignore" not in group and members and "ignore" in members[0]:
+            group["ignore"] = members[0]["ignore"]
+    return groups
+
+
+def ignore_text(clash):
+    """'Не колізія — коментар (user, 2026-11-30)' of a clash or group from the list."""
+    info = clash.get("ignore") or {}
+    text = reason_title(info.get("reason")) or u"не колізія"
+    if info.get("note"):
+        text += u" — " + info["note"]
+    who = u", ".join(p for p in (info.get("user", u""), (info.get("time") or u"")[:10]) if p)
+    return text + (u" (%s)" % who if who else u"")
+
+
 def _save_ignored(doc, entries):
     path = ignore_file(doc)
     folder = os.path.dirname(path)
@@ -1363,6 +1409,8 @@ def ignore_current(uidoc, reason, note):
         raise ValueError(u"Спершу відкрийте групу кнопками Наступна / Список.")
     index = results["current"]
     group = results["clashes"][index]
+    if group.get("ignored"):
+        raise ValueError(u"%s уже в списку «не колізія». Повернути в перевірку — Shift+клік на «Не колізія»." % name)
     clashes = target.get("members") or [target]
     entries = load_ignored(doc)
     known = set(e["key"] for e in entries)
@@ -1410,8 +1458,9 @@ def unignore(doc, keys):
     _save_ignored(doc, [e for e in load_ignored(doc) if e["key"] not in keys])
 
 
-def _check_area(doc, settings, area):
-    """The clash check of 'Clash у зоні' (its last settings) inside a small box. Returns all clashes."""
+def _check_area(doc, settings, area, ignored=False):
+    """The clash check of 'Clash у зоні' (its last settings) inside a small box. Returns the clashes
+    not on the 'not a clash' list, or (ignored=True) the ones on it."""
     worksets = set(settings.get("worksets", []))
     focus = set(settings.get("focus", DEFAULT_FOCUS_CATEGORIES))
     link_names = set(settings.get("links", []))
@@ -1424,7 +1473,8 @@ def _check_area(doc, settings, area):
             items += collect(Source(doc, link), area, categories=link_categories)
     found = find_clashes(items, area, min_depth_mm=settings.get("min_depth", 10), focus=focus,
                          openings=opening_boxes(host, area), stats={}, analysis=settings.get("analysis", u"all"))
-    return drop_ignored(doc, found)[0]
+    kept, marked = split_ignored(doc, found)
+    return marked if ignored else kept
 
 
 def _set_members(group, members):
@@ -1457,7 +1507,7 @@ def refresh_group(uidoc):
     group = groups[index]
     old_members = group.get("members") or [group]
     area = Box(DB.XYZ(*group["min"]), DB.XYZ(*group["max"])).expanded(to_ft(REFRESH_MARGIN_MM))
-    found = _check_area(doc, load_settings(), area)
+    found = _check_area(doc, load_settings(), area, ignored=bool(group.get("ignored")))
     key = (group.get("kind", u"mep"), _pair_key(group))
     same = [c for c in found if (c.get("kind", u"mep"), _pair_key(c)) == key]
     other = len(found) - len(same)
@@ -1506,10 +1556,10 @@ def navigate(uidoc, step=None, index=None, member=None):
         index = results.get("current", -1)
         for _ in range(len(clashes)):
             index = (index + (step or 1)) % len(clashes)
-            if not clashes[index].get("resolved"):
+            if not clashes[index].get("resolved") and not clashes[index].get("ignored"):
                 break
         else:
-            raise ValueError(u"Усі групи вирішено.")
+            raise ValueError(u"Усі групи вирішено. Колізії зі списку «не колізія» — в кінці «Списку».")
     results["current"] = index
     results["current_member"] = member if member is not None else -1
     name, target, label = current_item(results)

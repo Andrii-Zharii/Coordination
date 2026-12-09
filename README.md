@@ -58,7 +58,7 @@ Notes can be recorded by **voice** in any language (button *Record voice*); they
 |---|---|
 | **Clash у зоні** | Asks for the zone — **a rectangle picked on a floor plan** (like a selection box), **4 grids**, **the whole level**, or — when elements are selected before the click — **the selected elements**
 (only clashes of those elements with the chosen worksets / links, around each of them; no level, heights or categories
-asked; their clashes on the «не колізія» list are listed too, in a separate table) — then a level, a height range (mm), host worksets, the categories to check, links and their categories, and a minimum overlap. Finds clashes of your elements (pipes, cable trays… by default) with each other and with the chosen links. Elements joined into one MEP network, sleeves/openings and link-vs-link pairs are not clashes; each of your elements is listed once. Shows a clickable table and puts a **Clash Region** box (Generic Model family, must be loaded) around each clash on workset **Clash** (created if missing); **ARC clash** is ticked for clashes with linked walls, floors, beams and columns. |
+asked) — then a level, a height range (mm), host worksets, the categories to check, links and their categories, and a minimum overlap. Finds clashes of your elements (pipes, cable trays… by default) with each other and with the chosen links. Elements joined into one MEP network, sleeves/openings and link-vs-link pairs are not clashes; each of your elements is listed once. Shows a clickable table and puts a **Clash Region** box (Generic Model family, must be loaded) around each clash on workset **Clash** (created if missing); **ARC clash** is ticked for clashes with linked walls, floors, beams and columns. |
 | **Попередня / Список / Наступна** | Open the previous, chosen or next clash of the last check in your own 3D view `CLASH Navigator - <user>`: section box around the clash, only the checked links visible, scope boxes hidden, your elements selected and painted red. |
 
 Clash settings and the last results are kept in `%APPDATA%\pyRevit\GRHL Clash\`. Code: `lib/coordination/clash/core.py`.
@@ -69,8 +69,10 @@ Next / Previous skip it. Other clashes found in that spot are reported, not adde
 
 **Не колізія** (Not a clash): marks the group open in the navigator (or the clash picked in the List) with a reason —
 not a clash / connection or modelling problem (someone else's question) / intended / other — and a comment. Its boxes
-are removed, Next / Previous skip it, and later checks (Clash у зоні, Refresh, Start/Finish Zone) do not show it.
-The list is shared with the team: `cases/<model>/ignored.json` (commit and push it). **Shift+Click**: restore clashes.
+are removed and Next / Previous skip it. A later **Clash у зоні** that finds it again puts it last, as «НЕ КОЛІЗІЯ»
+groups with the reason, who and when: in a separate table, at the end of the **List** and with Clash Region boxes
+(Comments start with «НЕ КОЛІЗІЯ»), but Next / Previous, Start Zone and Place Openings leave them out. Refresh on such
+a group re-checks it as it is. The list is shared with the team: `cases/<model>/ignored.json` (commit and push it). **Shift+Click**: restore clashes.
 
 **Панель** (Palette): a small floating window over Revit — Previous / Next group, Refresh the group, a Zone Note
 field and Not a clash with a reason. Drag it anywhere; it stays open until closed. Alternatives without it: right-click any button →
