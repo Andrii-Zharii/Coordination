@@ -434,9 +434,22 @@ class Item(object):
         self.class_key = class_key(source, element)
 
 
-def _zone_elements(source, zone):
+def _box_filter(source, zone, near):
+    """Bounding box filter of the zone, or of any of the near boxes."""
+    if not near:
+        return DB.BoundingBoxIntersectsFilter(zone.to_outline(source.transform))
+    filters = List[DB.ElementFilter]()
+    for b in near:
+        filters.Add(DB.BoundingBoxIntersectsFilter(b.to_outline(source.transform)))
+    if filters.Count == 1:
+        return filters[0]
+    return DB.LogicalOrFilter(filters)
+
+
+def _zone_elements(source, zone, near=None):
+    """Model elements of a source in the zone; with near (boxes), only those touching one of them."""
     collector = (DB.FilteredElementCollector(source.doc).WhereElementIsNotElementType()
-                 .WherePasses(DB.BoundingBoxIntersectsFilter(zone.to_outline(source.transform))))
+                 .WherePasses(_box_filter(source, zone, near)))
     for element in collector:
         category = element.Category
         if category is None or element.ViewSpecific or category.CategoryType != DB.CategoryType.Model:
@@ -472,14 +485,15 @@ def opening_boxes(source, zone):
     return boxes
 
 
-def collect(source, zone, worksets=None, categories=None):
+def collect(source, zone, worksets=None, categories=None, near=None):
     """Elements of a source inside the zone that have solid geometry, with solids in host coordinates.
 
-    worksets and categories are sets of names; None means no filter.
+    worksets and categories are sets of names; None means no filter. near: boxes (host
+    coordinates); if given, only elements touching one of them are collected.
     """
     networks = Networks(source.doc)
     items = []
-    for element in _zone_elements(source, zone):
+    for element in _zone_elements(source, zone, near):
         workset = _workset_name(source.doc, element)
         if worksets is not None and workset not in worksets:
             continue
@@ -492,6 +506,8 @@ def collect(source, zone, worksets=None, categories=None):
         for s in solids[1:]:
             box = box.union(solid_box(s))
         if not box.overlaps(zone):
+            continue
+        if near and not any(box.overlaps(b) for b in near):
             continue
         items.append(Item(source, element, solids, box, networks.of(_host_of(source, element)), workset))
     return items
@@ -757,18 +773,25 @@ def selection_ids(doc, element_ids):
     return found
 
 
-def zone_of_elements(doc, ids, margin_mm=50.0):
-    """(zone box, text) around the given host elements."""
-    box = None
+def element_boxes(doc, ids, margin_mm=50.0):
+    """Bounding boxes of the given host elements, margin_mm bigger on every side."""
+    boxes = []
     for i in ids:
         bb = doc.GetElement(make_id(i)).get_BoundingBox(None)
-        if bb is None:
-            continue
-        b = Box(bb.Min, bb.Max)
-        box = b if box is None else box.union(b)
-    if box is None:
+        if bb is not None:
+            boxes.append(Box(bb.Min, bb.Max).expanded(to_ft(margin_mm)))
+    return boxes
+
+
+def zone_of_elements(doc, ids, margin_mm=50.0):
+    """(zone box, text) around the given host elements."""
+    boxes = element_boxes(doc, ids, margin_mm)
+    if not boxes:
         raise ValueError(u"У виділених елементів нема геометрії.")
-    return box.expanded(to_ft(margin_mm)), u"виділені елементи: %d" % len(ids)
+    box = boxes[0]
+    for b in boxes[1:]:
+        box = box.union(b)
+    return box, u"виділені елементи: %d" % len(ids)
 
 
 def find_clashes(items, zone, min_depth_mm=0.0, progress=None, focus=None, openings=(), stats=None,
@@ -794,9 +817,13 @@ def find_clashes(items, zone, min_depth_mm=0.0, progress=None, focus=None, openi
     in_openings = 0
     clashes = []
     count = len(items)
-    for i in range(count):
+    outer = count
+    if only is not None:   # only pairs with a chosen element: those go first, the outer loop runs over them
+        items = sorted(items, key=lambda it: not _in_only(it, only))
+        outer = len([it for it in items if _in_only(it, only)])
+    for i in range(outer):
         if progress is not None:
-            progress(i, count)
+            progress(i, outer)
         a = items[i]
         for j in range(i + 1, count):
             b = items[j]

@@ -177,18 +177,22 @@ if sources:
 gc.save_settings(settings)
 
 with forms.ProgressBar(title=u"Пошук колізій... ({value} з {max_value})") as bar:
+    near = gc.element_boxes(doc, selected) if SELECTION else None
     if SELECTION:   # the selected elements whatever their workset, and the chosen worksets around them
-        items = [i for i in gc.collect(host, zone)
+        items = [i for i in gc.collect(host, zone, near=near)
                  if i.workset in picked_ws or gc.id_int(i.element.Id) in selected]
     else:
         items = gc.collect(host, zone, worksets=picked_ws) if picked_ws else []
     for source in sources:
-        items += gc.collect(source, zone, categories=link_categories)
+        items += gc.collect(source, zone, categories=link_categories, near=near)
     stats = {}
     found = gc.find_clashes(items, zone, min_depth_mm=min_depth, progress=bar.update_progress, focus=focus,
                             openings=gc.opening_boxes(host, zone), stats=stats, analysis=analysis,
                             only=selected if SELECTION else None)
+    all_found = found
     found, ignored_count = gc.drop_ignored(doc, found)
+    kept_keys = set(gc.clash_key(c) for c in found)
+    ignored_found = [c for c in all_found if gc.clash_key(c) not in kept_keys]
     clashes = gc.group_clashes(found, settings.get("group_near_mm", gc.GROUP_NEAR_MM),
                                settings.get("group_far_mm", gc.GROUP_FAR_MM))
 
@@ -281,11 +285,24 @@ if clashes:
         output.print_table(table_rows(kind),
                            columns=[u"№", u"Мережі", u"Колізій", u"Елемент A", u"Елемент B", u"Заходження, мм", u"Бокс"])
     output.print_md(u"**Наступна / Попередня** — по групах. **Список** — оберіть групу, потім усю групу або одну її колізію.")
+
+if SELECTION and ignored_found:
+    output.print_md(u"### Колізії виділених елементів зі списку «не колізія»: %d" % len(ignored_found))
+    output.print_md(u"Їх позначили раніше кнопкою **Не колізія**; повернути — Shift+клік на ній. "
+                    u"У навігатор і бокси вони не потрапляють.")
+    output.print_table([[cell(c["a"]), cell(c["b"]), c["depth_mm"]] for c in ignored_found[:300]],
+                       columns=[u"Елемент A", u"Елемент B", u"Заходження, мм"])
+
+hidden_note = (u"Ще %d — зі списку «не колізія» (позначені раніше; %s)." % (
+    ignored_count, u"перелічені в таблиці" if SELECTION else u"не показані") if ignored_count else u"")
+if clashes:
     forms.alert(u"Знайдено груп: %d (колізій: %d)." % (len(clashes), len(found)),
-                sub_msg=u"Таблиця відкрита у вікні pyRevit. Перейти до колізій можна кнопками Наступна / Попередня / Список.")
+                sub_msg=(hidden_note + u"\n" if hidden_note else u"") +
+                u"Таблиця відкрита у вікні pyRevit. Перейти до колізій можна кнопками Наступна / Попередня / Список.")
 else:
-    output.print_md(u"Проходів без отвору не знайдено." if OPENINGS else u"Колізій не знайдено.")
-    forms.alert(u"Проходів без отвору не знайдено." if OPENINGS else u"Колізій не знайдено.")
+    text = u"Проходів без отвору не знайдено." if OPENINGS else u"Колізій не знайдено."
+    output.print_md(text)
+    forms.alert(text, sub_msg=hidden_note or None)
 
 if OPENINGS and stats.get("opening_passes"):
     passes = stats["opening_passes"]
