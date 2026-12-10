@@ -164,7 +164,7 @@ Code: `lib/coordination/pipes/move_set.py`, `joints.py`.
 
 | Button | What it does |
 |---|---|
-| **Copy from Link** | Open a floor plan, click. Re-copies the floor's elements of workset **PL** from the **PL link**: the old ones are deleted, the link's are pasted on workset PL (one undo step; if Revit refuses, nothing is changed). |
+| **Copy from Link** | Open a floor plan (or a 3D view with a section box), click. Re-copies the floor's elements of workset **PL** from the **PL link**: the old ones are deleted, the link's are pasted on workset PL (one undo step; if Revit refuses, nothing is changed). |
 | **Check ◀ / Check List / Check ▶** | Previous / chosen / next **Copy Check** box of the last run in the `CLASH Navigator` 3D view (section box around it, the box and its elements selected and painted). Delete a box once its spot is reviewed: ◀ / ▶ skip spots whose box is deleted, Check List still opens them (marked as reviewed). |
 
 **The floor** (e.g. B1) is found from the slabs of the **structure link** chosen in the button: floors and foundation
@@ -175,6 +175,12 @@ to the floor above). The next level is the first one up whose slabs are in the s
 quarter of this floor's slabs): a stray level with no slabs between two floors is skipped and named in the report.
 Where there is no slab, the level is the limit. If the plan has a crop box on, the button asks: whole floor or only
 the crop box. View cameras of the link (category Cameras) and elements bigger than 200 m are ignored.
+
+**From a 3D view with a section box**: the zone is the box itself — its area in plan (also when turned) and its
+height, from its bottom to its top, across several floors if it spans them; slabs and the structure link are not used.
+An element is in the zone when the centre of its extents is inside the box in plan and it goes at least 10 mm into
+the box's height. Elements crossing the box's bottom or top are re-copied and get a Copy Check cube; vertical risers
+going through both are kept, as on a floor. Old Copy Check cubes inside the box are replaced.
 
 **Rules**
 - Everything of workset PL that goes into the floor is deleted; everything of the link that goes into it is copied.

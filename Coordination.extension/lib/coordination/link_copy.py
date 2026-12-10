@@ -12,6 +12,9 @@ THE FLOOR (e.g. B1) is found from the slabs of a chosen link (structure):
   - where there is no slab, the level itself is the limit ("no slab" box).
 Optionally only inside the plan's crop box.
 
+OR THE SECTION BOX of a 3D view (SectionBoxZone): its area in plan and its height are the
+limits instead of the slabs, possibly several floors; no structure link is needed.
+
 WHAT IS DONE (one undo step):
   1. Host elements of the workset (PL) that go into the floor are deleted.
   2. Link elements that go into the floor are copied onto that workset.
@@ -328,6 +331,16 @@ class Floor(object):
         x0, y0, x1, y1 = self.xy if self.xy else (-FAR, -FAR, FAR, FAR)
         return DB.XYZ(x0, y0, zlo), DB.XYZ(x1, y1, zhi)
 
+    def in_plan(self, x, y):
+        """Is the plan point (host coordinates) inside the zone's area (the crop box, if any)?"""
+        return not self.xy or (self.xy[0] <= x <= self.xy[2] and self.xy[1] <= y <= self.xy[3])
+
+    def contains(self, point):
+        """Is the host point inside the zone (for old Copy Check boxes)?"""
+        lo, hi = self.search_box()
+        return (lo.X <= point.X <= hi.X and lo.Y <= point.Y <= hi.Y and lo.Z <= point.Z <= hi.Z
+                and self.in_plan(point.X, point.Y))
+
     def classify(self, e, tr=None):
         """None (not on this floor) or dict: kind ('in', 'edge', 'riser'), box, no_slab."""
         box = host_box(e, tr)
@@ -335,7 +348,7 @@ class Floor(object):
             return None
         lo, hi = box
         x, y = (lo.X + hi.X) / 2.0, (lo.Y + hi.Y) / 2.0
-        if self.xy and not (self.xy[0] <= x <= self.xy[2] and self.xy[1] <= y <= self.xy[3]):
+        if not self.in_plan(x, y):
             return None
         bottom, ceiling, no_below, no_above = self.limits(x, y)
         overlap = min(hi.Z, ceiling) - max(lo.Z, bottom)
@@ -355,6 +368,46 @@ class Floor(object):
         return {"kind": kind, "box": box, "no_slab": slab_below or slab_above,
                 "edge_spot": _spot_on(e, tr, box, bottom if out_below else ceiling),
                 "slab_spot": _spot_on(e, tr, box, lo.Z if slab_below else hi.Z)}
+
+
+class SectionBoxZone(Floor):
+    """The zone is the section box of a 3D view: its area in plan (also when turned) and its height.
+    The box's bottom and top are the limits instead of the slabs, so it can span several floors.
+    An element belongs to it when the centre of its extents is inside the box in plan and it goes
+    INSIDE deep into the height; crossing the bottom / top = 'edge' (Copy Check cube), through both
+    and vertical = riser (kept, as on a floor)."""
+
+    def __init__(self, doc, view):
+        if not isinstance(view, DB.View3D) or not view.IsSectionBoxActive:
+            raise ValueError(u"Section box цього 3D-виду вимкнено.")
+        sb = view.GetSectionBox()
+        self.transform = sb.Transform          # Revit turns a section box about the vertical only
+        self.inverse = sb.Transform.Inverse
+        self.box_min, self.box_max = sb.Min, sb.Max
+        corners = [sb.Transform.OfPoint(DB.XYZ(x, y, z)) for x in (sb.Min.X, sb.Max.X)
+                   for y in (sb.Min.Y, sb.Max.Y) for z in (sb.Min.Z, sb.Max.Z)]
+        self.lo = DB.XYZ(min(p.X for p in corners), min(p.Y for p in corners), min(p.Z for p in corners))
+        self.hi = DB.XYZ(max(p.X for p in corners), max(p.Y for p in corners), max(p.Z for p in corners))
+        self.z0, self.z1 = self.lo.Z, self.hi.Z
+        self.xy = (self.lo.X, self.lo.Y, self.hi.X, self.hi.Y)
+        self.below = self.above = 0.0
+        self.own, self.up, self.skipped = [], [], []
+        levels = list(DB.FilteredElementCollector(doc).OfClass(DB.Level))
+        self.level = _level_below(levels, self.z0) if levels else None
+        self.up_level = None
+        self.levels_inside = sorted([l for l in levels if self.z0 <= l.ProjectElevation <= self.z1],
+                                    key=lambda l: l.ProjectElevation)
+        self._cache = {}
+
+    def limits(self, x, y):
+        return self.z0, self.z1, False, False
+
+    def search_box(self):
+        return self.lo, self.hi
+
+    def in_plan(self, x, y):
+        p = self.inverse.OfPoint(DB.XYZ(x, y, 0.0))   # turned about the vertical: Z does not matter
+        return (self.box_min.X <= p.X <= self.box_max.X and self.box_min.Y <= p.Y <= self.box_max.Y)
 
 
 def _spot_on(e, tr, box, z):
@@ -791,7 +844,6 @@ def place_boxes(doc, floor, boxes, cfg):
     symbol = box_symbol(doc, cfg)
     margin = cfg["box_margin_mm"] * MM
     levels = list(DB.FilteredElementCollector(doc).OfClass(DB.Level))
-    lo, hi = floor.search_box()
     t = DB.Transaction(doc, "Copy Check boxes")
     t.Start()
     try:
@@ -803,8 +855,7 @@ def place_boxes(doc, floor, boxes, cfg):
             bb = inst.get_BoundingBox(None)
             if bb is None:
                 continue
-            c = (bb.Min + bb.Max) * 0.5
-            if lo.X <= c.X <= hi.X and lo.Y <= c.Y <= hi.Y and lo.Z <= c.Z <= hi.Z:
+            if floor.contains((bb.Min + bb.Max) * 0.5):
                 old.Add(inst.Id)
         if old.Count:
             doc.Delete(old)

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Відкрийте план поверху і натисніть. Межі поверху — за плитами лінка конструкцій: від низу плити підлоги до низу плити над поверхом. Видаляє елементи поверху на ворксеті PL і копіює їх заново з лінка PL. Стояки не чіпає. Спірні місця позначає кубами Copy Check. Shift+Click — вибрати інші лінки або ворксет."""
+"""Відкрийте план поверху і натисніть. Межі поверху — за плитами лінка конструкцій: від низу плити підлоги до низу плити над поверхом. Або відкрийте 3D-вид із section box: межі — сам box (план і висота). Видаляє елементи поверху на ворксеті PL і копіює їх заново з лінка PL. Стояки не чіпає. Спірні місця позначає кубами Copy Check. Shift+Click — вибрати інші лінки або ворксет."""
 from pyrevit import revit, DB, forms, script, EXEC_PARAMS
 from coordination import link_copy as L
 
@@ -12,8 +12,12 @@ NO_SLAB_LINK = u"— без лінка конструкцій (межі = рів
 
 if not doc.IsWorkshared:
     forms.alert(u"У цій моделі немає ворксетів.", exitscript=True)
-if not isinstance(view, DB.ViewPlan) or view.GenLevel is None:
-    forms.alert(u"Відкрийте план поверху, на якому треба оновити елементи.", exitscript=True)
+BOX = isinstance(view, DB.View3D)   # zone = the section box of this 3D view
+if BOX and not view.IsSectionBoxActive:
+    forms.alert(u"У цього 3D-виду вимкнено Section Box. Увімкніть його і підтягніть до зони, яку треба оновити.",
+                exitscript=True)
+if not BOX and (not isinstance(view, DB.ViewPlan) or view.GenLevel is None):
+    forms.alert(u"Відкрийте план поверху або 3D-вид із section box, де треба оновити елементи.", exitscript=True)
 if L.box_symbol(doc, cfg) is None:
     forms.alert(u"У моделі немає сімейства «%s» для кубів спірних місць.\n\n"
                 u"Створіть його (наприклад, копію Clash Region з іншою назвою і тими самими "
@@ -66,7 +70,7 @@ link = by_name[link_name]
 slab_link = by_name.get(slab_name)
 
 xy = None
-if view.CropBoxActive:
+if not BOX and view.CropBoxActive:
     WHOLE, CROP = u"Весь поверх", u"Лише в межах crop box"
     choice = forms.CommandSwitchWindow.show([WHOLE, CROP], message=u"Яку частину поверху оновити?")
     if not choice:
@@ -74,9 +78,26 @@ if view.CropBoxActive:
     if choice == CROP:
         xy = L.crop_xy(view)
 
-level = view.GenLevel
-floor = L.Floor(doc, level, slab_link, cfg, xy)
+if BOX:
+    floor = L.SectionBoxZone(doc, view)
+    level = floor.level
+else:
+    level = view.GenLevel
+    floor = L.Floor(doc, level, slab_link, cfg, xy)
 p = L.plan(doc, floor, workset, link)
+
+
+def mm(z):
+    return z * 304.8
+
+
+def box_text():
+    """'section box: висота −2350…7350 мм, рівні B01, L00 (у плані 12.3 × 8.0 м)'."""
+    lo, hi = floor.search_box()
+    inside = u", ".join(l.Name for l in floor.levels_inside) or u"—"
+    return u"section box: висота %.0f…%.0f мм, рівні всередині: %s, у плані %.1f × %.1f м" % (
+        mm(floor.z0), mm(floor.z1), inside, (floor.box_max.X - floor.box_min.X) * 0.3048,
+        (floor.box_max.Y - floor.box_min.Y) * 0.3048)
 
 
 def slabs_text(slabs):
@@ -87,13 +108,18 @@ def slabs_text(slabs):
 
 
 output.print_md(u"## Copy from Link: %s" % view.Name)
-output.print_md(u"Ворксет **%s**, мережі з лінка **%s**, плити з лінка **%s**%s." % (
-    ws_name, link_name, slab_name, u", лише crop box" if xy else u", весь поверх"))
 up_name = floor.up_level.Name if floor.up_level is not None else u"—"
-output.print_md(u"Плити підлоги %s: %s. Плити над поверхом (стеля, рівень %s): %s. "
-                u"Шукаю плити з верхом від −%d до +%d мм від рівня (Rules Settings, `copy_from_link`)." % (
-                    level.Name, slabs_text(floor.own), up_name, slabs_text(floor.up),
-                    cfg["slab_top_below_level_mm"], cfg["slab_top_above_level_mm"]))
+if BOX:
+    output.print_md(u"Ворксет **%s**, мережі з лінка **%s**, зона — %s. Межі — низ і верх section box "
+                    u"(плити не використовуються). Елемент у зоні, якщо центр його габариту в межах box у плані." % (
+                        ws_name, link_name, box_text()))
+else:
+    output.print_md(u"Ворксет **%s**, мережі з лінка **%s**, плити з лінка **%s**%s." % (
+        ws_name, link_name, slab_name, u", лише crop box" if xy else u", весь поверх"))
+    output.print_md(u"Плити підлоги %s: %s. Плити над поверхом (стеля, рівень %s): %s. "
+                    u"Шукаю плити з верхом від −%d до +%d мм від рівня (Rules Settings, `copy_from_link`)." % (
+                        level.Name, slabs_text(floor.own), up_name, slabs_text(floor.up),
+                        cfg["slab_top_below_level_mm"], cfg["slab_top_above_level_mm"]))
 if floor.skipped:
     output.print_md(u"Пропущено рівні без плит у лінку конструкцій: %s." % u", ".join(
         u"«%s» (%+.0f мм)" % (l.Name, l.ProjectElevation * 304.8) for l in floor.skipped))
@@ -106,17 +132,19 @@ if p["borrowed"]:
         len(p["borrowed"]), output.linkify(p["borrowed"][:200])))
 
 if not p["delete"] and not p["copy"]:
-    forms.alert(u"На поверсі немає ні елементів %s, ні елементів лінка %s." % (ws_name, link_name),
-                exitscript=True)
+    forms.alert(u"У %s немає ні елементів %s, ні елементів лінка %s." % (
+        u"section box" if BOX else u"на поверсі", ws_name, link_name), exitscript=True)
 
 moved = len([c for c in p["compare"] if c[0] == "moved"])
 missing = len([c for c in p["compare"] if c[0] == "only_host"])
-msg = (u"Поверх %s → стеля %s%s\n\n1. Видалити старі елементи %s: %d\n2. Скопіювати з лінка %s: %d\n\n"
+where = (u"Зона: section box, висота %.0f…%.0f мм" % (mm(floor.z0), mm(floor.z1)) if BOX else
+         u"Поверх %s → стеля %s%s" % (level.Name, up_name, u" (crop box)" if xy else u""))
+msg = (u"%s\n\n1. Видалити старі елементи %s: %d\n2. Скопіювати з лінка %s: %d\n\n"
        u"Стояки не чіпаються (у моделі %d). Нових стояків з лінка: %d, зсунутих: %d, немає в лінку: %d.\n"
        u"Спірні місця позначаться кубами «%s»." % (
-           level.Name, up_name, u" (crop box)" if xy else u"", ws_name, len(p["delete"]), link_name, len(p["copy"]),
+           where, ws_name, len(p["delete"]), link_name, len(p["copy"]),
            len(p["host_risers"]), len(p["new_risers"]), moved, missing, cfg["box_family"]))
-if not floor.own or not floor.up:
+if not BOX and (not floor.own or not floor.up):
     msg += u"\n\nУВАГА: плити %s не знайдено — межа взята за рівнем." % (
         u"підлоги" if not floor.own else u"стелі")
 if p["borrowed"]:
