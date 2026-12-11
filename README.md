@@ -51,6 +51,7 @@ Notes can be recorded by **voice** in any language (button *Record voice*); they
 | Button | What it does |
 |---|---|
 | **Поставити отвори** | After *Clash у зоні* (best: *План отворів*), for the current group or all groups: every pass of a straight pipe through a linked wall / slab without an opening gets the round opening family `פתח למערכות עגול` (smallest type the pipe fits in: type diameter parameter, else inches in the type name), hosted on the face of the linked wall / slab where the pipe axis crosses it, workset **Openings**, depth = thickness when the family has a depth parameter. Shows the list first; Clash Region boxes stay. Settings: `openings` in the rules file. Electrical / mechanical openings: later. |
+| **Інвентаризація** (Model Inventory) | Read-only. Writes `cases/<model>/inventory/<date>.json`: opening and sleeve families (types, length parameters, worksets, levels, what they are hosted on, which pipes / ducts / trays pass through them), openings and opening families inside the links, link structure by category / type / level (concrete / block / steel), levels, worksets, view templates and filters. Commit and push the file: it is what the openings work is planned from. |
 
 ### Clash panel
 
