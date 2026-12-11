@@ -3,7 +3,8 @@
 the concrete of the structural link without an opening.
 
 Agreed rules (GRHL-DC-Kelvin-New, 2026-12-11):
-  - structure = walls, floors, beams, columns, foundations of the structural link (GRHL-MAIN-S): all concrete;
+  - structure = walls, floors, beams, columns of the structural link (GRHL-MAIN-S): all concrete; no foundations;
+  - only crossings below the slab of the top level (01): levels B6..00;
   - networks = pipes, ducts, cable trays of the model, not on a workset whose name contains "DC";
   - an existing opening = an opening / sleeve family of the model or of the link GRHL-DC-MAIN whose box holds
     the crossing; openings of the model on a "DC" workset do not count (user, 2026-12-11);
@@ -43,8 +44,8 @@ DEFAULTS = {
     "count_host_dc_openings": False,            # openings of the model on a "DC" workset are not existing ones
 }
 STRUCTURE_BICS = (DB.BuiltInCategory.OST_Walls, DB.BuiltInCategory.OST_Floors,
-                  DB.BuiltInCategory.OST_StructuralFraming, DB.BuiltInCategory.OST_StructuralColumns,
-                  DB.BuiltInCategory.OST_StructuralFoundation)
+                  DB.BuiltInCategory.OST_StructuralFraming, DB.BuiltInCategory.OST_StructuralColumns)
+# foundations: nothing is done there (user, 2026-12-11)
 CURVE_BICS = (DB.BuiltInCategory.OST_PipeCurves, DB.BuiltInCategory.OST_DuctCurves,
               DB.BuiltInCategory.OST_CableTray)
 FITTING_BICS = (DB.BuiltInCategory.OST_PipeFitting, DB.BuiltInCategory.OST_DuctFitting,
@@ -157,9 +158,13 @@ class Structure(object):
             if isinstance(location, DB.LocationCurve):
                 curve = location.Curve
                 axis = self.transform.OfVector(curve.GetEndPoint(1) - curve.GetEndPoint(0)).Normalize()
-                # the best square direction: the network direction without its component along the beam
+                # the best square direction: the network direction without its component along the beam;
+                # a network within 30 degrees of the beam axis runs along it (angle about 90 -> "along")
                 d = direction - axis.Multiply(direction.DotProduct(axis))
-                return d.Normalize() if d.GetLength() > 1e-6 else None
+                if d.GetLength() < 0.5:
+                    side = axis.CrossProduct(DB.XYZ.BasisZ)
+                    return side.Normalize() if side.GetLength() > 1e-6 else DB.XYZ.BasisX
+                return d.Normalize()
         return None
 
 
@@ -311,6 +316,7 @@ def build(doc, progress=None):
     levels = Levels(doc)
     top = [e for e, n in levels.items if n == cfg["top_level"]]
     z_max = top[0] if top else 1e9
+    z_cut = z_max - gc.to_ft(300)   # the slab of the top level belongs to the next stage (user, 2026-12-11)
     skip = cfg["skip_workset_marker"].upper()
     tolerance = gc.to_ft(cfg["cover_tolerance_mm"])
 
@@ -362,7 +368,7 @@ def build(doc, progress=None):
                         segment = hits.GetCurveSegment(k)
                         p0, p1 = segment.GetEndPoint(0), segment.GetEndPoint(1)
                         mid = (p0 + p1) * 0.5
-                        if mid.Z > z_max:
+                        if mid.Z >= z_cut:
                             continue
                         length = p0.DistanceTo(p1)
                         normal = structure.normal(item, direction)
@@ -374,6 +380,7 @@ def build(doc, progress=None):
                             "structure": {"category": item["category"], "type": item["type"], "id": item["id"],
                                           "thickness_mm": item["thickness_mm"]},
                             "level": levels.at(mid.Z), "mid_mm": _pt(mid), "length_mm": _mm(length),
+                            "p0_mm": _pt(p0), "p1_mm": _pt(p1), "link_id": gc.id_int(structure.link.Id),
                             "angle_deg": round(angle, 1) if angle is not None else None,
                         }
                         # a run inside the concrete (much longer than the element is thick) is not a crossing
@@ -399,12 +406,12 @@ def build(doc, progress=None):
 
     missing = [c for c in crossings if "covered_by" not in c]
     _clusters(cfg, missing, existing)
-    fittings = _fittings_in_concrete(doc, structures, existing, skip, z_max, levels)
+    fittings = _fittings_in_concrete(doc, structures, existing, skip, z_cut, levels)
 
     for c in crossings:
         c.pop("_mid", None)
     return {"model": doc.Title, "created": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "settings": cfg,
-            "structure_links": [s.doc.Title for s in structures],
+            "structure_links": [s.doc.Title for s in structures], "level_order": [n for e, n in levels.items],
             "existing_openings": _count(boxes, "source"), "ignored_host_dc_openings": ignored_dc,
             "networks_skipped_dc": skipped_dc,
             "summary": _summary(crossings, fittings, along),
@@ -475,11 +482,17 @@ def _fittings_in_concrete(doc, structures, existing, skip, z_max, levels):
                 if not inside or existing.covering([center]) is not None:
                     continue
                 result.append({"id": gc.id_int(element.Id), "category": element.Category.Name,
+                               "link_id": gc.id_int(structure.link.Id), "size_mm": _fitting_size(element),
                                "system": _system(element), "workset": workset, "level": levels.at(center.Z),
                                "structure": {"category": item["category"], "type": item["type"], "id": item["id"]},
                                "mid_mm": _pt(center)})
                 break
     return result
+
+
+def _fitting_size(element):
+    param = element.get_Parameter(DB.BuiltInParameter.RBS_CALCULATED_SIZE)
+    return (param.AsString() or u"") if param is not None and param.HasValue else u""
 
 
 def _count(entries, key):
