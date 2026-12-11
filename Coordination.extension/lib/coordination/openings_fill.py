@@ -323,3 +323,288 @@ def save_navigator(doc, data, clashes):
     gc.save_results({"document": doc.Title, "created": datetime.now().strftime("%Y-%m-%d %H:%M"),
                      "zone": u"Бракує отворів: місця на перегляд", "links": links, "clashes": clashes,
                      "current": -1})
+
+
+# ---------------------------------------------------------------- one place from the navigator («Отвір тут»)
+
+FITTING_KINDS = {int(DB.BuiltInCategory.OST_PipeFitting): u"pipe", int(DB.BuiltInCategory.OST_DuctFitting): u"duct",
+                 int(DB.BuiltInCategory.OST_CableTrayFitting): u"tray"}
+HERE_PREFIX = u"auto-here"
+SEARCH_MM = 300.0       # a crossing counts when its middle is this close to the navigator box
+AXIS_MM = 2000.0        # a fitting: each connector axis is followed this far both ways
+MAX_DEPTH_MM = 1500.0   # deeper than this the network lies in the concrete (beams here are up to 1200 deep)
+MAX_GROWTH = 2.0        # an opening more than twice the network (+200 mm) means it crosses too obliquely
+
+
+def _category_value(element):
+    return gc.id_int(element.Category.Id) if element.Category is not None else None
+
+
+def _candidates(doc, mep):
+    """[(axis line, kind, round diameter mm or None, width mm, height mm, width direction or None)]:
+    the run itself for a pipe / duct / tray, each connector axis for a fitting (sized by the run behind it)."""
+    kind = og._kind(mep)
+    if kind is not None:
+        line = mep.Location.Curve
+        d, w, h = og._size(mep, kind)
+        return [(line, kind, d, w, h, _width_direction(mep) if kind != u"pipe" else None)]
+    fitting_kind = FITTING_KINDS.get(_category_value(mep))
+    result = []
+    manager = mep.MEPModel.ConnectorManager if getattr(mep, "MEPModel", None) is not None else None
+    if fitting_kind is None or manager is None:
+        return result
+    reach = gc.to_ft(AXIS_MM)
+    for connector in manager.Connectors:
+        system = connector.CoordinateSystem
+        z = system.BasisZ
+        line = DB.Line.CreateBound(connector.Origin - z.Multiply(reach), connector.Origin + z.Multiply(reach))
+        run = None
+        for ref in connector.AllRefs:
+            owner = ref.Owner
+            if owner is not None and owner.Id != mep.Id and og._kind(owner) is not None:
+                run = owner
+        if run is not None:
+            kind = og._kind(run)
+            d, w, h = og._size(run, kind)
+        else:
+            kind = fitting_kind
+            if connector.Shape == DB.ConnectorProfileType.Round:
+                d = w = h = gc.to_mm(2 * connector.Radius)
+            else:
+                d, w, h = None, gc.to_mm(connector.Width), gc.to_mm(connector.Height)
+        result.append((line, kind, d, w, h, system.BasisX if kind != u"pipe" else None))
+    return result
+
+
+def _section_points(p0, p1, direction, d_mm, w_mm, h_mm, width_dir):
+    """Outline points of the network section at both ends of the crossing (host coordinates)."""
+    e1 = width_dir - direction.Multiply(width_dir.DotProduct(direction)) if width_dir is not None else None
+    if e1 is None or e1.GetLength() < 1e-6:
+        e1 = direction.CrossProduct(DB.XYZ.BasisZ)
+        if e1.GetLength() < 1e-6:
+            e1 = direction.CrossProduct(DB.XYZ.BasisX)
+    e1 = e1.Normalize()
+    e2 = direction.CrossProduct(e1).Normalize()
+    points = []
+    for p in (p0, p1):
+        if d_mm:
+            r = gc.to_ft(d_mm / 2.0)
+            for k in range(24):
+                a = 2 * math.pi * k / 24
+                points.append(p + e1.Multiply(r * math.cos(a)) + e2.Multiply(r * math.sin(a)))
+        else:
+            a, b = gc.to_ft(w_mm / 2.0), gc.to_ft(h_mm / 2.0)
+            for sa in (-1, 1):
+                for sb in (-1, 1):
+                    points.append(p + e1.Multiply(sa * a) + e2.Multiply(sb * b))
+    return points
+
+
+def _thickness(solids, point, normal, fallback):
+    """Length of concrete behind the face point, along -normal."""
+    line = DB.Line.CreateBound(point + normal.Multiply(0.05), point - normal.Multiply(gc.to_ft(3000)))
+    best = None
+    for solid in solids:
+        try:
+            hits = solid.IntersectWithCurve(line, DB.SolidCurveIntersectionOptions())
+        except Exception:
+            continue
+        for k in range(hits.SegmentCount):
+            segment = hits.GetCurveSegment(k)
+            start = segment.GetEndPoint(0)
+            if start.DistanceTo(point) < 0.15 and (best is None or segment.Length > best):
+                best = segment.Length
+    return best or fallback
+
+
+def plan_here(doc, clash):
+    """The opening for one navigator place: the crossing of its network with its linked element nearest to the
+    box, the entry face, and a size that covers the whole network inside the concrete (skewed too).
+    Returns a dict, raises ValueError with the reason when there is nothing to place."""
+    sides = [clash["a"], clash["b"]]
+    mep_side = [s for s in sides if s.get("link_id") is None]
+    structure_side = [s for s in sides if s.get("link_id") is not None]
+    if not mep_side or not structure_side:
+        raise ValueError(u"тут немає пари «мережа моделі × елемент лінку»")
+    mep = doc.GetElement(gc.make_id(mep_side[0]["id"]))
+    link = doc.GetElement(gc.make_id(structure_side[0]["link_id"]))
+    if mep is None or link is None or link.GetLinkDocument() is None:
+        raise ValueError(u"мережі або лінку вже немає в моделі")
+    element = link.GetLinkDocument().GetElement(gc.make_id(structure_side[0]["id"]))
+    if element is None:
+        raise ValueError(u"елемента лінку вже немає")
+    solids = gc.element_solids(element, link.GetTotalTransform())
+    box = gc.Box(DB.XYZ(*clash["min"]), DB.XYZ(*clash["max"])).expanded(gc.to_ft(SEARCH_MM))
+    best = None
+    for line, kind, d, w, h, width_dir in _candidates(doc, mep):
+        for solid in solids:
+            try:
+                hits = solid.IntersectWithCurve(line, DB.SolidCurveIntersectionOptions())
+            except Exception:
+                continue
+            for k in range(hits.SegmentCount):
+                segment = hits.GetCurveSegment(k)
+                p0, p1 = segment.GetEndPoint(0), segment.GetEndPoint(1)
+                if not box.contains((p0 + p1) * 0.5) or p0.DistanceTo(p1) < 1e-3:
+                    continue
+                face = entry_face(link, element, p0, p1)
+                if face is None:
+                    continue
+                direction = (p1 - p0).Normalize()
+                square = abs(direction.DotProduct(face[2]))
+                score = (round(square, 2), p0.DistanceTo(p1))
+                if best is None or score > best[0]:
+                    best = (score, p0, p1, face, kind, d, w, h, width_dir, direction)
+    if best is None:
+        raise ValueError(u"не знайшов, де мережа тут входить у бетон через пласку грань")
+    _, p0, p1, (reference, face_point, normal), kind, d, w, h, width_dir, direction = best
+    u = _reference_direction(normal, width_dir)
+    v = normal.CrossProduct(u).Normalize()
+    points = _section_points(p0, p1, direction, d, w, h, width_dir)
+    coords = [((p - face_point).DotProduct(u), (p - face_point).DotProduct(v)) for p in points]
+    cfg = og.settings()
+    clearance = 2 * float(cfg["rect_clearance_mm"])
+    plan = {"mep": mep, "link": link, "element": element, "reference": reference, "normal": normal,
+            "ref_dir": u, "p0": p0, "p1": p1, "kind": kind,
+            "angle_deg": math.degrees(math.acos(min(1.0, abs(direction.DotProduct(normal)))))}
+    if d:   # round network: the circle around both end sections
+        centre = ((p0 - face_point).DotProduct(u) + (p1 - face_point).DotProduct(u)) / 2.0, \
+                 ((p0 - face_point).DotProduct(v) + (p1 - face_point).DotProduct(v)) / 2.0
+        radius = max(math.hypot(a - centre[0], b - centre[1]) for a, b in coords)
+        need = gc.to_mm(2 * radius)
+        plan["centre"] = centre
+        types = op.opening_types(doc, {"pipe_family": cfg["pipe_family"],
+                                       "diameter_parameters": [u"Diameter", u"GeneralDiameter"]})
+        fitting = [(dd, s) for dd, s in types if dd > need + 0.5] if kind == u"pipe" else []
+        if fitting:
+            plan.update(family=cfg["pipe_family"], symbol=fitting[0][1], size=u"Ø%.0f" % fitting[0][0], round=True)
+        else:   # a round duct, or a pipe bigger than the biggest round type: a square opening
+            side = og._round_up(need + clearance, float(cfg["rect_round_mm"]))
+            family = cfg["tray_family"] if kind == u"tray" else cfg["duct_family"]
+            plan.update(family=family, type=RECT_TYPES[u"tray" if kind == u"tray" else u"duct"],
+                        size=u"%.0fx%.0f" % (side, side), width=side, height=side, round=False)
+    else:
+        a_lo, a_hi = min(a for a, _ in coords), max(a for a, _ in coords)
+        b_lo, b_hi = min(b for _, b in coords), max(b for _, b in coords)
+        plan["centre"] = ((a_lo + a_hi) / 2.0, (b_lo + b_hi) / 2.0)
+        step = float(cfg["rect_round_mm"])
+        width = og._round_up(gc.to_mm(a_hi - a_lo) + clearance, step)
+        height = og._round_up(gc.to_mm(b_hi - b_lo) + clearance, step)
+        family = cfg["tray_family"] if kind == u"tray" else cfg["duct_family"]
+        plan.update(family=family, type=RECT_TYPES[u"tray" if kind == u"tray" else u"duct"],
+                    size=u"%.0fx%.0f" % (width, height), width=width, height=height, round=False)
+    plan["point"] = face_point + u.Multiply(plan["centre"][0]) + v.Multiply(plan["centre"][1])
+    fallback = abs((p1 - p0).DotProduct(normal))
+    plan["depth"] = _thickness(solids, plan["point"], normal, fallback)
+    # a network that lies in the concrete, or crosses it so obliquely the opening would be huge, is not
+    # an opening place: say why instead
+    if gc.to_mm(plan["depth"]) > MAX_DEPTH_MM:
+        raise ValueError(u"мережа лежить у бетоні (понад %.0f мм углиб) — отвір тут не ставлю" % MAX_DEPTH_MM)
+    network = max(d or 0, w or 0, h or 0)
+    opening = max(float(x) for x in plan["size"].replace(u"Ø", u"").split(u"x"))
+    if opening > MAX_GROWTH * network + 200:
+        raise ValueError(u"мережа йде надто навскіс (%.0f°): отвір вийшов би %s для мережі %.0f мм"
+                         % (plan["angle_deg"], plan["size"], network))
+    return plan
+
+
+def _place_planned(doc, plan, workset_id, comment):
+    symbol = plan.get("symbol")
+    if symbol is None:
+        symbol = _symbols(doc).get((plan["family"], plan["type"]))
+        if symbol is None:
+            raise ValueError(u"немає типу %s : %s" % (plan["family"], plan["type"]))
+    if not symbol.IsActive:
+        symbol.Activate()
+    instance = doc.Create.NewFamilyInstance(plan["reference"], plan["point"], plan["ref_dir"], symbol)
+    if plan["round"]:
+        _set(instance, u"H", plan["depth"])
+    else:
+        _set(instance, u"Width", gc.to_ft(plan["width"]))
+        _set(instance, u"Highet", gc.to_ft(plan["height"]))
+        _set(instance, u"Depth", plan["depth"])
+    if workset_id is not None:
+        instance.get_Parameter(DB.BuiltInParameter.ELEM_PARTITION_PARAM).Set(workset_id.IntegerValue)
+    instance.get_Parameter(DB.BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS).Set(comment[:250])
+    return instance
+
+
+def _check_here(doc, instance, plan):
+    """None when the opening is on the linked face and holds the network where it is in the concrete."""
+    if instance.HostFace is None:
+        return u"отвір не на грані лінку"
+    bb = instance.get_BoundingBox(None)
+    if bb is None:
+        return u"отвір без геометрії"
+    box = gc.Box(bb.Min, bb.Max).expanded(gc.to_ft(20))
+    if not (box.contains(plan["p0"]) and box.contains(plan["p1"])):
+        return u"отвір не охоплює мережу в бетоні"
+    return None
+
+
+def _boxes_named(doc, name, clash):
+    """Clash Region boxes of a navigator place: Mark = its name and around its box."""
+    area = gc.Box(DB.XYZ(*clash["min"]), DB.XYZ(*clash["max"])).expanded(gc.to_ft(gc.REGION_MARGIN_MM + 50))
+    found = []
+    for instance in DB.FilteredElementCollector(doc).OfClass(DB.FamilyInstance):
+        if instance.Symbol.FamilyName != gc.REGION_FAMILY:
+            continue
+        mark = instance.get_Parameter(DB.BuiltInParameter.ALL_MODEL_MARK)
+        bb = instance.get_BoundingBox(None)
+        if mark is not None and mark.AsString() == name and bb is not None and area.contains((bb.Min + bb.Max) * 0.5):
+            found.append(instance.Id)
+    return found
+
+
+def place_here(doc):
+    """«Отвір тут»: an opening at the place the Clash Navigator shows now (each clash of a group), its Clash Region
+    box deleted and the place marked done in the navigator. One undo step. Returns
+    (name, [(plan, instance id)], [(clash, reason)], boxes deleted). Nothing changes when no opening fits."""
+    results = gc.load_results()
+    if not results or results.get("document") != doc.Title:
+        raise ValueError(u"Навігатор зараз не для цієї моделі.")
+    name, target, label = gc.current_item(results)
+    if target is None:
+        raise ValueError(u"Спершу відкрийте місце в Clash Navigator («Наступна» або «Список»).")
+    clashes = target.get("members") or [target]
+    cfg = og.settings()
+    placed, failed = [], []
+    transaction = _start(doc, u"Отвір тут: %s" % name)
+    try:
+        workset_id = op._workset_id(doc, cfg["workset"]) if doc.IsWorkshared else None
+        for clash in clashes:
+            try:
+                plan = plan_here(doc, clash)
+                note = clash.get("note") or label
+                instance = _place_planned(doc, plan, workset_id, u"%s %s, %s, %s #%d" % (
+                    HERE_PREFIX, name, note, plan["mep"].Category.Name, gc.id_int(plan["mep"].Id)))
+                doc.Regenerate()
+                problem = _check_here(doc, instance, plan)
+                if problem:
+                    doc.Delete(instance.Id)
+                    raise ValueError(problem)
+                placed.append((plan, gc.id_int(instance.Id)))
+            except Exception as error:
+                failed.append((clash, u"%s" % error))
+        deleted = 0
+        if placed and not failed:
+            from System.Collections.Generic import List
+            ids = _boxes_named(doc, name, target)
+            if ids:
+                doc.Delete(List[DB.ElementId](ids))
+            deleted = len(ids)
+        if placed:
+            transaction.Commit()
+        else:
+            transaction.RollBack()
+    except Exception:
+        transaction.RollBack()
+        raise
+    if placed and not failed:
+        target["resolved"] = True
+        target["openings"] = [value for _, value in placed]
+        group = results["clashes"][results["current"]]
+        if group is not target and all(m.get("resolved") for m in group.get("members") or []):
+            group["resolved"] = True
+        gc.save_results(results)
+    return name, placed, failed, deleted
