@@ -41,3 +41,5 @@ if close:
     output.print_md(u"## Близькі отвори: {} місць (кнопка «Близькі отвори» покаже їх знову)".format(len(close)))
     output.print_table([[c["level"], c["text"], output.linkify([gc.make_id(v) for v in c["openings"]])] for c in close],
                        columns=[u"Рівень", u"Що", u"Показати"])
+schedule, _ = openings_fill.create_schedule(doc)
+output.print_md(u"Специфікація: **{}** (усі отвори з Comments «auto-…»).".format(schedule.Name))

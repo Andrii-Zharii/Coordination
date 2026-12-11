@@ -758,3 +758,59 @@ def remove_close_places(doc):
         results["current_member"] = -1
         gc.save_results(results)
     return len(close), len(ids)
+
+
+# ---------------------------------------------------------------- a schedule of the openings this tool placed
+
+SCHEDULE_NAME = u"Нові отвори (auto)"
+SCHEDULE_FIELDS = (   # (built-in parameter or shared parameter id of these families, column title)
+    (DB.BuiltInParameter.ELEM_CATEGORY_PARAM, u"Категорія"),
+    (DB.BuiltInParameter.ELEM_FAMILY_AND_TYPE_PARAM, u"Сімейство і тип"),
+    (2418598, u"Reported Length"),      # shared, as in the project's own opening schedules
+    (2418599, u"Reported Width"),
+    (2418609, u"Diameter"),
+    (DB.BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS, u"Comments"),
+    (DB.BuiltInParameter.ELEM_PARTITION_PARAM, u"Workset"),
+)
+
+
+def create_schedule(doc):
+    """Multi-category schedule of the openings placed by Fill Openings / Opening Here (Comments start with
+    "auto-"); an earlier one of the same name is replaced. Returns (schedule, missing column titles)."""
+    from System.Collections.Generic import List
+    transaction = _start(doc, u"Специфікація нових отворів")
+    try:
+        old = [v.Id for v in DB.FilteredElementCollector(doc).OfClass(DB.ViewSchedule) if v.Name == SCHEDULE_NAME]
+        if old:
+            doc.Delete(List[DB.ElementId](old))
+        schedule = DB.ViewSchedule.CreateSchedule(doc, DB.ElementId.InvalidElementId)
+        schedule.Name = SCHEDULE_NAME
+        definition = schedule.Definition
+        by_id = {}
+        for field in definition.GetSchedulableFields():
+            if field.FieldType == DB.ScheduleFieldType.Instance or field.FieldType == DB.ScheduleFieldType.ElementType:
+                by_id.setdefault(gc.id_int(field.ParameterId), field)
+        added, missing = {}, []
+        for key, title in SCHEDULE_FIELDS:
+            value = int(key)
+            field = by_id.get(value)
+            if field is None:
+                missing.append(title)
+                continue
+            added[title] = definition.AddField(field)
+            added[title].ColumnHeading = title
+        comments = added.get(u"Comments")
+        if comments is None:
+            raise ValueError(u"у специфікації немає поля Comments")
+        definition.AddFilter(DB.ScheduleFilter(comments.FieldId, DB.ScheduleFilterType.BeginsWith, u"auto-"))
+        for title in (u"Категорія", u"Сімейство і тип"):
+            if title in added:
+                definition.AddSortGroupField(DB.ScheduleSortGroupField(added[title].FieldId))
+        definition.IsItemized = True
+        definition.ShowGrandTotal = True
+        definition.ShowGrandTotalCount = True
+        transaction.Commit()
+    except Exception:
+        transaction.RollBack()
+        raise
+    return schedule, missing
