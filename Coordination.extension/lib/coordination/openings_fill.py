@@ -655,10 +655,11 @@ def _smallest_gap(doc, members, near, by_title):
 def close_places(doc, data):
     """Places to review where the placed openings (data["placed_openings"]) are closer than cluster_gap_mm:
     one per group of new openings, one per new opening next to an existing one (when not in a group).
-    Only places with a rectangular new opening, or round ones closer than close_round_gap_mm (user, 2026-12-11).
-    Openings deleted since are left out. Returns navigator entries sorted by level."""
+    Only places where the placed openings are closer than close_gap_mm (user, 2026-12-11).
+    Openings deleted since are left out. Returns entries sorted by level: "openings" = ids in the model to show,
+    "text", "level", and the box ("min", "max")."""
     gap = int(data["settings"]["cluster_gap_mm"])
-    round_gap = float(data["settings"].get("close_round_gap_mm", og.DEFAULTS["close_round_gap_mm"]))
+    limit = float(og.settings().get("close_gap_mm", og.DEFAULTS["close_gap_mm"]))
     opening_of = dict((p["mep_id"], p["opening_id"]) for p in data.get("placed_openings", []))
     links = dict((gc.id_int(l.Id), l) for l in DB.FilteredElementCollector(doc).OfClass(DB.RevitLinkInstance))
     by_title = dict((l.GetLinkDocument().Title, l) for l in links.values() if l.GetLinkDocument() is not None)
@@ -686,9 +687,7 @@ def close_places(doc, data):
             if b is not None:
                 box = box.union(b)
         clear = _smallest_gap(doc, members, near, by_title)
-        square = any(not r["planned"]["size"].startswith(u"Ø") for r, _ in members)
-        limit = gap if square else round_gap   # measured on the placed openings, not on the plan
-        if (clear is None and not square) or (clear is not None and clear >= limit):
+        if clear is None or clear >= limit:   # measured on the placed openings, not on the plan
             continue
         # the box: the new opening of a group or with the nearest neighbour first
         record, value = members[0]
@@ -706,12 +705,13 @@ def close_places(doc, data):
         a = {"source": u"host", "link_id": None, "id": value, "category": opening.Category.Name,
              "type": op._type_name(opening.Symbol), "size": record["planned"]["size"], "workset": u"",
              "system": record.get("system", u""), "network": None}
-        highlight = [v for _, v in members] + [r["mep_id"] for r, _ in members] + \
-                    [n["id"] for n in near if n["source"].startswith(u"host")]
+        shown = [v for _, v in members] + [n["id"] for n in near if n["source"].startswith(u"host")]
+        highlight = shown + [r["mep_id"] for r, _ in members]
         entries.append({"a": a, "b": _side_structure(links[record["link_id"]], record),
                         "min": [box.lo.X, box.lo.Y, box.lo.Z], "max": [box.hi.X, box.hi.Y, box.hi.Z],
                         "depth_mm": 0, "volume_cm3": 0.0, "kind": u"through", "count": 1, "close": True,
-                        "highlight": highlight, "note": u"%s, %s" % (note, record["level"]),
+                        "highlight": highlight, "openings": shown, "level": record["level"], "text": note,
+                        "note": u"%s, %s" % (note, record["level"]),
                         "_order": (order.get(record["level"], 99), 0 if len(members) > 1 else 1)})
     entries.sort(key=lambda e: e["_order"])
     for e in entries:
@@ -719,21 +719,39 @@ def close_places(doc, data):
     return entries
 
 
-def append_close_places(doc, data):
-    """Adds close_places to the end of the Clash Navigator list (it must be this model's) with a box each,
-    keeping what is there (done marks too). Returns (added, first number)."""
+def latest_report(doc):
+    """The newest Missing Openings report of this model that holds placed openings, or None."""
+    import glob, json, io as _io, os
+    folder = os.path.join(og.CASES_DIR, og.gc_safe(doc.Title), "openings-gap")
+    for path in sorted(glob.glob(os.path.join(folder, "*.json")), reverse=True):
+        with _io.open(path, encoding="utf-8") as f:
+            data = json.loads(f.read())
+        if data.get("placed_openings"):
+            return path, data
+    return None, None
+
+
+def remove_close_places(doc):
+    """Takes the close-openings places (an earlier version put them in the navigator) out of the Clash Navigator
+    list and deletes their boxes. Returns (places removed, boxes deleted)."""
     results = gc.load_results()
     if not results or results.get("document") != doc.Title:
-        raise ValueError(u"Навігатор зараз не для цієї моделі.")
-    earlier = [c.get("region") for c in results["clashes"] if c.get("close") and c.get("region")]
-    done = set(c["a"]["id"] for c in results["clashes"] if c.get("close") and c.get("resolved"))
-    results["clashes"] = [c for c in results["clashes"] if not c.get("close")]   # an earlier run of this
-    entries = close_places(doc, data)
-    for entry in entries:   # what the user marked done stays done
-        if entry["a"]["id"] in done:
-            entry["resolved"] = True
-    first = len(results["clashes"])
-    place_boxes(doc, entries, first=first, replace=False, remove=earlier)
-    results["clashes"] += entries
-    gc.save_results(results)
-    return len(entries), first + 1
+        return 0, 0
+    close = [c for c in results["clashes"] if c.get("close")]
+    ids = [gc.make_id(c["region"]) for c in close if c.get("region") and doc.GetElement(gc.make_id(c["region"]))]
+    if ids:
+        from System.Collections.Generic import List
+        transaction = _start(doc, u"Близькі отвори: прибрати куби")
+        try:
+            doc.Delete(List[DB.ElementId](ids))
+            transaction.Commit()
+        except Exception:
+            transaction.RollBack()
+            raise
+    if close:
+        current = results["clashes"][results["current"]] if 0 <= results.get("current", -1) < len(results["clashes"]) else None
+        results["clashes"] = [c for c in results["clashes"] if not c.get("close")]
+        results["current"] = results["clashes"].index(current) if current in results["clashes"] else -1
+        results["current_member"] = -1
+        gc.save_results(results)
+    return len(close), len(ids)

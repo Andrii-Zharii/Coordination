@@ -17,8 +17,7 @@ placed, failed = openings_fill.place_openings(doc, data)
 ok, bad = openings_fill.check_openings(doc, placed)
 data["placed_openings"] = [{"mep_id": r["mep_id"], "opening_id": v, "level": r["level"], "kind": r["kind"],
                             "size": r["planned"]["size"], "structure": r["structure"]} for r, v in placed]
-close = openings_fill.close_places(doc, data)
-clashes = openings_fill.navigator_clashes(doc, data, failed) + close
+clashes = openings_fill.navigator_clashes(doc, data, failed)
 boxes = openings_fill.place_boxes(doc, clashes)
 openings_fill.save_navigator(doc, data, clashes)
 data["review_boxes"] = [{"name": gc.clash_name(i), "box_id": c["region"], "note": c["note"], "mep_id": c["a"]["id"]}
@@ -32,9 +31,13 @@ output.print_md(u"Самоперевірка (отвір на грані лін�
     ok, len(placed), u"**усе на місці**" if not bad else u"**{} не на місці**".format(len(bad))))
 if failed:
     output.print_md(u"Не поставились (пішли на перегляд): {}".format(len(failed)))
-output.print_md(u"З них отвори, ближчі за {} мм один до одного чи до наявних: {} місць (в кінці списку).".format(
-    data["settings"]["cluster_gap_mm"], len(close)))
 output.print_md(u"Місця на перегляд — у Clash Navigator: «Наступна» / «Попередня» / «Список».")
 output.print_md(u"Звіт: `{}` — закомітьте й запуште його з GitHub Desktop.".format(path))
 rows = [[gc.clash_name(i), c["note"], output.linkify(gc.make_id(c["a"]["id"]))] for i, c in enumerate(clashes)]
 output.print_table(rows, columns=[u"Куб", u"Що перевірити", u"Мережа"])
+
+close = openings_fill.close_places(doc, data)
+if close:
+    output.print_md(u"## Близькі отвори: {} місць (кнопка «Близькі отвори» покаже їх знову)".format(len(close)))
+    output.print_table([[c["level"], c["text"], output.linkify([gc.make_id(v) for v in c["openings"]])] for c in close],
+                       columns=[u"Рівень", u"Що", u"Показати"])
