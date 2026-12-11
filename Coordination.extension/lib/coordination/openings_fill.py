@@ -284,9 +284,10 @@ def navigator_clashes(doc, data, failed=()):
     return clashes
 
 
-def place_boxes(doc, clashes):
-    """One Clash Region box per doubtful place (workset Clash), Mark CLASH-nnn as in the navigator.
-    Boxes of an earlier run of this tool are deleted; other Clash Region boxes are kept. Returns the number placed."""
+def place_boxes(doc, clashes, first=0, replace=True, remove=()):
+    """One Clash Region box per doubtful place (workset Clash), Mark CLASH-nnn as in the navigator (numbered from
+    first). With replace, boxes of an earlier run of this tool are deleted first; other Clash Region boxes are always
+    kept, except the ids in remove. Returns the number placed."""
     symbol = gc._region_symbol(doc)
     levels = list(DB.FilteredElementCollector(doc).OfClass(DB.Level))
     transaction = _start(doc, u"Бракує отворів: місця на перегляд")
@@ -301,11 +302,13 @@ def place_boxes(doc, clashes):
             comments = instance.get_Parameter(DB.BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)
             if comments is not None and (comments.AsString() or u"").startswith(BOX_COMMENT):
                 old.Add(instance.Id)
+        if not replace:
+            old = List[DB.ElementId]([gc.make_id(v) for v in remove if doc.GetElement(gc.make_id(v)) is not None])
         if old.Count:
             doc.Delete(old)
         if not symbol.IsActive:
             symbol.Activate()
-        for index, clash in enumerate(clashes):
+        for index, clash in enumerate(clashes, first):
             gc._new_region(doc, symbol, levels, workset_id, gc.to_ft(gc.REGION_MARGIN_MM), gc.clash_name(index),
                            clash, u"%s %s" % (BOX_COMMENT, gc.clash_label(index, clash)))
         transaction.Commit()
@@ -421,6 +424,8 @@ def plan_here(doc, clash):
     """The opening for one navigator place: the crossing of its network with its linked element nearest to the
     box, the entry face, and a size that covers the whole network inside the concrete (skewed too).
     Returns a dict, raises ValueError with the reason when there is nothing to place."""
+    if clash.get("close"):
+        raise ValueError(u"тут отвори вже стоять — це місце, щоб переглянути близькі отвори")
     sides = [clash["a"], clash["b"]]
     mep_side = [s for s in sides if s.get("link_id") is None]
     structure_side = [s for s in sides if s.get("link_id") is not None]
@@ -608,3 +613,95 @@ def place_here(doc):
             group["resolved"] = True
         gc.save_results(results)
     return name, placed, failed, deleted
+
+
+# ---------------------------------------------------------------- openings close together: places to review
+
+def _element_box(doc, value, links_by_title, source):
+    """Box (host coordinates) of an opening of the model (source host*) or of a linked model (source = its title)."""
+    if source.startswith(u"host"):
+        element = doc.GetElement(gc.make_id(value))
+        bb = element.get_BoundingBox(None) if element is not None else None
+        return gc.Box(bb.Min, bb.Max) if bb is not None else None
+    link = links_by_title.get(source)
+    if link is None:
+        return None
+    element = link.GetLinkDocument().GetElement(gc.make_id(value))
+    bb = element.get_BoundingBox(None) if element is not None else None
+    if bb is None:
+        return None
+    t = link.GetTotalTransform()
+    return gc.Box.of_points([t.OfPoint(DB.XYZ(x, y, z)) for x in (bb.Min.X, bb.Max.X) for y in (bb.Min.Y, bb.Max.Y)
+                             for z in (bb.Min.Z, bb.Max.Z)])
+
+
+def close_places(doc, data):
+    """Places to review where the placed openings (data["placed_openings"]) are closer than cluster_gap_mm:
+    one per group of new openings, one per new opening next to an existing one (when not in a group).
+    Openings deleted since are left out. Returns navigator entries sorted by level."""
+    gap = int(data["settings"]["cluster_gap_mm"])
+    opening_of = dict((p["mep_id"], p["opening_id"]) for p in data.get("placed_openings", []))
+    links = dict((gc.id_int(l.Id), l) for l in DB.FilteredElementCollector(doc).OfClass(DB.RevitLinkInstance))
+    by_title = dict((l.GetLinkDocument().Title, l) for l in links.values() if l.GetLinkDocument() is not None)
+    order = dict((l, i) for i, l in enumerate(data.get("level_order", [])))
+    groups, single = {}, []
+    for record in data["missing"]:
+        value = opening_of.get(record["mep_id"])
+        if value is None or doc.GetElement(gc.make_id(value)) is None:
+            continue
+        if record.get("cluster"):
+            groups.setdefault(record["cluster"], []).append((record, value))
+        elif record.get("near_existing"):
+            single.append([(record, value)])
+    entries = []
+    for members in list(groups.values()) + single:
+        near = [n for record, _ in members for n in record.get("near_existing", [])]
+        if len(members) < 2 and not near:
+            continue
+        box = None
+        for _, value in members:
+            b = _element_box(doc, value, by_title, u"host")
+            box = b if box is None else box.union(b)
+        for n in near:
+            b = _element_box(doc, n["id"], by_title, n["source"])
+            if b is not None:
+                box = box.union(b)
+        record, value = members[0]
+        opening = doc.GetElement(gc.make_id(value))
+        if len(members) > 1:
+            note = u"%d %s ближче %d мм" % (len(members), u"нові отвори" if len(members) < 5 else u"нових отворів", gap)
+            if near:
+                note += u" + поруч із наявним"
+        else:
+            note = u"новий отвір ближче %d мм до наявного (%s)" % (gap, u", ".join(sorted(set(
+                u"модель" if n["source"].startswith(u"host") else n["source"] for n in near))))
+        a = {"source": u"host", "link_id": None, "id": value, "category": opening.Category.Name,
+             "type": op._type_name(opening.Symbol), "size": record["planned"]["size"], "workset": u"",
+             "system": record.get("system", u""), "network": None}
+        highlight = [v for _, v in members] + [r["mep_id"] for r, _ in members] + \
+                    [n["id"] for n in near if n["source"].startswith(u"host")]
+        entries.append({"a": a, "b": _side_structure(links[record["link_id"]], record),
+                        "min": [box.lo.X, box.lo.Y, box.lo.Z], "max": [box.hi.X, box.hi.Y, box.hi.Z],
+                        "depth_mm": 0, "volume_cm3": 0.0, "kind": u"through", "count": 1, "close": True,
+                        "highlight": highlight, "note": u"%s, %s" % (note, record["level"]),
+                        "_order": (order.get(record["level"], 99), 0 if len(members) > 1 else 1)})
+    entries.sort(key=lambda e: e["_order"])
+    for e in entries:
+        e.pop("_order")
+    return entries
+
+
+def append_close_places(doc, data):
+    """Adds close_places to the end of the Clash Navigator list (it must be this model's) with a box each,
+    keeping what is there (done marks too). Returns (added, first number)."""
+    results = gc.load_results()
+    if not results or results.get("document") != doc.Title:
+        raise ValueError(u"Навігатор зараз не для цієї моделі.")
+    earlier = [c.get("region") for c in results["clashes"] if c.get("close") and c.get("region")]
+    results["clashes"] = [c for c in results["clashes"] if not c.get("close")]   # an earlier run of this
+    entries = close_places(doc, data)
+    first = len(results["clashes"])
+    place_boxes(doc, entries, first=first, replace=False, remove=earlier)
+    results["clashes"] += entries
+    gc.save_results(results)
+    return len(entries), first + 1

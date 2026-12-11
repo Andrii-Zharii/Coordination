@@ -979,6 +979,9 @@ def host_ids_of(clash):
         for side in (member["a"], member["b"]):
             if side["link_id"] is None and side["id"] not in result:
                 result.append(side["id"])
+    for value in clash.get("highlight") or []:   # more host elements to show (e.g. a group of openings)
+        if value not in result:
+            result.append(value)
     return result
 
 
