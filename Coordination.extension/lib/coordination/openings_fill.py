@@ -705,7 +705,10 @@ def close_places(doc, data):
         a = {"source": u"host", "link_id": None, "id": value, "category": opening.Category.Name,
              "type": op._type_name(opening.Symbol), "size": record["planned"]["size"], "workset": u"",
              "system": record.get("system", u""), "network": None}
-        shown = [v for _, v in members] + [n["id"] for n in near if n["source"].startswith(u"host")]
+        shown = []
+        for v in [v for _, v in members] + [n["id"] for n in near if n["source"].startswith(u"host")]:
+            if v not in shown:
+                shown.append(v)
         highlight = shown + [r["mep_id"] for r, _ in members]
         entries.append({"a": a, "b": _side_structure(links[record["link_id"]], record),
                         "min": [box.lo.X, box.lo.Y, box.lo.Z], "max": [box.hi.X, box.hi.Y, box.hi.Z],
