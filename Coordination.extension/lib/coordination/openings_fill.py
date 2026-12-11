@@ -635,11 +635,30 @@ def _element_box(doc, value, links_by_title, source):
                              for z in (bb.Min.Z, bb.Max.Z)])
 
 
+def _box_gap(a, b):
+    dx = max(a.lo.X - b.hi.X, b.lo.X - a.hi.X, 0.0)
+    dy = max(a.lo.Y - b.hi.Y, b.lo.Y - a.hi.Y, 0.0)
+    dz = max(a.lo.Z - b.hi.Z, b.lo.Z - a.hi.Z, 0.0)
+    return math.sqrt(dx * dx + dy * dy + dz * dz)
+
+
+def _smallest_gap(doc, members, near, by_title):
+    """Smallest clear distance (mm) between the boxes of the new openings of a place, and from them to the boxes
+    of their existing neighbours; 0 when they touch or overlap. None when not measurable."""
+    news = [b for b in (_element_box(doc, value, by_title, u"host") for _, value in members) if b is not None]
+    olds = [b for b in (_element_box(doc, n["id"], by_title, n["source"]) for n in near) if b is not None]
+    gaps = [_box_gap(news[i], news[j]) for i in range(len(news)) for j in range(i + 1, len(news))]
+    gaps += [_box_gap(a, b) for a in news for b in olds]
+    return gc.to_mm(min(gaps)) if gaps else None
+
+
 def close_places(doc, data):
     """Places to review where the placed openings (data["placed_openings"]) are closer than cluster_gap_mm:
     one per group of new openings, one per new opening next to an existing one (when not in a group).
+    Only places with a rectangular new opening, or round ones closer than close_round_gap_mm (user, 2026-12-11).
     Openings deleted since are left out. Returns navigator entries sorted by level."""
     gap = int(data["settings"]["cluster_gap_mm"])
+    round_gap = float(data["settings"].get("close_round_gap_mm", og.DEFAULTS["close_round_gap_mm"]))
     opening_of = dict((p["mep_id"], p["opening_id"]) for p in data.get("placed_openings", []))
     links = dict((gc.id_int(l.Id), l) for l in DB.FilteredElementCollector(doc).OfClass(DB.RevitLinkInstance))
     by_title = dict((l.GetLinkDocument().Title, l) for l in links.values() if l.GetLinkDocument() is not None)
@@ -666,15 +685,24 @@ def close_places(doc, data):
             b = _element_box(doc, n["id"], by_title, n["source"])
             if b is not None:
                 box = box.union(b)
+        clear = _smallest_gap(doc, members, near, by_title)
+        square = any(not r["planned"]["size"].startswith(u"Ø") for r, _ in members)
+        limit = gap if square else round_gap   # measured on the placed openings, not on the plan
+        if (clear is None and not square) or (clear is not None and clear >= limit):
+            continue
+        # the box: the new opening of a group or with the nearest neighbour first
         record, value = members[0]
         opening = doc.GetElement(gc.make_id(value))
+        sizes = u", ".join(sorted(set(r["planned"]["size"] for r, _ in members)))
+        between = u", зазор %.0f мм" % clear if clear is not None else u", ближче %d мм" % gap
         if len(members) > 1:
-            note = u"%d %s ближче %d мм" % (len(members), u"нові отвори" if len(members) < 5 else u"нових отворів", gap)
+            note = u"%d %s %s%s" % (len(members), u"нові отвори" if len(members) < 5 else u"нових отворів",
+                                  sizes, between)
             if near:
                 note += u" + поруч із наявним"
         else:
-            note = u"новий отвір ближче %d мм до наявного (%s)" % (gap, u", ".join(sorted(set(
-                u"модель" if n["source"].startswith(u"host") else n["source"] for n in near))))
+            note = u"новий отвір %s біля наявного (%s)%s" % (sizes, u", ".join(sorted(set(
+                u"модель" if n["source"].startswith(u"host") else n["source"] for n in near))), between)
         a = {"source": u"host", "link_id": None, "id": value, "category": opening.Category.Name,
              "type": op._type_name(opening.Symbol), "size": record["planned"]["size"], "workset": u"",
              "system": record.get("system", u""), "network": None}
@@ -698,8 +726,12 @@ def append_close_places(doc, data):
     if not results or results.get("document") != doc.Title:
         raise ValueError(u"Навігатор зараз не для цієї моделі.")
     earlier = [c.get("region") for c in results["clashes"] if c.get("close") and c.get("region")]
+    done = set(c["a"]["id"] for c in results["clashes"] if c.get("close") and c.get("resolved"))
     results["clashes"] = [c for c in results["clashes"] if not c.get("close")]   # an earlier run of this
     entries = close_places(doc, data)
+    for entry in entries:   # what the user marked done stays done
+        if entry["a"]["id"] in done:
+            entry["resolved"] = True
     first = len(results["clashes"])
     place_boxes(doc, entries, first=first, replace=False, remove=earlier)
     results["clashes"] += entries

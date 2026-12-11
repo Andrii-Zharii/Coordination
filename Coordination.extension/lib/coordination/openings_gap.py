@@ -39,6 +39,7 @@ DEFAULTS = {
     "rect_clearance_mm": 50.0,                  # on every side
     "rect_round_mm": 10.0,                      # rectangular sizes rounded up to this
     "cluster_gap_mm": 100.0,
+    "close_round_gap_mm": 50.0,                 # round openings only: reviewed when closer than this (user, 2026-12-11)
     "skew_deg": 5.0,
     "cover_tolerance_mm": 30.0,
     "count_host_dc_openings": False,            # openings of the model on a "DC" workset are not existing ones
