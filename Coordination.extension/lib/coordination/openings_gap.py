@@ -6,7 +6,7 @@ Agreed rules (GRHL-DC-Kelvin-New, 2026-12-11):
   - structure = walls, floors, beams, columns, foundations of the structural link (GRHL-MAIN-S): all concrete;
   - networks = pipes, ducts, cable trays of the model, not on a workset whose name contains "DC";
   - an existing opening = an opening / sleeve family of the model or of the link GRHL-DC-MAIN whose box holds
-    the crossing (host openings on a "DC" workset are counted apart, the user decides about them);
+    the crossing; openings of the model on a "DC" workset do not count (user, 2026-12-11);
   - round opening (pipe) = the smallest type of the pipe family whose diameter is larger than the pipe with
     insulation; rectangular (duct, tray) = size with insulation + clearance on every side;
   - openings closer than 100 mm to each other (or to an existing one) are reported as a cluster;
@@ -40,6 +40,7 @@ DEFAULTS = {
     "cluster_gap_mm": 100.0,
     "skew_deg": 5.0,
     "cover_tolerance_mm": 30.0,
+    "count_host_dc_openings": False,            # openings of the model on a "DC" workset are not existing ones
 }
 STRUCTURE_BICS = (DB.BuiltInCategory.OST_Walls, DB.BuiltInCategory.OST_Floors,
                   DB.BuiltInCategory.OST_StructuralFraming, DB.BuiltInCategory.OST_StructuralColumns,
@@ -318,7 +319,9 @@ def build(doc, progress=None):
     if not structures:
         raise ValueError(u"Structural link '%s' is not loaded." % cfg["structure_link"])
 
-    boxes = _opening_boxes(doc, None, u"host", skip, tolerance)
+    host_boxes = _opening_boxes(doc, None, u"host", skip, tolerance)
+    ignored_dc = len([b for b in host_boxes if b["source"] == u"host-DC"])
+    boxes = [b for b in host_boxes if cfg["count_host_dc_openings"] or b["source"] != u"host-DC"]
     for link in DB.FilteredElementCollector(doc).OfClass(DB.RevitLinkInstance):
         link_doc = link.GetLinkDocument()
         if link_doc is not None and any(name in link_doc.Title for name in cfg["opening_links"]):
@@ -402,7 +405,7 @@ def build(doc, progress=None):
         c.pop("_mid", None)
     return {"model": doc.Title, "created": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "settings": cfg,
             "structure_links": [s.doc.Title for s in structures],
-            "existing_openings": _count(boxes, "source"),
+            "existing_openings": _count(boxes, "source"), "ignored_host_dc_openings": ignored_dc,
             "networks_skipped_dc": skipped_dc,
             "summary": _summary(crossings, fittings, along),
             "missing": missing, "covered": [c for c in crossings if "covered_by" in c],

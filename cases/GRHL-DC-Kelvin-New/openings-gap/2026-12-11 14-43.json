@@ -639,8 +639,8 @@
    "category": "Ducts", 
    "covered_by": {
     "family": "Hvac-Square-OP", 
-    "id": 10579876, 
-    "source": "host-DC"
+    "id": 5430703, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "duct", 
    "length_mm": 200.0, 
@@ -801,8 +801,8 @@
    "category": "Ducts", 
    "covered_by": {
     "family": "Hvac-Square-OP", 
-    "id": 10579678, 
-    "source": "host-DC"
+    "id": 4980223, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "duct", 
    "length_mm": 200.0, 
@@ -1638,8 +1638,8 @@
    "category": "Ducts", 
    "covered_by": {
     "family": "Hvac-Square-OP", 
-    "id": 10580045, 
-    "source": "host-DC"
+    "id": 5697592, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "duct", 
    "length_mm": 250.0, 
@@ -2394,8 +2394,8 @@
    "category": "Ducts", 
    "covered_by": {
     "family": "Hvac-Square-OP", 
-    "id": 10579868, 
-    "source": "host-DC"
+    "id": 5389186, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "duct", 
    "length_mm": 169.59999999999999, 
@@ -2421,8 +2421,8 @@
    "category": "Ducts", 
    "covered_by": {
     "family": "Hvac-Square-OP", 
-    "id": 10579866, 
-    "source": "host-DC"
+    "id": 5388868, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "duct", 
    "length_mm": 169.59999999999999, 
@@ -2529,8 +2529,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Hvac-Circle-OP", 
-    "id": 10579689, 
-    "source": "host-DC"
+    "id": 4982228, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 400.0, 
@@ -3096,8 +3096,8 @@
    "category": "Ducts", 
    "covered_by": {
     "family": "Hvac-Square-OP", 
-    "id": 10579919, 
-    "source": "host-DC"
+    "id": 5523829, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "duct", 
    "length_mm": 250.0, 
@@ -4095,8 +4095,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Hvac-Circle-OP", 
-    "id": 10579692, 
-    "source": "host-DC"
+    "id": 4982382, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 400.0, 
@@ -4473,8 +4473,8 @@
    "category": "Ducts", 
    "covered_by": {
     "family": "Hvac-Square-OP", 
-    "id": 10579595, 
-    "source": "host-DC"
+    "id": 3871561, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "duct", 
    "length_mm": 390.89999999999998, 
@@ -4500,8 +4500,8 @@
    "category": "Ducts", 
    "covered_by": {
     "family": "Hvac-Square-OP", 
-    "id": 10579595, 
-    "source": "host-DC"
+    "id": 3871561, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "duct", 
    "length_mm": 250.0, 
@@ -4527,8 +4527,8 @@
    "category": "Ducts", 
    "covered_by": {
     "family": "Hvac-Square-OP", 
-    "id": 10579595, 
-    "source": "host-DC"
+    "id": 3871561, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "duct", 
    "length_mm": 390.89999999999998, 
@@ -4554,8 +4554,8 @@
    "category": "Ducts", 
    "covered_by": {
     "family": "Hvac-Square-OP", 
-    "id": 10579595, 
-    "source": "host-DC"
+    "id": 3871561, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "duct", 
    "length_mm": 250.0, 
@@ -4581,8 +4581,8 @@
    "category": "Ducts", 
    "covered_by": {
     "family": "Hvac-Square-OP", 
-    "id": 10579595, 
-    "source": "host-DC"
+    "id": 3871561, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "duct", 
    "length_mm": 390.89999999999998, 
@@ -4608,8 +4608,8 @@
    "category": "Ducts", 
    "covered_by": {
     "family": "Hvac-Square-OP", 
-    "id": 10579595, 
-    "source": "host-DC"
+    "id": 3871561, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "duct", 
    "length_mm": 250.0, 
@@ -4905,8 +4905,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10770332, 
-    "source": "host-DC"
+    "id": 5435808, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 200.0, 
@@ -4932,8 +4932,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10770350, 
-    "source": "host-DC"
+    "id": 5440567, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 200.0, 
@@ -5094,8 +5094,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10778163, 
-    "source": "host-DC"
+    "id": 5553079, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 291.89999999999998, 
@@ -5283,8 +5283,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10767546, 
-    "source": "host-DC"
+    "id": 5090926, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 250.0, 
@@ -5310,8 +5310,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10767548, 
-    "source": "host-DC"
+    "id": 5091138, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 250.0, 
@@ -5580,8 +5580,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752563, 
-    "source": "host-DC"
+    "id": 2785345, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 140.0, 
@@ -5742,8 +5742,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752561, 
-    "source": "host-DC"
+    "id": 2785283, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 140.0, 
@@ -5769,8 +5769,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752545, 
-    "source": "host-DC"
+    "id": 2784878, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 150.0, 
@@ -5796,8 +5796,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752547, 
-    "source": "host-DC"
+    "id": 2784934, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 200.0, 
@@ -5823,8 +5823,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752535, 
-    "source": "host-DC"
+    "id": 2784591, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 69.599999999999994, 
@@ -5850,8 +5850,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752535, 
-    "source": "host-DC"
+    "id": 2784591, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 3695.0, 
@@ -5877,8 +5877,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752563, 
-    "source": "host-DC"
+    "id": 2785345, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 223.90000000000001, 
@@ -6012,8 +6012,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752563, 
-    "source": "host-DC"
+    "id": 2785345, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 78.799999999999997, 
@@ -6093,8 +6093,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752561, 
-    "source": "host-DC"
+    "id": 2785283, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 80.5, 
@@ -6336,8 +6336,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10767521, 
-    "source": "host-DC"
+    "id": 5090073, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 400.0, 
@@ -6417,8 +6417,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752538, 
-    "source": "host-DC"
+    "id": 2784687, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 178.09999999999999, 
@@ -6444,8 +6444,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752536, 
-    "source": "host-DC"
+    "id": 2784621, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 6159.1999999999998, 
@@ -6471,8 +6471,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752544, 
-    "source": "host-DC"
+    "id": 2784856, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 150.0, 
@@ -6498,8 +6498,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752523, 
-    "source": "host-DC"
+    "id": 2784264, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 150.0, 
@@ -6525,8 +6525,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752521, 
-    "source": "host-DC"
+    "id": 2784219, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 150.0, 
@@ -6633,8 +6633,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752533, 
-    "source": "host-DC"
+    "id": 2784537, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 205.0, 
@@ -6687,8 +6687,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752538, 
-    "source": "host-DC"
+    "id": 2784687, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 73.700000000000003, 
@@ -6714,8 +6714,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752537, 
-    "source": "host-DC"
+    "id": 2784665, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 225.80000000000001, 
@@ -6741,8 +6741,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752537, 
-    "source": "host-DC"
+    "id": 2784665, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 227.5, 
@@ -6768,8 +6768,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752537, 
-    "source": "host-DC"
+    "id": 2784665, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 131.69999999999999, 
@@ -6957,8 +6957,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752561, 
-    "source": "host-DC"
+    "id": 2785283, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 112.0, 
@@ -7173,8 +7173,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752551, 
-    "source": "host-DC"
+    "id": 2785014, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 10.699999999999999, 
@@ -7281,8 +7281,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752551, 
-    "source": "host-DC"
+    "id": 2785014, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 200.0, 
@@ -7335,8 +7335,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10767540, 
-    "source": "host-DC"
+    "id": 5090631, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 300.0, 
@@ -7362,8 +7362,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10767540, 
-    "source": "host-DC"
+    "id": 5090631, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 186.80000000000001, 
@@ -8550,8 +8550,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752540, 
-    "source": "host-DC"
+    "id": 2784760, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 119.40000000000001, 
@@ -8577,8 +8577,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752540, 
-    "source": "host-DC"
+    "id": 2784760, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 127.5, 
@@ -8658,8 +8658,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752534, 
-    "source": "host-DC"
+    "id": 2784560, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 116.30000000000000, 
@@ -8685,8 +8685,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752534, 
-    "source": "host-DC"
+    "id": 2784560, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 222.5, 
@@ -8793,8 +8793,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10778164, 
-    "source": "host-DC"
+    "id": 5553190, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 255.90000000000001, 
@@ -8982,8 +8982,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10767544, 
-    "source": "host-DC"
+    "id": 5090837, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 250.0, 
@@ -9252,8 +9252,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752549, 
-    "source": "host-DC"
+    "id": 2784972, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 492.10000000000002, 
@@ -9306,8 +9306,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752562, 
-    "source": "host-DC"
+    "id": 2785314, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 294.60000000000002, 
@@ -9441,8 +9441,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752533, 
-    "source": "host-DC"
+    "id": 2784537, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 86.400000000000006, 
@@ -9711,8 +9711,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752527, 
-    "source": "host-DC"
+    "id": 2784385, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 200.0, 
@@ -10359,8 +10359,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10770379, 
-    "source": "host-DC"
+    "id": 5447891, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 200.0, 
@@ -10710,8 +10710,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752554, 
-    "source": "host-DC"
+    "id": 2785126, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 437.10000000000002, 
@@ -10737,8 +10737,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752555, 
-    "source": "host-DC"
+    "id": 2785140, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 437.10000000000002, 
@@ -10845,8 +10845,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752552, 
-    "source": "host-DC"
+    "id": 2785065, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 187.90000000000001, 
@@ -10926,8 +10926,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752552, 
-    "source": "host-DC"
+    "id": 2785065, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 147.69999999999999, 
@@ -11088,8 +11088,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10778004, 
-    "source": "host-DC"
+    "id": 5521584, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 280.0, 
@@ -11115,8 +11115,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10770361, 
-    "source": "host-DC"
+    "id": 5442043, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 300.0, 
@@ -11628,8 +11628,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752553, 
-    "source": "host-DC"
+    "id": 2785093, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 141.40000000000001, 
@@ -12303,8 +12303,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752533, 
-    "source": "host-DC"
+    "id": 2784537, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 213.5, 
@@ -12735,8 +12735,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752539, 
-    "source": "host-DC"
+    "id": 2784725, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 204.69999999999999, 
@@ -12789,8 +12789,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752539, 
-    "source": "host-DC"
+    "id": 2784725, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 126.90000000000001, 
@@ -12870,8 +12870,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752528, 
-    "source": "host-DC"
+    "id": 2784448, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 200.0, 
@@ -13221,8 +13221,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10767503, 
-    "source": "host-DC"
+    "id": 5087856, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 600.10000000000002, 
@@ -13248,8 +13248,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10767284, 
-    "source": "host-DC"
+    "id": 4996383, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 200.0, 
@@ -13815,8 +13815,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "PLB-Square-OP", 
-    "id": 10752598, 
-    "source": "host-DC"
+    "id": 2829145, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 200.0, 
@@ -13842,8 +13842,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "PLB-Square-OP", 
-    "id": 10752598, 
-    "source": "host-DC"
+    "id": 2829145, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 200.0, 
@@ -13869,8 +13869,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "PLB-Square-OP", 
-    "id": 10752598, 
-    "source": "host-DC"
+    "id": 2829145, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 200.0, 
@@ -13950,8 +13950,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10767516, 
-    "source": "host-DC"
+    "id": 5089534, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 600.0, 
@@ -15246,8 +15246,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10778165, 
-    "source": "host-DC"
+    "id": 5553246, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 300.0, 
@@ -15381,8 +15381,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752556, 
-    "source": "host-DC"
+    "id": 2785150, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 437.10000000000002, 
@@ -15408,8 +15408,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752550, 
-    "source": "host-DC"
+    "id": 2784980, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 437.10000000000002, 
@@ -16272,8 +16272,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752553, 
-    "source": "host-DC"
+    "id": 2785093, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 128.90000000000001, 
@@ -16434,8 +16434,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752559, 
-    "source": "host-DC"
+    "id": 2785223, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 81.099999999999994, 
@@ -16785,8 +16785,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752559, 
-    "source": "host-DC"
+    "id": 2785223, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 216.5, 
@@ -16812,8 +16812,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752559, 
-    "source": "host-DC"
+    "id": 2785223, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 4.0999999999999996, 
@@ -17109,8 +17109,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752546, 
-    "source": "host-DC"
+    "id": 2784903, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 200.0, 
@@ -17865,8 +17865,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752526, 
-    "source": "host-DC"
+    "id": 2784352, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 33.899999999999999, 
@@ -18000,8 +18000,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752560, 
-    "source": "host-DC"
+    "id": 2785248, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 156.30000000000001, 
@@ -18027,8 +18027,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752560, 
-    "source": "host-DC"
+    "id": 2785248, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 103.09999999999999, 
@@ -18108,8 +18108,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752526, 
-    "source": "host-DC"
+    "id": 2784352, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 25.899999999999999, 
@@ -18189,8 +18189,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752564, 
-    "source": "host-DC"
+    "id": 2785398, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 28.600000000000001, 
@@ -18216,8 +18216,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752564, 
-    "source": "host-DC"
+    "id": 2785398, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 4835.1999999999998, 
@@ -18270,8 +18270,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10767321, 
-    "source": "host-DC"
+    "id": 5001808, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 200.0, 
@@ -18432,8 +18432,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "PLB-Square-OP", 
-    "id": 10752598, 
-    "source": "host-DC"
+    "id": 2829145, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 41.200000000000003, 
@@ -18459,8 +18459,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "PLB-Square-OP", 
-    "id": 10752598, 
-    "source": "host-DC"
+    "id": 2829145, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 12.600000000000000, 
@@ -18486,8 +18486,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "PLB-Square-OP", 
-    "id": 10752598, 
-    "source": "host-DC"
+    "id": 2829145, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 326.39999999999998, 
@@ -18513,8 +18513,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "PLB-Square-OP", 
-    "id": 10752598, 
-    "source": "host-DC"
+    "id": 2829145, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 15.300000000000001, 
@@ -18540,8 +18540,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "PLB-Square-OP", 
-    "id": 10752598, 
-    "source": "host-DC"
+    "id": 2829145, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 27.600000000000001, 
@@ -18567,8 +18567,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "PLB-Square-OP", 
-    "id": 10752598, 
-    "source": "host-DC"
+    "id": 2829145, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 236.40000000000001, 
@@ -18594,8 +18594,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "PLB-Square-OP", 
-    "id": 10752598, 
-    "source": "host-DC"
+    "id": 2829145, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 15.300000000000001, 
@@ -18621,8 +18621,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "PLB-Square-OP", 
-    "id": 10752598, 
-    "source": "host-DC"
+    "id": 2829145, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 27.699999999999999, 
@@ -18648,8 +18648,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "PLB-Square-OP", 
-    "id": 10752598, 
-    "source": "host-DC"
+    "id": 2829145, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 256.30000000000001, 
@@ -18702,8 +18702,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752559, 
-    "source": "host-DC"
+    "id": 2785193, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 1587.8000000000000, 
@@ -19053,8 +19053,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752557, 
-    "source": "host-DC"
+    "id": 2785162, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 437.10000000000002, 
@@ -19539,8 +19539,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10778166, 
-    "source": "host-DC"
+    "id": 5553246, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 300.0, 
@@ -19917,8 +19917,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10770362, 
-    "source": "host-DC"
+    "id": 5442099, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 380.0, 
@@ -19998,8 +19998,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10767306, 
-    "source": "host-DC"
+    "id": 4999222, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 400.0, 
@@ -20160,8 +20160,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752558, 
-    "source": "host-DC"
+    "id": 2785193, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 5.7999999999999998, 
@@ -20187,8 +20187,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752558, 
-    "source": "host-DC"
+    "id": 2785193, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 22.5, 
@@ -20214,8 +20214,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752558, 
-    "source": "host-DC"
+    "id": 2785193, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 274.5, 
@@ -20241,8 +20241,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10769966, 
-    "source": "host-DC"
+    "id": 5392799, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 200.0, 
@@ -20997,8 +20997,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10770363, 
-    "source": "host-DC"
+    "id": 5442265, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 280.0, 
@@ -21483,8 +21483,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10770373, 
-    "source": "host-DC"
+    "id": 5446403, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 29.800000000000001, 
@@ -21537,8 +21537,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10769963, 
-    "source": "host-DC"
+    "id": 5391585, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 250.0, 
@@ -24912,8 +24912,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10767455, 
-    "source": "host-DC"
+    "id": 5064426, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 150.0, 
@@ -25155,8 +25155,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752421, 
-    "source": "host-DC"
+    "id": 2758039, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 1100.0, 
@@ -25425,8 +25425,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752318, 
-    "source": "host-DC"
+    "id": 2645421, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 1100.0, 
@@ -25911,8 +25911,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752504, 
-    "source": "host-DC"
+    "id": 2763773, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 1100.0, 
@@ -26343,8 +26343,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10782891, 
-    "source": "host-DC"
+    "id": 5809865, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 1100.0, 
@@ -26370,8 +26370,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752415, 
-    "source": "host-DC"
+    "id": 2756162, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 1100.0, 
@@ -28989,8 +28989,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Hvac-Circle-OP", 
-    "id": 10579691, 
-    "source": "host-DC"
+    "id": 4982228, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 292.30000000000001, 
@@ -29016,8 +29016,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Hvac-Circle-OP", 
-    "id": 10579691, 
-    "source": "host-DC"
+    "id": 4982228, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 123.80000000000000, 
@@ -29070,8 +29070,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10767520, 
-    "source": "host-DC"
+    "id": 5089753, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 250.0, 
@@ -29880,8 +29880,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752857, 
-    "source": "host-DC"
+    "id": 2878604, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 1100.0, 
@@ -31608,8 +31608,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752908, 
-    "source": "host-DC"
+    "id": 2882668, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 250.0, 
@@ -32823,8 +32823,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10753072, 
-    "source": "host-DC"
+    "id": 11325308, 
+    "source": "host"
    }, 
    "kind": "pipe", 
    "length_mm": 1400.0, 
@@ -34200,8 +34200,8 @@
    "category": "Pipes", 
    "covered_by": {
     "family": "Plb-Circle-OP", 
-    "id": 10752564, 
-    "source": "host-DC"
+    "id": 2785398, 
+    "source": "GRHL-DC-MAIN"
    }, 
    "kind": "pipe", 
    "length_mm": 23.699999999999999, 
@@ -34358,11 +34358,10 @@
    "workset": "PL"
   }
  ], 
- "created": "2026-12-11 14:34:15", 
+ "created": "2026-12-11 14:43:23", 
  "existing_openings": {
   "GRHL-DC-MAIN": 1892, 
-  "host": 1345, 
-  "host-DC": 1716
+  "host": 1345
  }, 
  "fittings_in_concrete": [
   {
@@ -36406,6 +36405,7 @@
    "workset": "PL"
   }
  ], 
+ "ignored_host_dc_openings": 1716, 
  "missing": [
   {
    "angle_deg": 0.0, 
@@ -36423,10 +36423,6 @@
     {
      "id": 9207010, 
      "source": "host"
-    }, 
-    {
-     "id": 10579609, 
-     "source": "host-DC"
     }, 
     {
      "id": 3926797, 
@@ -36465,10 +36461,6 @@
     {
      "id": 9207008, 
      "source": "host"
-    }, 
-    {
-     "id": 10579610, 
-     "source": "host-DC"
     }, 
     {
      "id": 3926859, 
@@ -36562,10 +36554,6 @@
    ], 
    "near_existing": [
     {
-     "id": 10752596, 
-     "source": "host-DC"
-    }, 
-    {
      "id": 2828489, 
      "source": "GRHL-DC-MAIN"
     }
@@ -36627,10 +36615,6 @@
     26640.0
    ], 
    "near_existing": [
-    {
-     "id": 10579691, 
-     "source": "host-DC"
-    }, 
     {
      "id": 4982228, 
      "source": "GRHL-DC-MAIN"
@@ -37040,12 +37024,12 @@
      "source": "host"
     }, 
     {
-     "id": 10769893, 
-     "source": "host-DC"
+     "id": 5383386, 
+     "source": "GRHL-DC-MAIN"
     }, 
     {
-     "id": 10769895, 
-     "source": "host-DC"
+     "id": 5383388, 
+     "source": "GRHL-DC-MAIN"
     }
    ], 
    "planned": {
@@ -42049,10 +42033,6 @@
    ], 
    "near_existing": [
     {
-     "id": 10778165, 
-     "source": "host-DC"
-    }, 
-    {
      "id": 5553246, 
      "source": "GRHL-DC-MAIN"
     }, 
@@ -44953,12 +44933,12 @@
      "source": "host"
     }, 
     {
-     "id": 10579725, 
-     "source": "host-DC"
+     "id": 5011283, 
+     "source": "GRHL-DC-MAIN"
     }, 
     {
-     "id": 10579726, 
-     "source": "host-DC"
+     "id": 5011328, 
+     "source": "GRHL-DC-MAIN"
     }
    ], 
    "planned": {
@@ -45921,10 +45901,6 @@
     {
      "id": 9331433, 
      "source": "host"
-    }, 
-    {
-     "id": 10752507, 
-     "source": "host-DC"
     }
    ], 
    "planned": {
@@ -46047,10 +46023,6 @@
      "source": "host"
     }, 
     {
-     "id": 10752379, 
-     "source": "host-DC"
-    }, 
-    {
      "id": 2754701, 
      "source": "GRHL-DC-MAIN"
     }
@@ -46089,10 +46061,6 @@
      "source": "host"
     }, 
     {
-     "id": 10752518, 
-     "source": "host-DC"
-    }, 
-    {
      "id": 2764866, 
      "source": "GRHL-DC-MAIN"
     }
@@ -46129,10 +46097,6 @@
     {
      "id": 9331435, 
      "source": "host"
-    }, 
-    {
-     "id": 10752505, 
-     "source": "host-DC"
     }, 
     {
      "id": 2763916, 
@@ -46175,10 +46139,6 @@
     {
      "id": 9332073, 
      "source": "host"
-    }, 
-    {
-     "id": 10752411, 
-     "source": "host-DC"
     }
    ], 
    "planned": {
@@ -46217,10 +46177,6 @@
     {
      "id": 9332627, 
      "source": "host"
-    }, 
-    {
-     "id": 10752399, 
-     "source": "host-DC"
     }
    ], 
    "planned": {
@@ -46252,10 +46208,6 @@
     11400.0
    ], 
    "near_existing": [
-    {
-     "id": 10752409, 
-     "source": "host-DC"
-    }, 
     {
      "id": 2756131, 
      "source": "GRHL-DC-MAIN"
@@ -46358,10 +46310,6 @@
      "source": "host"
     }, 
     {
-     "id": 10752435, 
-     "source": "host-DC"
-    }, 
-    {
      "id": 2758719, 
      "source": "GRHL-DC-MAIN"
     }
@@ -46398,10 +46346,6 @@
     {
      "id": 9330560, 
      "source": "host"
-    }, 
-    {
-     "id": 10752443, 
-     "source": "host-DC"
     }, 
     {
      "id": 2759129, 
@@ -46442,10 +46386,6 @@
      "source": "host"
     }, 
     {
-     "id": 10752439, 
-     "source": "host-DC"
-    }, 
-    {
      "id": 2758802, 
      "source": "GRHL-DC-MAIN"
     }
@@ -46482,10 +46422,6 @@
     {
      "id": 9330514, 
      "source": "host"
-    }, 
-    {
-     "id": 10752441, 
-     "source": "host-DC"
     }, 
     {
      "id": 2758901, 
@@ -46554,10 +46490,6 @@
      "source": "host"
     }, 
     {
-     "id": 10752492, 
-     "source": "host-DC"
-    }, 
-    {
      "id": 2761903, 
      "source": "GRHL-DC-MAIN"
     }
@@ -46594,10 +46526,6 @@
     {
      "id": 9331030, 
      "source": "host"
-    }, 
-    {
-     "id": 10752381, 
-     "source": "host-DC"
     }, 
     {
      "id": 2754732, 
@@ -46638,10 +46566,6 @@
      "source": "host"
     }, 
     {
-     "id": 10752490, 
-     "source": "host-DC"
-    }, 
-    {
      "id": 2761783, 
      "source": "GRHL-DC-MAIN"
     }
@@ -46678,10 +46602,6 @@
     {
      "id": 9363766, 
      "source": "host"
-    }, 
-    {
-     "id": 10752413, 
-     "source": "host-DC"
     }, 
     {
      "id": 2756153, 
@@ -46724,10 +46644,6 @@
     {
      "id": 9331432, 
      "source": "host"
-    }, 
-    {
-     "id": 10752377, 
-     "source": "host-DC"
     }
    ], 
    "planned": {
@@ -46824,10 +46740,6 @@
     {
      "id": 9331313, 
      "source": "host"
-    }, 
-    {
-     "id": 10752493, 
-     "source": "host-DC"
     }
    ], 
    "planned": {
@@ -46895,10 +46807,6 @@
     {
      "id": 9332161, 
      "source": "host"
-    }, 
-    {
-     "id": 10752402, 
-     "source": "host-DC"
     }
    ], 
    "planned": {
@@ -46933,10 +46841,6 @@
     {
      "id": 9331906, 
      "source": "host"
-    }, 
-    {
-     "id": 10752403, 
-     "source": "host-DC"
     }, 
     {
      "id": 2755633, 
@@ -47033,10 +46937,6 @@
      "source": "host"
     }, 
     {
-     "id": 10752383, 
-     "source": "host-DC"
-    }, 
-    {
      "id": 2754760, 
      "source": "GRHL-DC-MAIN"
     }
@@ -47102,10 +47002,6 @@
     {
      "id": 9331029, 
      "source": "host"
-    }, 
-    {
-     "id": 10752382, 
-     "source": "host-DC"
     }, 
     {
      "id": 2754746, 
@@ -47515,10 +47411,6 @@
     {
      "id": 9357673, 
      "source": "host"
-    }, 
-    {
-     "id": 10767288, 
-     "source": "host-DC"
     }, 
     {
      "id": 4997131, 
@@ -48118,8 +48010,8 @@
      "source": "host"
     }, 
     {
-     "id": 10579725, 
-     "source": "host-DC"
+     "id": 5011283, 
+     "source": "GRHL-DC-MAIN"
     }
    ], 
    "planned": {
@@ -48152,10 +48044,6 @@
     24538.0
    ], 
    "near_existing": [
-    {
-     "id": 10579607, 
-     "source": "host-DC"
-    }, 
     {
      "id": 3926663, 
      "source": "GRHL-DC-MAIN"
@@ -48249,10 +48137,6 @@
     24538.0
    ], 
    "near_existing": [
-    {
-     "id": 10579607, 
-     "source": "host-DC"
-    }, 
     {
      "id": 3926663, 
      "source": "GRHL-DC-MAIN"
@@ -49150,6 +49034,7 @@
  "networks_skipped_dc": 8886, 
  "settings": {
   "cluster_gap_mm": 100.0, 
+  "count_host_dc_openings": false, 
   "cover_tolerance_mm": 30.0, 
   "duct_family": "HVAC- Face Based - פתח למערכות מרובע2", 
   "opening_links": [
@@ -49171,9 +49056,8 @@
  "summary": {
   "along_structure": 14, 
   "covered_by": {
-   "GRHL-DC-MAIN": 162, 
-   "host": 978, 
-   "host-DC": 121
+   "GRHL-DC-MAIN": 282, 
+   "host": 979
   }, 
   "crossings": 1689, 
   "fittings_in_concrete": 120, 
