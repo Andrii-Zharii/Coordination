@@ -139,6 +139,17 @@ Settings: section `move_set` of the rules file.
 
 **Fix Joints rules** (team decisions 2026-11-30).
 
+*Head beside its own drop* (checked first) — a head with a free up / down connector and a vertical pipe of its system
+that ends at it but is not joined to it (the clash *head × its own pipe*), the pipe joined to the network at its far end:
+
+- the pipe's joined end is at most `drop_shift_mm` (150 mm) from the head in plan, its free end at most `drop_gap_mm`
+  (300 mm) above / below the head's connector (short of it or into the head);
+- **the pipe stays and is strictly vertical**: its axis is the vertical through its joined end. The head moves across onto
+  it (its height stays), the pipe's free end goes to the head's connector, and they are joined;
+- two such pipes at the head → reported, nothing changed; a new clash of the head is mentioned in the report.
+
+Select the elements of a clash group (heads and their pipes) and press Fix Joints: the zone is the selection's extents.
+
 *Detached sprinkler head* — a head not joined to a network (alone, or with a stub / orphan tee / nipple hanging on it):
 
 - its pipe = a pipe of the same system (any size) whose axis passes within `head_main_distance_mm` (150 mm) of the head in

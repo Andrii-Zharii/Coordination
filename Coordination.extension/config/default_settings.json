@@ -42,6 +42,9 @@
 
   "fix_joints": {
     "_comment": "Fix Joints (Pipes panel), inside a zone (plan rectangle / 3D section box / selection). Distances in mm.",
+    "drop_shift_mm": 150,
+    "drop_gap_mm": 300,
+    "_drop": "Checked first: a head with a free up / down connector and a vertical pipe of its system ending at it (joined to the network at its far end; that end at most drop_shift_mm from the head in plan, the free end at most drop_gap_mm above / below its connector). The pipe stays, strictly vertical through its joined end; the head moves across to it (its height stays) and the pipe end goes to its connector.",
     "head_main_distance_mm": 150,
     "_head": "A detached sprinkler head is joined to the pipe of its system whose axis passes within head_main_distance_mm of it in plan (none or two such pipes -> reported). The pipe stays; the head moves onto its axis, at the level of the joined heads nearby on that pipe.",
     "align_tolerance_mm": 40,

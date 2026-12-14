@@ -4,6 +4,12 @@
 The zone is a box (a rectangle drawn on a plan with the plan's view range, the section box of a
 3D view, or the extents of the selection). Only the host model is changed.
 
+0. Head beside its own drop (checked first) - a head with a free up / down connector and a vertical
+   pipe of its system ending at it, joined to the network at its far end (that end within
+   drop_shift_mm of the head in plan, the free end within drop_gap_mm of the connector's height).
+   The pipe stays, strictly vertical through its joined end; the head moves across onto it (its
+   height kept), the pipe's free end goes to the head's connector and they are joined.
+
 1. Detached sprinkler head - a head that is not joined to a network: alone, or with a short stub,
    an orphan tee or a nipple hanging on it (its whole connected group has at most DETACHED_MAX
    elements). The pipe it belongs to stays where it is; the head comes to it:
@@ -213,6 +219,118 @@ class Ceilings(object):
                     if best is None or z < best:
                         best = z
         return best
+
+
+# --- 0. heads beside their own drop -----------------------------------------------------------
+
+class DropFix(object):
+    """A head with a free connector and its own vertical pipe (drop) whose free end is at the head,
+    joined to the network at its far end. The pipe stays (made strictly vertical over / under its far
+    end), the head moves across - its height is kept - and the pipe end goes to its connector."""
+
+    def __init__(self, head, pipe, free_origin, fixed, shift, ctx):
+        self.head = head
+        self.pipe = pipe
+        self.free_origin = free_origin    # the pipe's free end (at the head)
+        self.fixed = fixed                # the pipe's joined end: the drop's axis goes through it
+        self.ctx = ctx
+        self.ids = set([_id(head), _id(pipe)])
+        conn = ends(head)[0]
+        size = u""
+        if abs(_diameter(conn) - pipe.Diameter) > 1 * MM:
+            size = u", Ø труби %.0f / зрошувача %.0f" % (pipe.Diameter / MM, _diameter(conn) / MM)
+        self.text = u"зрошувач %d → своя вертикальна труба %d: зсув %.0f мм, кінець труби %+.0f мм%s" % (
+            _id(head), _id(pipe), shift / MM, (conn.Origin.Z - free_origin.Z) / MM, size)
+
+    def describe(self):
+        return self.text
+
+    def apply(self, doc):
+        conn = ends(self.head)[0]
+        if conn.IsConnected:
+            raise ValueError(u"зрошувач уже з'єднаний")
+        free = [c for c in ends(self.pipe) if not c.IsConnected]
+        if not free:
+            raise ValueError(u"у труби %d немає вільного кінця" % _id(self.pipe))
+        # the head across, onto the vertical through the pipe's joined end; its height stays
+        _move(doc, [_id(self.head)], DB.XYZ(self.fixed.X - conn.Origin.X, self.fixed.Y - conn.Origin.Y, 0))
+        conn = ends(self.head)[0]
+        target = DB.XYZ(self.fixed.X, self.fixed.Y, conn.Origin.Z)
+        # the pipe from its joined end straight down / up to the head's connector
+        _set_end(self.pipe, min(free, key=lambda c: c.Origin.DistanceTo(conn.Origin)).Origin, target)
+        doc.Regenerate()
+        end = _near(self.pipe, target)
+        if end.IsConnected or end.Origin.DistanceTo(conn.Origin) > 0.5 * MM:
+            raise ValueError(u"кінець труби %d не став на з'єднувач зрошувача" % _id(self.pipe))
+        end.ConnectTo(conn)
+        doc.Regenerate()
+        if not conn.IsConnected:
+            raise ValueError(u"Revit не з'єднав трубу %d зі зрошувачем %d" % (_id(self.pipe), _id(self.head)))
+        made = [_id(self.head), _id(self.pipe)]
+        hits = self.ctx["clashes"](doc, made)
+        if hits:
+            self.text += u"; увага, клеш з %s" % u", ".join(hits[:3])
+        return made
+
+
+def _plan_drops(doc, zone, cfg, notes):
+    """Heads with a free vertical connector and a vertical pipe of their system ending at them."""
+    shift_max, gap_max = cfg["drop_shift"], cfg["drop_gap"]
+    found = []                            # (distance, head, pipe, free end, joined end)
+    heads = DB.FilteredElementCollector(doc).OfCategory(DB.BuiltInCategory.OST_Sprinklers) \
+        .WhereElementIsNotElementType().WherePasses(zone.filter())
+    for head in heads:
+        if not zone.contains(head.Location.Point):
+            continue
+        cs = ends(head)
+        if len(cs) != 1 or cs[0].IsConnected:
+            continue
+        conn = cs[0]
+        cdir = _direction(conn)           # out of the head, towards its pipe
+        if abs(cdir.Z) < PARALLEL:
+            continue                      # sidewall heads: not a vertical drop
+        p = conn.Origin
+        flt = _box([p, p + cdir * (gap_max + 1.0)], shift_max + gap_max)
+        options = []
+        for pipe in DB.FilteredElementCollector(doc).OfClass(DB.Plumbing.Pipe).WherePasses(flt):
+            curve = pipe.Location.Curve
+            if not isinstance(curve, DB.Line) or not _same_system(doc, head, conn, pipe):
+                continue
+            pe = ends(pipe)
+            free = [c for c in pe if not c.IsConnected]
+            if len(pe) != 2 or len(free) != 1:
+                continue                  # joined at both ends, or a loose piece
+            e = free[0].Origin
+            f = [c for c in pe if c.IsConnected][0].Origin
+            if (f - e).Normalize().DotProduct(cdir) < cfg["drop_steep"]:
+                continue                  # not a drop going away from the head
+            if f.Z * cdir.Z - p.Z * cdir.Z < cfg["min_nipple"]:
+                continue                  # its joined end is not beyond the head's connector
+            shift = DB.XYZ(f.X - p.X, f.Y - p.Y, 0).GetLength()
+            if shift > shift_max or DB.XYZ(e.X - p.X, e.Y - p.Y, 0).GetLength() > shift_max:
+                continue
+            if abs(e.Z - p.Z) > gap_max:
+                continue
+            options.append((shift + abs(e.Z - p.Z), head, pipe, e, f))
+        options.sort(key=lambda x: x[0])
+        if len(options) > 1 and options[1][0] - options[0][0] < cfg["tol"]:
+            notes.append(u"зрошувач %d: біля нього дві вертикальні труби (%d і %d) — не зрозуміло, яка його" % (
+                _id(head), _id(options[0][2]), _id(options[1][2])))
+            found.append((-1, head, None, None, None))      # reported: the other cases leave it alone
+            continue
+        found += options
+    fixes, heads_taken, pipes_taken, skipped = [], set(), set(), set()
+    for dist, head, pipe, e, f in sorted(found, key=lambda x: x[0]):
+        if pipe is None:
+            skipped.add(_id(head))
+            continue
+        if _id(head) in heads_taken or _id(head) in skipped or _id(pipe) in pipes_taken:
+            continue
+        shift = DB.XYZ(f.X - ends(head)[0].Origin.X, f.Y - ends(head)[0].Origin.Y, 0).GetLength()
+        fixes.append(DropFix(head, pipe, e, f, shift, cfg))
+        heads_taken.add(_id(head))
+        pipes_taken.add(_id(pipe))
+    return fixes, heads_taken | skipped
 
 
 # --- 1. detached heads -------------------------------------------------------------------
@@ -425,8 +543,8 @@ def _neighbour_heads(doc, main_line, axis_dir, bdir, around, tol, skip):
     return out
 
 
-def _plan_heads(doc, zone, cfg, notes, ceilings):
-    fixes, taken = [], set()
+def _plan_heads(doc, zone, cfg, notes, ceilings, skip=()):
+    fixes, taken = [], set(skip)
     heads = DB.FilteredElementCollector(doc).OfCategory(DB.BuiltInCategory.OST_Sprinklers) \
         .WhereElementIsNotElementType().WherePasses(zone.filter())
     for head in heads:
@@ -681,6 +799,9 @@ def _cfg(settings):
         "step": float(cfg.get("clash_step_mm", 25)) * MM,
         "offset": float(cfg.get("align_offset_mm", 5)) * MM,
         "gap": float(cfg.get("align_gap_mm", 100)) * MM,
+        "drop_shift": float(cfg.get("drop_shift_mm", 150)) * MM,
+        "drop_gap": float(cfg.get("drop_gap_mm", 300)) * MM,
+        "drop_steep": 0.98,           # a drop: within ~11 degrees of the head's connector direction
     }
 
 
@@ -690,7 +811,8 @@ def plan(doc, zone, settings=None, clashes=None):
     cfg = _cfg(settings)
     cfg["clashes"] = clashes or (lambda d, ids: [])
     notes = []
-    fixes = _plan_heads(doc, zone, cfg, notes, Ceilings(doc))
+    fixes, heads = _plan_drops(doc, zone, cfg, notes)
+    fixes += _plan_heads(doc, zone, cfg, notes, Ceilings(doc), heads)
     taken = set()
     for f in fixes:
         taken |= f.ids
