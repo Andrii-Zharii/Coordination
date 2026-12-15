@@ -1,0 +1,5 @@
+title: "Rules\nSettings"
+tooltip: "Open the coordination rules (settings.json) for editing. Shift+Click: reset your rules to the extension defaults."
+author: Coordination
+engine:
+  clean: true

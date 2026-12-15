@@ -1,8 +1,6 @@
 # -*- coding: utf-8 -*-
 """Open the coordination rules (settings.json) for editing.
 Shift+Click: reset your rules to the extension defaults."""
-__title__ = "Rules\nSettings"
-__author__ = "Coordination"
 
 import os
 import shutil

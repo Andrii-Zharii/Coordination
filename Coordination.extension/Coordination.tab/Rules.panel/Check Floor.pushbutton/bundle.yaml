@@ -1,0 +1,6 @@
+title: "Check\nFloor"
+tooltip: "Check the MEP of the active floor plan's level against the coordination rules: ceiling clear height, clearance to the slab/beam above, and gravity pipe slopes."
+author: Coordination
+context: doc-project
+engine:
+  clean: true

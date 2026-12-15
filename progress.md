@@ -33,6 +33,7 @@ Close Openings, специфікація «Нові отвори (auto)».
 ### 2026-12-15
 - Прибрано Fix Joints (рішення команди): кнопку, `pipes/joints.py`, розділ `fix_joints` у налаштуваннях, опис у README.md. Код лишився в історії git (коміт 39eea30).
 - Рішення: згодом почистити й інший зайвий функціонал.
+- Check Floor і Rules Settings: додано bundle.yaml (clean engine — зміни в коді підхоплюються без reload), `__title__` прибрано зі script.py.
 
 ### 2026-12-14
 - Додано CLAUDE.md (правила роботи агента) і progress.md; статуси цеглин звірено з кодом і README.md.
