@@ -1,8 +1,6 @@
 # -*- coding: utf-8 -*-
 """Check the MEP of the active floor plan's level against the coordination rules:
 ceiling clear height, clearance to the slab/beam above, and gravity pipe slopes."""
-__title__ = "Check\nFloor"
-__author__ = "Coordination"
 
 import os
 

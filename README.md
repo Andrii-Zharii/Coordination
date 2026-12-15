@@ -51,6 +51,11 @@ Notes can be recorded by **voice** in any language (button *Record voice*); they
 | Button | What it does |
 |---|---|
 | **Поставити отвори** | After *Clash у зоні* (best: *План отворів*), for the current group or all groups: every pass of a straight pipe through a linked wall / slab without an opening gets the round opening family `פתח למערכות עגול` (smallest type the pipe fits in: type diameter parameter, else inches in the type name), hosted on the face of the linked wall / slab where the pipe axis crosses it, workset **Openings**, depth = thickness when the family has a depth parameter. Shows the list first; Clash Region boxes stay. Settings: `openings` in the rules file. Electrical / mechanical openings: later. |
+| **Інвентаризація** (Model Inventory) | Read-only. Writes `cases/<model>/inventory/<date>.json`: opening and sleeve families (types, length parameters, worksets, levels, what they are hosted on, which pipes / ducts / trays pass through them), openings and opening families inside the links, link structure by category / type / level (concrete / block / steel), levels, worksets, view templates and filters. Commit and push the file: it is what the openings work is planned from. |
+| **Бракує отворів** (Missing Openings) | Read-only. Writes `cases/<model>/openings-gap/<date>.json`: where pipes, ducts and cable trays of the model (not on "DC" worksets) cross the concrete of the structural link (GRHL-MAIN-S, below the slab of level 01; foundations are left out) without an opening of the model or of GRHL-DC-MAIN; the planned opening for each (round: the smallest pipe-family type larger than the pipe with insulation; rectangular: +50 mm on every side), clusters closer than 100 mm, and apart: skewed / along the structure / through a column / fittings in concrete. Settings key `openings_gap`. |
+| **Поставити бракуючі** (Fill Openings) | Changes the model. Runs the Missing Openings check and places an opening in every planned crossing, one per network, also in clusters and beside existing openings. The opening is hosted on the face of the linked concrete where the network enters it, with depth equal to the length inside the concrete. It goes on workset "Additional Openings" with Comments "auto-gap …". Before committing, it removes any opening that does not sit at its crossing and sends that place to review. The doubtful places get a Clash Region box on workset Clash and become the Clash Navigator list (Next / Previous / List), with the reason in the label. These are: only touches an edge, sleeve system, no type that big, skewed, through a column, fitting in concrete, opening not placed. It (re)creates the multi-category schedule "Нові отвори (auto)" of all openings whose Comments start with "auto-" (Reported Length / Reported Width as in the project's opening schedules, Diameter, Comments, workset). Then it lists the placed openings closer than 50 mm to each other or to an existing opening (as Close Openings does). Boxes from an earlier run of this button are replaced; other boxes are kept. Runs along the inside of a wall or slab are left for later. |
+| **Отвір тут** (Opening Here) | Changes the model. Places an opening at the place the Clash Navigator shows now (one per network of a group) by the Fill Openings rules: same families, hosted on the entry face of the linked concrete, workset "Additional Openings", Comments "auto-here …". The size covers the network everywhere inside the concrete, so a skewed crossing gets a bigger opening. A pipe bigger than the biggest round type gets a square opening. A fitting gets the opening on the axis of the run that leaves it. After the self-check (on the linked face, holds the network) it deletes that place's Clash Region and marks the place done, so Next skips it. It changes nothing and says why when the network lies in the concrete (deeper than 1500 mm) or crosses so obliquely that the opening would be over twice the network + 200 mm. |
+| **Близькі отвори** (Close Openings) | Changes only the CLASH Navigator 3D view. A floating list from the newest openings-gap report of the model: the places where the openings placed by Fill Openings are closer than 50 mm (`close_gap_mm`) to each other or to an existing opening, measured between the openings themselves. One row per group, with level, sizes and gap. Double-click a row: the CLASH Navigator view frames the place with a section box and the openings and their networks are selected and coloured, as in the navigator; seen rows get a tick. |
 
 ### Clash panel
 
@@ -135,30 +140,7 @@ all directions, branches of tees and taps included. Every pipe reached is compar
 
 Settings: section `move_set` of the rules file.
 
-| **Fix Joints** | Re-joins detached sprinkler heads and pipe ends a few mm out of line **inside a zone**: on a plan you draw a rectangle (height = the plan's view range), in a 3D view the zone is the section box, with a selection it is the selection's extents. Lists what it will do and what it leaves to you, asks; one undo step; a place that fails is rolled back alone and reported. |
-
-**Fix Joints rules** (team decisions 2026-11-30).
-
-*Detached sprinkler head* — a head not joined to a network (alone, or with a stub / orphan tee / nipple hanging on it):
-
-- its pipe = a pipe of the same system (any size) whose axis passes within `head_main_distance_mm` (150 mm) of the head in
-  plan. **The pipe stays; the head comes to it**: it moves across the pipe onto its axis (its place along the pipe is kept);
-- height: the absolute level of the joined heads nearby on that pipe; lower where the slab / beam above is lower (never
-  closer to it than those heads are); higher when the nipple would be shorter than `min_nipple_mm` (up to `max_raise_mm`);
-- a tee of the pipe type's default family (routing preferences) is cut into the pipe under the head — or the fitting already
-  there is used — and **one straight pipe** joins it to the head; stubs, orphan fittings and nipples on that line are deleted;
-- if the new head / pipe clashes with another network (last *Clash у зоні* settings), the head is tried a little lower and a
-  little along the pipe (`clash_step_mm`); otherwise the place is reported;
-- only reported, nothing changed: no pipe within 150 mm, two pipes, a pipe that ends before the head, no room for a tee.
-  Detours around obstacles are done by hand.
-
-*Offset ends* — two free connectors of the same size facing each other, out of line by up to `align_offset_mm` (5 mm) and at
-most `align_gap_mm` apart: the **smaller side** (its run up to the next bend, Move Set, heads included) moves onto the other's
-axis — pipes stay straight — and the ends are joined (pipe + pipe with a union, pipe + fitting directly).
-
-Settings: section `fix_joints` of the rules file.
-
-Code: `lib/coordination/pipes/move_set.py`, `joints.py`.
+Code: `lib/coordination/pipes/move_set.py`.
 
 ### Links panel
 

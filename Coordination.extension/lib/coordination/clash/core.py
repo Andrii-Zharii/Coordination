@@ -979,6 +979,9 @@ def host_ids_of(clash):
         for side in (member["a"], member["b"]):
             if side["link_id"] is None and side["id"] not in result:
                 result.append(side["id"])
+    for value in clash.get("highlight") or []:   # more host elements to show (e.g. a group of openings)
+        if value not in result:
+            result.append(value)
     return result
 
 
@@ -1029,6 +1032,9 @@ def current_item(results):
 
 def clash_label(index, clash):
     kind = KIND_TITLES.get(clash.get("kind", u"mep"), u"")
+    if clash.get("note") and not clash.get("members"):   # a place to review from another tool (Missing Openings)
+        return u"%d. [%s] %s  x  %s  —  %s%s" % (index + 1, kind, short_side(clash["a"]), short_side(clash["b"]),
+                                               clash["note"], u"  —  вирішено" if clash.get("resolved") else u"")
     if clash.get("ignored") and clash.get("resolved"):   # marked in this check with «Не колізія»
         return u"%d. [%s] %s  —  не колізія" % (index + 1, kind, short_systems(clash))
     if clash.get("ignored"):   # found again, on the list from before

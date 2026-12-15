@@ -1,0 +1,1223 @@
+{
+ "Plb-Circle-OP || שרוול ''12": {
+  "orient": {
+   "wall(horizontal axis)": 3
+  }, 
+  "cat": "Plumbing Fixtures", 
+  "n": 3, 
+  "hostface": 0, 
+  "levels": {
+   "GB1": 1, 
+   "B1": 2
+  }, 
+  "hosts": {
+   "A-MAIN:Walls:Dipun 60": 2, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Walls:Concrete 20cm (B30)": 1
+  }
+ }, 
+ "HVAC-Circle-OP-NEW || שרוול ''8": {
+  "orient": {
+   "wall(horizontal axis)": 6
+  }, 
+  "cat": "Mechanical Equipment", 
+  "n": 6, 
+  "hostface": 0, 
+  "levels": {
+   "03": 2, 
+   "05": 2, 
+   "04": 2
+  }, 
+  "hosts": {
+   "A-T1:Walls:INT-20 (Bb20)": 1, 
+   "A-T1:Floors:INT-10 (Sa8+Ti2) + A-T1:Walls:INT-20 (Bb20)": 1, 
+   "A-T1:Floors:INT-10 (Sa8+Ti2)": 1, 
+   "(нічого)": 3
+  }
+ }, 
+ "HVAC - Face Based - פתח למערכות עגול || שרוול ''6": {
+  "orient": {
+   "wall(horizontal axis)": 28, 
+   "slab(vertical axis)": 12
+  }, 
+  "cat": "Mechanical Equipment", 
+  "n": 40, 
+  "hostface": 4, 
+  "levels": {
+   "B1": 8, 
+   "B4": 4, 
+   "B3": 4, 
+   "B2": 5, 
+   "GB1": 13, 
+   "B5": 6
+  }, 
+  "hosts": {
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/130": 1, 
+   "A-MAIN:Floors:Str-20 (Cn20) + MAIN-S:Floors:D=20": 8, 
+   "(нічого)": 4, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B40)": 6, 
+   "A-MAIN:Walls:INT-40 (Cn40) + MAIN-S:Walls:Concrete 40cm (B40)": 1, 
+   "A-MAIN:Walls:INT-40 (Cn40) + MAIN-S:Walls:Concrete 40cm (B30)": 2, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/40": 1, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Walls:Concrete 20cm (B30)": 4, 
+   "A-MAIN:Floors:Str-25 (Cn25) + MAIN-S:Floors:D=20+5": 1, 
+   "A-MAIN:Structural Framing:40/130": 2, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/65": 10
+  }
+ }, 
+ "Plb-Circle-OP || שרוול ''6": {
+  "orient": {
+   "wall(horizontal axis)": 207, 
+   "slab(vertical axis)": 316
+  }, 
+  "cat": "Plumbing Fixtures", 
+  "n": 523, 
+  "hostface": 0, 
+  "levels": {
+   "B1": 43, 
+   "03": 52, 
+   "00": 23, 
+   "04": 41, 
+   "B4": 56, 
+   "B3": 44, 
+   "B2": 48, 
+   "GB1": 62, 
+   "02": 44, 
+   "B6- מי תהום": 33, 
+   "B5": 39, 
+   "01": 38
+  }, 
+  "hosts": {
+   "A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Floors:D=25+5": 11, 
+   "A-T1:Structural Framing:35/110 + MAIN-S:Structural Framing:35/104": 1, 
+   "A-T1:Floors:Str-20 (Cn) + MAIN-S:Walls:Concrete 25cm (B40)": 2, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=30+8": 1, 
+   "A-T1:Floors:INT-9 (Sa7+Ti2) WC": 21, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B40)": 7, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=30": 1, 
+   "MAIN-S:Floors:D=35+10": 1, 
+   "(нічого)": 83, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=20+8": 6, 
+   "MAIN-S:Floors:D=50+10 איטום + MAIN-S:Structural Framing:136/70": 1, 
+   "A-MAIN:Walls:INT-40 (Cn40) + MAIN-S:Walls:Concrete 40cm (B30)": 2, 
+   "A-T1:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B40)": 2, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=28": 2, 
+   "A-MAIN:Floors:Str-50 (Cn50) + MAIN-S:Floors:D=50": 1, 
+   "A-MAIN:Floors:Str-35 (Cn35) + MAIN-S:Floors:D=35": 2, 
+   "A-MAIN:Structural Framing:1100 x 900mm + MAIN-S:Structural Framing:110/90": 7, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=25": 4, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=25 דרוך": 5, 
+   "A-MAIN:Structural Framing:110/90 + MAIN-S:Structural Framing:110/90": 1, 
+   "A-MAIN:Floors:Str-25 (Cn25) + MAIN-S:Floors:D=35": 2, 
+   "A-MAIN:Floors:Str-25 (Cn25) + MAIN-S:Floors:D=20+5": 2, 
+   "A-MAIN:Walls:INT-30 (Cn30) + MAIN-S:Structural Framing:30/70": 1, 
+   "A-MAIN:Structural Framing:35/90 + A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Structural Framing:35/90": 2, 
+   "A-MAIN:Walls:INT-40 (Cn40) + MAIN-S:Walls:Concrete 40cm (B40)": 1, 
+   "A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Walls:Concrete 35cm (B40)": 1, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=20+5": 13, 
+   "A-T1:Floors:Str-20 (Cn) + MAIN-S:Floors:D=20": 57, 
+   "MAIN-S:Floors:D=30+8": 1, 
+   "A-T1:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/120": 1, 
+   "A-MAIN:Floors:Str-35 (Cn35) + MAIN-S:Floors:D=25+5": 2, 
+   "A-MAIN:Structural Framing:1100 x 650mm + MAIN-S:Structural Framing:110/65": 21, 
+   "A-T1:Floors:Str-25 (Cn)": 14, 
+   "A-T1:Structural Framing:35/110 + MAIN-S:Structural Framing:35/110": 7, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=20": 2, 
+   "A-T1:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B30)": 5, 
+   "A-T2:Structural Framing:90/60 + MAIN-S:Structural Framing:90/60": 1, 
+   "A-MAIN:Structural Framing:1100 x 800mm + MAIN-S:Structural Framing:110/80": 2, 
+   "A-MAIN:Floors:Str-25 (Cn25) + MAIN-S:Floors:D=25": 14, 
+   "A-MAIN:Floors:Str-35 (Cn35) + MAIN-S:Floors:D=30+5": 12, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Walls:Concrete 20cm (B30)": 11, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Walls:Concrete 20cm (B40)": 1, 
+   "A-MAIN:Floors:Str-45 (Cn45) + MAIN-S:Floors:D=45": 3, 
+   "A-MAIN:Floors:Str-20 (Cn20) + MAIN-S:Floors:D=20": 18, 
+   "A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Floors:D=30": 21, 
+   "A-MAIN:Structural Framing:140/60 + MAIN-S:Structural Framing:140/60": 3, 
+   "A-MAIN:Structural Framing:110/65 + MAIN-S:Structural Framing:110/65": 4, 
+   "A-MAIN:Floors:Str-45 (Cn45)": 1, 
+   "A-MAIN:Walls:Dipun 60": 13, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/68": 2, 
+   "A-MAIN:Floors:Str-45 (Cn45) + MAIN-S:Floors:D=35+10": 1, 
+   "A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Structural Framing:110/60": 3, 
+   "A-MAIN:Structural Framing:1100 x 600mm + MAIN-S:Structural Framing:110/60": 63, 
+   "A-MAIN:Structural Framing:40/50 + MAIN-S:Structural Framing:40/50": 3, 
+   "A-MAIN:Floors:D=30 + A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Floors:D=30": 5, 
+   "A-MAIN:Walls:INT-30 (Cn30) + MAIN-S:Walls:Concrete 30cm (B30)": 6, 
+   "A-MAIN:Floors:STR-60 (Cn60) + MAIN-S:Floors:D=60": 1, 
+   "MAIN-S:Structural Framing:35/110": 8, 
+   "A-T1:Walls:INT-35 (Cn35) + MAIN-S:Walls:Concrete 35cm (B30)": 12, 
+   "A-MAIN:Structural Framing:110/60 + MAIN-S:Structural Framing:110/60": 20, 
+   "A-MAIN:Structural Framing:40/80 + MAIN-S:Structural Framing:40/80": 1, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=25+5": 1
+  }
+ }, 
+ "Plb-Circle-OP || שרוול ''10": {
+  "orient": {
+   "wall(horizontal axis)": 37, 
+   "slab(vertical axis)": 20
+  }, 
+  "cat": "Plumbing Fixtures", 
+  "n": 57, 
+  "hostface": 0, 
+  "levels": {
+   "B1": 6, 
+   "03": 13, 
+   "00": 2, 
+   "04": 11, 
+   "B4": 4, 
+   "B3": 4, 
+   "B2": 1, 
+   "GB1": 3, 
+   "02": 11, 
+   "01": 2
+  }, 
+  "hosts": {
+   "A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Floors:D=25+5": 4, 
+   "MAIN-S:Structural Framing:35/110": 5, 
+   "A-MAIN:Floors:Str-20 (Cn20) + MAIN-S:Floors:D=20": 2, 
+   "A-T1:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B40)": 3, 
+   "(нічого)": 1, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B40)": 1, 
+   "A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Floors:D=30": 2, 
+   "A-MAIN:Walls:Dipun 60": 2, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Walls:Concrete 20cm (B30)": 1, 
+   "A-T1:Floors:Str-20 (Cn) + MAIN-S:Floors:D=20": 8, 
+   "A-MAIN:Floors:Str-25 (Cn25) + MAIN-S:Floors:D=20+5": 2, 
+   "A-MAIN:Walls:INT-30 (Cn30) + MAIN-S:Walls:Concrete 30cm (B40)": 1, 
+   "A-T1:Walls:INT-28 (Cn25+In 3) + MAIN-S:Walls:Concrete 25cm (B30)": 3, 
+   "A-T1:Floors:Str-20 (Cn) + MAIN-S:Walls:Concrete 25cm (B40)": 2, 
+   "A-T1:Walls:INT-35 (Cn35) + MAIN-S:Walls:Concrete 35cm (B30)": 15, 
+   "A-MAIN:Structural Framing:40/50 + MAIN-S:Structural Framing:40/50": 1, 
+   "A-MAIN:Floors:Str-45 (Cn45) + MAIN-S:Floors:D=45": 1, 
+   "A-T1:Walls:INT-38 (Cn35 +In 3) + MAIN-S:Walls:Concrete 35cm (B30)": 3
+  }
+ }, 
+ "Elec- Face Based - פתח למערכות עגול1 || שרוול ''15 2": {
+  "orient": {
+   "wall(horizontal axis)": 8
+  }, 
+  "cat": "Electrical Fixtures", 
+  "n": 8, 
+  "hostface": 0, 
+  "levels": {
+   "GB1": 5, 
+   "B1": 3
+  }, 
+  "hosts": {
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B40)": 1, 
+   "A-MAIN:Walls:INT-40 (Cn40) + MAIN-S:Walls:Concrete 40cm (B40)": 1, 
+   "A-MAIN:Walls:INT-10 (Bb10)": 3, 
+   "A-MAIN:Walls:INT-20 (Bb20)": 2, 
+   "A-MAIN:Walls:INT-30 (Cn30) + MAIN-S:Walls:Concrete 30cm (B30)": 1
+  }
+ }, 
+ "HVAC-Circle-OP-NEW || שרוול ''6": {
+  "orient": {
+   "wall(horizontal axis)": 2
+  }, 
+  "cat": "Mechanical Equipment", 
+  "n": 2, 
+  "hostface": 0, 
+  "levels": {
+   "02": 2
+  }, 
+  "hosts": {
+   "A-T1:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B40)": 2
+  }
+ }, 
+ "HVAC- Face Based - פתח למערכות מרובע2 || HVAC- Face Based - פתח למערכות מרובע 2": {
+  "orient": {
+   "wall(horizontal axis)": 228, 
+   "slab(vertical axis)": 25
+  }, 
+  "cat": "Mechanical Equipment", 
+  "n": 253, 
+  "hostface": 18, 
+  "levels": {
+   "B1": 20, 
+   "00": 19, 
+   "B4": 40, 
+   "B3": 36, 
+   "B2": 32, 
+   "GB1": 69, 
+   "B5": 37
+  }, 
+  "hosts": {
+   "MAIN-S:Walls:Concrete 25cm (B30)": 1, 
+   "MAIN-S:Walls:Concrete 40cm (B30)": 42, 
+   "MAIN-S:Walls:Concrete 40cm (B40)": 47, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B40)": 12, 
+   "MAIN-S:Floors:D=25 + MAIN-S:Walls:Concrete 25cm (B40)": 1, 
+   "MAIN-S:Walls:Concrete 30cm (B30)": 5, 
+   "(нічого)": 51, 
+   "A-MAIN:Walls:INT-40 (Cn40) + MAIN-S:Walls:Concrete 40cm (B30)": 3, 
+   "MAIN-S:Walls:Concrete 20cm (B30)": 2, 
+   "A-MAIN:Walls:INT-20 (Bb20)": 6, 
+   "A-MAIN:Floors:INT-15 (Sa13+Ti2)": 1, 
+   "A-MAIN:Walls:INT-30 (Cn30) + MAIN-S:Walls:Concrete 30cm (B40)": 1, 
+   "A-MAIN:Structural Framing:40/130": 1, 
+   "A-MAIN:Floors:Str-25 (Cn25) + MAIN-S:Floors:D=20+5": 1, 
+   "A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Walls:Concrete 35cm (B40)": 6, 
+   "A-MAIN:Floors:Str-20 (Cn20) + MAIN-S:Floors:D=20 + MAIN-S:Walls:Concrete 40cm (B30)": 1, 
+   "MAIN-S:Walls:Concrete 30cm (B40)": 1, 
+   "MAIN-S:Floors:D=25": 2, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Structural Framing:20/356": 1, 
+   "A-MAIN:Walls:INT-10 (Bb10) + A-MAIN:Walls:INT-12 (Bb12) ללא האטצ 2": 1, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Structural Framing:20/375": 2, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Walls:Concrete 20cm (B30)": 31, 
+   "A-MAIN:Floors:Str-25 (Cn25) + MAIN-S:Floors:D=25": 2, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Walls:Concrete 20cm (B40)": 2, 
+   "A-MAIN:Floors:Str-20 (Cn20) + MAIN-S:Floors:D=20": 1, 
+   "A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Floors:D=30": 2, 
+   "MAIN-S:Walls:Concrete 35cm (B30)": 1, 
+   "A-MAIN:Walls:INT-10 (Bb10)": 2, 
+   "A-MAIN:Walls:INT-30 (Cn30) + MAIN-S:Walls:Concrete 30cm (B30)": 1, 
+   "MAIN-S:Floors:D=20": 4, 
+   "MAIN-S:Walls:Concrete 25cm (B40)": 18, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Structural Framing:20/390": 1
+  }
+ }, 
+ "Plb- Face Based - פתח למערכות עגול2 || שרוול ''12": {
+  "orient": {
+   "wall(horizontal axis)": 4, 
+   "slab(vertical axis)": 2
+  }, 
+  "cat": "Plumbing Fixtures", 
+  "n": 6, 
+  "hostface": 0, 
+  "levels": {
+   "GB1": 3, 
+   "00": 1, 
+   "B1": 2
+  }, 
+  "hosts": {
+   "A-MAIN:Walls:Dipun 60": 2, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Walls:Concrete 20cm (B30)": 1, 
+   "A-MAIN:Floors:Str-25 (Cn25) + MAIN-S:Floors:D=25": 2, 
+   "A-MAIN:Structural Framing:35/110 + A-MAIN:Walls:INT-20 (Bb20) + MAIN-S:Structural Framing:35/110": 1
+  }
+ }, 
+ "Plb-Circle-OP || שרוול ''2": {
+  "orient": {
+   "wall(horizontal axis)": 11
+  }, 
+  "cat": "Plumbing Fixtures", 
+  "n": 11, 
+  "hostface": 0, 
+  "levels": {
+   "03": 3, 
+   "00": 2, 
+   "04": 1, 
+   "02": 3, 
+   "01": 2
+  }, 
+  "hosts": {
+   "A-T1:Walls:INT-20 (Bb20) + MAIN-S:Structural Framing:20/120": 2, 
+   "A-T1:Walls:INT-20 (Bb20)": 1, 
+   "A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Walls:Concrete 35cm (B40)": 1, 
+   "A-T1:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/120": 6, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/340": 1
+  }
+ }, 
+ "BPM_OPENING_REC_(face) || REC_Wall": {
+  "orient": {
+   "slab(vertical axis)": 1
+  }, 
+  "cat": "Generic Models", 
+  "n": 1, 
+  "hostface": 0, 
+  "levels": {
+   "00": 1
+  }, 
+  "hosts": {
+   "(нічого)": 1
+  }
+ }, 
+ "שרוול || 4 \"": {
+  "orient": {
+   "slab(vertical axis)": 4
+  }, 
+  "cat": "Mechanical Equipment", 
+  "n": 4, 
+  "hostface": 0, 
+  "levels": {
+   "00": 4
+  }, 
+  "hosts": {
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B40)": 2, 
+   "A-MAIN:Walls:INT-30(Cn30) + MAIN-S:Walls:Concrete 30cm (B30)": 2
+  }
+ }, 
+ "PLB-Square-OP || Plb- Face Based - פתח למערכות מרובע": {
+  "orient": {
+   "slab(vertical axis)": 41
+  }, 
+  "cat": "Plumbing Fixtures", 
+  "n": 41, 
+  "hostface": 0, 
+  "levels": {
+   "B1": 1, 
+   "03": 7, 
+   "00": 6, 
+   "04": 1, 
+   "B4": 2, 
+   "GB1": 2, 
+   "02": 7, 
+   "B5": 8, 
+   "01": 7
+  }, 
+  "hosts": {
+   "A-MAIN:Floors:INT-30 (Sa28+Ti2) + A-MAIN:Floors:Str-25 (Cn25) + MAIN-S:Floors:D=25": 1, 
+   "A-T1:Floors:Str-20 (Cn) + MAIN-S:Floors:D=20": 3, 
+   "A-MAIN:Floors:Str-25 (Cn25) + MAIN-S:Floors:D=25": 1, 
+   "(нічого)": 36
+  }
+ }, 
+ "Elec- Face Based - פתח למערכות מרובע3 || Elec- Face Based - פתח למערכות מרובע": {
+  "orient": {
+   "slab(vertical axis)": 14
+  }, 
+  "cat": "Electrical Fixtures", 
+  "n": 14, 
+  "hostface": 0, 
+  "levels": {
+   "B5": 8, 
+   "B6- מי תהום": 2, 
+   "B1": 2, 
+   "B2": 2
+  }, 
+  "hosts": {
+   "(нічого)": 14
+  }
+ }, 
+ "Plb-Circle-OP || שרוול ''5": {
+  "orient": {
+   "wall(horizontal axis)": 20, 
+   "slab(vertical axis)": 26
+  }, 
+  "cat": "Plumbing Fixtures", 
+  "n": 46, 
+  "hostface": 0, 
+  "levels": {
+   "B1": 16, 
+   "03": 2, 
+   "00": 3, 
+   "04": 2, 
+   "B2": 3, 
+   "GB1": 18, 
+   "02": 1, 
+   "01": 1
+  }, 
+  "hosts": {
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/130": 1, 
+   "A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Floors:D=25+5": 2, 
+   "A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Walls:Concrete 35cm (B30)": 2, 
+   "(нічого)": 6, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B40)": 3, 
+   "A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Floors:D=30": 8, 
+   "A-MAIN:Floors:Str-50 (Cn50) + MAIN-S:Floors:D=50": 1, 
+   "MAIN-S:Floors:D=35+10": 1, 
+   "A-MAIN:Walls:Dipun 60": 7, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Walls:Concrete 20cm (B30)": 4, 
+   "A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Walls:Concrete 35cm (B40)": 1, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=30+8": 1, 
+   "A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Structural Framing:110/60": 1, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B30)": 1, 
+   "A-MAIN:Structural Framing:1100 x 700mm + MAIN-S:Structural Framing:110/70": 1, 
+   "A-MAIN:Floors:Str-40 (Cn40) + MAIN-S:Floors:D=30+10": 1, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=20+5": 1, 
+   "A-MAIN:Walls:INT-30 (Cn30)": 1, 
+   "A-T1:Floors:Str-25 (Cn)": 1, 
+   "A-MAIN:Floors:Str-45 (Cn45) + MAIN-S:Floors:D=35+10": 2
+  }
+ }, 
+ "Plb- Face Based - פתח למערכות עגול2 || שרוול ''4": {
+  "orient": {
+   "wall(horizontal axis)": 263, 
+   "slab(vertical axis)": 23
+  }, 
+  "cat": "Plumbing Fixtures", 
+  "n": 286, 
+  "hostface": 3, 
+  "levels": {
+   "B1": 23, 
+   "00": 14, 
+   "B4": 60, 
+   "B3": 58, 
+   "B2": 51, 
+   "GB1": 19, 
+   "B5": 61
+  }, 
+  "hosts": {
+   "A-MAIN:Structural Framing:35/90 + A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Structural Framing:35/65": 1, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/65": 12, 
+   "A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Structural Framing:35/65": 2, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B40)": 9, 
+   "A-MAIN:Structural Framing:30/90 + A-MAIN:Walls:INT-30 (Cn30) + MAIN-S:Walls:Concrete 30cm (B30)": 1, 
+   "A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Structural Framing:35/70": 1, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/390 + MAIN-S:Walls:Concrete 25cm (B40)": 1, 
+   "A-MAIN:Floors:Str-50 (Cn50) + MAIN-S:Floors:D=50": 1, 
+   "A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Walls:Concrete 35cm (B30)": 3, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/75": 2, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/130": 4, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Walls:Concrete 25cm (B40)": 1, 
+   "A-MAIN:Walls:INT-30 (Cn30) + MAIN-S:Structural Framing:30/70": 7, 
+   "A-MAIN:Structural Framing:110/90 + MAIN-S:Structural Framing:110/90": 1, 
+   "A-MAIN:Floors:Str-25 (Cn25) + MAIN-S:Floors:D=20+5": 1, 
+   "A-MAIN:Structural Framing:25/90 + A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/65": 1, 
+   "A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Walls:Concrete 35cm (B40)": 2, 
+   "A-MAIN:Walls:INT-40 (Cn40) + MAIN-S:Walls:Concrete 40cm (B40)": 5, 
+   "A-MAIN:Structural Framing:30/90 + A-MAIN:Walls:INT-30 (Cn30) + MAIN-S:Structural Framing:30/70": 1, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B30)": 13, 
+   "A-MAIN:Structural Framing:130/75 + MAIN-S:Structural Framing:130/75": 2, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/376": 1, 
+   "A-MAIN:Structural Framing:1100 x 650mm + MAIN-S:Structural Framing:110/65": 32, 
+   "A-MAIN:Walls:INT-30(Cn30) + MAIN-S:Walls:Concrete 30cm (B30)": 3, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Structural Framing:20/375": 1, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Walls:Concrete 20cm (B30)": 4, 
+   "A-MAIN:Floors:Str-25 (Cn25) + MAIN-S:Floors:D=25": 1, 
+   "A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Structural Framing:35/60": 1, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/390": 2, 
+   "A-MAIN:Floors:Str-20 (Cn20) + MAIN-S:Floors:D=20": 3, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/100": 6, 
+   "A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Floors:D=30": 17, 
+   "A-MAIN:Structural Framing:25/90 + A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/70": 6, 
+   "A-MAIN:Walls:Dipun 60": 1, 
+   "A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Structural Framing:35/95": 1, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/68": 1, 
+   "A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Structural Framing:35/80": 3, 
+   "A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Structural Framing:35/385": 1, 
+   "A-MAIN:Structural Framing:1100 x 600mm + MAIN-S:Structural Framing:110/60": 95, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/70": 19, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/340": 1, 
+   "A-MAIN:Walls:INT-30 (Cn30) + MAIN-S:Walls:Concrete 30cm (B30)": 4, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/80": 2, 
+   "A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Structural Framing:35/390": 1, 
+   "A-MAIN:Structural Framing:110/80 + MAIN-S:Structural Framing:110/80": 6, 
+   "A-MAIN:Structural Framing:110/60 + MAIN-S:Structural Framing:110/60": 1, 
+   "MAIN-S:Walls:Concrete 25cm (B40)": 1, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Structural Framing:20/390": 1
+  }
+ }, 
+ "HVAC- Face Based - פתח למערכות מרובע2 || HVAC- Face Based - פתח למערכות מרובע": {
+  "orient": {
+   "wall(horizontal axis)": 2
+  }, 
+  "cat": "Mechanical Equipment", 
+  "n": 2, 
+  "hostface": 0, 
+  "levels": {
+   "GB1": 1, 
+   "B1": 1
+  }, 
+  "hosts": {
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Walls:Concrete 20cm (B40)": 2
+  }
+ }, 
+ "Plb- Face Based - פתח למערכות עגול2 || שרוול ''10": {
+  "orient": {
+   "wall(horizontal axis)": 5, 
+   "slab(vertical axis)": 8
+  }, 
+  "cat": "Plumbing Fixtures", 
+  "n": 13, 
+  "hostface": 3, 
+  "levels": {
+   "B1": 2, 
+   "B4": 3, 
+   "B3": 3, 
+   "B2": 2, 
+   "GB1": 2, 
+   "01": 1
+  }, 
+  "hosts": {
+   "A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Floors:D=25+5": 3, 
+   "(нічого)": 2, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B40)": 1, 
+   "A-MAIN:Walls:Dipun 60": 2, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Walls:Concrete 20cm (B30)": 1, 
+   "A-MAIN:Floors:Str-25 (Cn25) + MAIN-S:Floors:D=20+5": 3, 
+   "A-MAIN:Floors:Str-45 (Cn45) + MAIN-S:Floors:D=45": 1
+  }
+ }, 
+ "HVAC-Circle-OP-NEW || שרוול ''10": {
+  "orient": {
+   "wall(horizontal axis)": 3
+  }, 
+  "cat": "Mechanical Equipment", 
+  "n": 3, 
+  "hostface": 0, 
+  "levels": {
+   "02": 2, 
+   "04": 1
+  }, 
+  "hosts": {
+   "MAIN-S:Structural Framing:35/110": 1, 
+   "A-T1:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B40)": 2
+  }
+ }, 
+ "שרוול || 8 ''": {
+  "orient": {
+   "slab(vertical axis)": 2
+  }, 
+  "cat": "Mechanical Equipment", 
+  "n": 2, 
+  "hostface": 0, 
+  "levels": {
+   "00": 2
+  }, 
+  "hosts": {
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B40)": 2
+  }
+ }, 
+ "Plb-Circle-OP || שרוול ''4": {
+  "orient": {
+   "wall(horizontal axis)": 351, 
+   "slab(vertical axis)": 86
+  }, 
+  "cat": "Plumbing Fixtures", 
+  "n": 437, 
+  "hostface": 0, 
+  "levels": {
+   "B1": 23, 
+   "03": 23, 
+   "00": 26, 
+   "04": 21, 
+   "B4": 63, 
+   "B3": 77, 
+   "B2": 60, 
+   "GB1": 21, 
+   "02": 22, 
+   "B5": 72, 
+   "01": 29
+  }, 
+  "hosts": {
+   "A-MAIN:Structural Framing:35/90 + A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Structural Framing:35/65": 2, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/65": 12, 
+   "A-MAIN:Floors:Str-20 (Cn20) + MAIN-S:Structural Framing:35/70": 1, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=30+8": 1, 
+   "A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Structural Framing:35/65": 4, 
+   "MAIN-S:Walls:Concrete 25cm (B30)": 3, 
+   "A-T1:Walls:INT-20 (Bb20) + MAIN-S:Structural Framing:20/120": 2, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B40)": 12, 
+   "A-MAIN:Structural Framing:30/90 + A-MAIN:Walls:INT-30 (Cn30) + MAIN-S:Walls:Concrete 30cm (B30)": 1, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=30": 1, 
+   "(нічого)": 2, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/360": 1, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=20+8": 2, 
+   "A-T1:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B40)": 1, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=28": 1, 
+   "A-MAIN:Floors:Str-50 (Cn50) + MAIN-S:Floors:D=50": 1, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/390 + MAIN-S:Walls:Concrete 25cm (B40)": 1, 
+   "A-MAIN:Structural Framing:1100 x 900mm + MAIN-S:Structural Framing:110/90": 2, 
+   "A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Walls:Concrete 35cm (B30)": 3, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/75": 2, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/130": 4, 
+   "A-MAIN:Structural Framing:110/70 + MAIN-S:Structural Framing:110/70": 1, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=25 דרוך": 14, 
+   "A-T1:Structural Framing:35/90 + A-T1:Walls:INT-10 (Bb10) + MAIN-S:Structural Framing:35/90": 1, 
+   "A-MAIN:Walls:INT-30 (Cn30) + MAIN-S:Structural Framing:30/70": 7, 
+   "A-MAIN:Structural Framing:110/90 + MAIN-S:Structural Framing:110/90": 1, 
+   "A-T1:Walls:INT-10 (Bb10) + MAIN-S:Structural Framing:35/90": 1, 
+   "A-MAIN:Structural Framing:25/90 + A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/65": 1, 
+   "A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Walls:Concrete 35cm (B40)": 5, 
+   "A-MAIN:Walls:INT-40 (Cn40) + MAIN-S:Walls:Concrete 40cm (B40)": 5, 
+   "A-MAIN:Structural Framing:30/90 + A-MAIN:Walls:INT-30 (Cn30) + MAIN-S:Structural Framing:30/70": 1, 
+   "A-T1:Floors:Str-20 (Cn) + MAIN-S:Floors:D=20": 28, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Structural Framing:20/371": 1, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=20+5": 16, 
+   "A-T1:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/120": 4, 
+   "A-T1:Floors:Str-20 (Cn)": 1, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B30)": 12, 
+   "A-MAIN:Structural Framing:130/75 + MAIN-S:Structural Framing:130/75": 2, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/376": 2, 
+   "A-MAIN:Structural Framing:1100 x 650mm + MAIN-S:Structural Framing:110/65": 37, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/105": 1, 
+   "A-MAIN:Walls:INT-30(Cn30) + MAIN-S:Walls:Concrete 30cm (B30)": 3, 
+   "A-T1:Walls:INT-20 (Bb20)": 1, 
+   "A-T1:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B30)": 3, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Structural Framing:20/375": 2, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Walls:Concrete 20cm (B30)": 4, 
+   "A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Structural Framing:35/60": 1, 
+   "A-T1:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/172": 2, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/390": 2, 
+   "A-MAIN:Floors:Str-20 (Cn20) + MAIN-S:Floors:D=20": 2, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/100": 6, 
+   "A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Floors:D=30": 17, 
+   "MAIN-S:Walls:Concrete 35cm (B30)": 15, 
+   "A-MAIN:Structural Framing:25/90 + A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/70": 6, 
+   "A-MAIN:Walls:Dipun 60": 1, 
+   "A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Structural Framing:35/95": 1, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/68": 1, 
+   "A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Structural Framing:35/80": 3, 
+   "A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Structural Framing:35/385": 1, 
+   "A-MAIN:Structural Framing:1100 x 600mm + MAIN-S:Structural Framing:110/60": 120, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/70": 19, 
+   "A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Floors:D=30 + MAIN-S:Walls:Concrete 25cm (B30)": 2, 
+   "A-MAIN:Walls:INT-30 (Cn30) + MAIN-S:Walls:Concrete 30cm (B30)": 4, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/80": 2, 
+   "A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Structural Framing:35/390": 1, 
+   "A-MAIN:Structural Framing:110/80 + MAIN-S:Structural Framing:110/80": 6, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/40": 1, 
+   "A-T1:Walls:INT-35 (Cn35) + MAIN-S:Walls:Concrete 35cm (B30)": 6, 
+   "A-MAIN:Structural Framing:110/60 + MAIN-S:Structural Framing:110/60": 1, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=25+5": 2, 
+   "A-T1:Walls:INT-10 (Bb10)": 1, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Structural Framing:20/390": 1
+  }
+ }, 
+ "Plb- Face Based - פתח למערכות עגול1 || שרוול ''4": {
+  "orient": {
+   "wall(horizontal axis)": 1
+  }, 
+  "cat": "Plumbing Fixtures", 
+  "n": 1, 
+  "hostface": 0, 
+  "levels": {
+   "הה": 1
+  }, 
+  "hosts": {
+   "(нічого)": 1
+  }
+ }, 
+ "Hvac-Circle-OP || שרוול ''6": {
+  "orient": {
+   "wall(horizontal axis)": 23, 
+   "slab(vertical axis)": 2
+  }, 
+  "cat": "Mechanical Equipment", 
+  "n": 25, 
+  "hostface": 0, 
+  "levels": {
+   "B1": 2, 
+   "B4": 2, 
+   "B3": 2, 
+   "B2": 3, 
+   "GB1": 14, 
+   "B5": 2
+  }, 
+  "hosts": {
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/130": 2, 
+   "(нічого)": 2, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B40)": 5, 
+   "A-MAIN:Walls:INT-40 (Cn40) + MAIN-S:Walls:Concrete 40cm (B30)": 2, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Walls:Concrete 20cm (B30)": 4, 
+   "A-MAIN:Structural Framing:40/130": 2, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/65": 6, 
+   "A-MAIN:Floors:Str-20 (Cn20) + A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/40": 2
+  }
+ }, 
+ "Elec- Face Based - פתח למערכות מרובע1 || Elec- Face Based - פתח למערכות מרובע 2": {
+  "orient": {
+   "wall(horizontal axis)": 63
+  }, 
+  "cat": "Electrical Fixtures", 
+  "n": 63, 
+  "hostface": 1, 
+  "levels": {
+   "B1": 12, 
+   "00": 9, 
+   "B4": 3, 
+   "B3": 3, 
+   "B2": 2, 
+   "GB1": 27, 
+   "B5": 7
+  }, 
+  "hosts": {
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/370": 1, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B40)": 4, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Structural Framing:20/334": 1, 
+   "(нічого)": 1, 
+   "A-MAIN:Walls:INT-40 (Cn40) + MAIN-S:Walls:Concrete 40cm (B30)": 6, 
+   "A-MAIN:Walls:INT-20 (Bb20)": 10, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/130": 2, 
+   "A-MAIN:Walls:INT-30 (Cn30) + MAIN-S:Structural Framing:30/70": 1, 
+   "A-MAIN:Structural Framing:35/90 + A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Structural Framing:35/90": 1, 
+   "A-MAIN:Walls:INT-40 (Cn40) + MAIN-S:Walls:Concrete 40cm (B40)": 1, 
+   "A-MAIN:Walls:INT-20 (Bb20) + MAIN-S:Walls:Concrete 20cm (B30)": 1, 
+   "A-MAIN:Structural Columns:40/120 אליפטי + A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Walls:Concrete 20cm (B30)": 1, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Structural Framing:20/375": 1, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Walls:Concrete 20cm (B30)": 8, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Walls:Concrete 20cm (B40)": 1, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/390": 1, 
+   "A-MAIN:Floors:Str-20 (Cn20) + MAIN-S:Floors:D=20": 1, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/100": 1, 
+   "A-MAIN:Structural Framing:25/90 + A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/70": 1, 
+   "A-MAIN:Walls:INT-10 (Bb10)": 3, 
+   "A-MAIN:Structural Framing:1100 x 600mm + MAIN-S:Structural Framing:110/60": 1, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/70": 7, 
+   "A-MAIN:Walls:INT-30 (Cn30) + MAIN-S:Walls:Concrete 30cm (B30)": 2, 
+   "A-MAIN:Walls:INT-15 (Bb15)": 5, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Structural Framing:20/390": 1
+  }
+ }, 
+ "פתח גישה || 60X60": {
+  "orient": {
+   "slab(vertical axis)": 18
+  }, 
+  "cat": "Mechanical Equipment", 
+  "n": 18, 
+  "hostface": 0, 
+  "levels": {
+   "00": 18
+  }, 
+  "hosts": {
+   "(нічого)": 18
+  }
+ }, 
+ "Hvac-Circle-OP || שרוול ''4": {
+  "orient": {
+   "wall(horizontal axis)": 6
+  }, 
+  "cat": "Mechanical Equipment", 
+  "n": 6, 
+  "hostface": 0, 
+  "levels": {
+   "B5": 2, 
+   "GB1": 3, 
+   "B1": 1
+  }, 
+  "hosts": {
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/65": 2, 
+   "A-MAIN:Structural Framing:40/150 + MAIN-S:Structural Framing:40/150": 3, 
+   "A-MAIN:Walls:INT-40 (Cn40) + MAIN-S:Walls:Concrete 40cm (B30)": 1
+  }
+ }, 
+ "Plb- Face Based - פתח למערכות עגול2 || שרוול ''3": {
+  "orient": {
+   "wall(horizontal axis)": 37
+  }, 
+  "cat": "Plumbing Fixtures", 
+  "n": 37, 
+  "hostface": 0, 
+  "levels": {
+   "B1": 2, 
+   "B4": 9, 
+   "B3": 7, 
+   "B2": 6, 
+   "GB1": 3, 
+   "B5": 10
+  }, 
+  "hosts": {
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/360": 1, 
+   "A-MAIN:Structural Framing:1100 x 600mm + MAIN-S:Structural Framing:110/60": 17, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/105": 1, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B40)": 2, 
+   "A-MAIN:Structural Framing:110/70 + MAIN-S:Structural Framing:110/70": 1, 
+   "A-MAIN:Structural Framing:35/90 + A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Structural Framing:35/65": 1, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/40": 2, 
+   "A-MAIN:Structural Framing:20/50 + MAIN-S:Structural Framing:20/50": 1, 
+   "A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Walls:Concrete 35cm (B40)": 4, 
+   "A-MAIN:Structural Framing:1100 x 650mm + MAIN-S:Structural Framing:110/65": 3, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/70": 1, 
+   "A-MAIN:Structural Framing:115/100 + MAIN-S:Structural Framing:115/100": 1, 
+   "A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Structural Framing:35/65": 2
+  }
+ }, 
+ "Plb- Face Based - פתח למערכות מרובע || Plb- Face Based - פתח למערכות מרובע": {
+  "orient": {
+   "slab(vertical axis)": 17
+  }, 
+  "cat": "Plumbing Fixtures", 
+  "n": 17, 
+  "hostface": 1, 
+  "levels": {
+   "B1": 5, 
+   "B4": 3, 
+   "B3": 4, 
+   "B2": 2, 
+   "GB1": 3
+  }, 
+  "hosts": {
+   "A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Floors:D=25+5": 1, 
+   "A-MAIN:Floors:Str-20 (Cn20) + MAIN-S:Floors:D=20": 10, 
+   "(нічого)": 2, 
+   "A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Floors:D=30": 2, 
+   "A-MAIN:Floors:Str-25 (Cn25) + MAIN-S:Floors:D=25": 2
+  }
+ }, 
+ "Plb-Circle-OP || שרוול ''8": {
+  "orient": {
+   "wall(horizontal axis)": 33, 
+   "slab(vertical axis)": 125
+  }, 
+  "cat": "Plumbing Fixtures", 
+  "n": 158, 
+  "hostface": 0, 
+  "levels": {
+   "B1": 5, 
+   "03": 15, 
+   "00": 13, 
+   "04": 11, 
+   "B4": 10, 
+   "B3": 6, 
+   "B2": 14, 
+   "GB1": 41, 
+   "02": 15, 
+   "B6- מי תהום": 10, 
+   "B5": 1, 
+   "01": 17
+  }, 
+  "hosts": {
+   "A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Floors:D=25+5": 11, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=30+8": 2, 
+   "MAIN-S:Walls:Concrete 25cm (B30)": 4, 
+   "A-T1:Floors:INT-9 (Sa7+Ti2) WC": 4, 
+   "A-MAIN:Structural Framing:35/110 + MAIN-S:Structural Framing:35/110": 1, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/370": 1, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B40)": 2, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=30": 3, 
+   "(нічого)": 18, 
+   "A-MAIN:Floors:Str-35 (Cn35) + MAIN-S:Floors:D=25": 1, 
+   "A-MAIN:Walls:INT-40 (Cn40) + MAIN-S:Walls:Concrete 40cm (B30)": 2, 
+   "A-MAIN:Floors:Str-50 (Cn50) + MAIN-S:Floors:D=50": 1, 
+   "A-MAIN:Floors:Str-35 (Cn35) + MAIN-S:Floors:D=35": 2, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/130": 2, 
+   "A-MAIN:Floors:Str-35 (Cn35) + MAIN-S:Floors:D=30": 1, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=25": 12, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=25 דרוך": 4, 
+   "A-MAIN:Floors:Str-25 (Cn25) + MAIN-S:Floors:D=20+5": 2, 
+   "A-T1:Floors:Str-20 (Cn) + MAIN-S:Floors:D=20": 8, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=20+5": 2, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Structural Framing:20/371": 1, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B30)": 4, 
+   "A-T1:Floors:Str-25 (Cn)": 8, 
+   "A-MAIN:Floors:Str-30 (Cn30) + A-MAIN:Structural Framing:96/50 + MAIN-S:Floors:D=30 + MAIN-S:Structural Framing:96/50": 2, 
+   "A-MAIN:Floors:D=25 + A-MAIN:Floors:Str-25 (Cn25) + MAIN-S:Floors:D=25": 1, 
+   "A-MAIN:Floors:Str-35 (Cn35) + MAIN-S:Floors:D=30+5": 8, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Walls:Concrete 20cm (B30)": 7, 
+   "A-MAIN:Floors:Str-25 (Cn25) + MAIN-S:Floors:D=25": 4, 
+   "A-MAIN:Floors:Str-20 (Cn20) + MAIN-S:Floors:D=20": 7, 
+   "A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Floors:D=30": 5, 
+   "A-MAIN:Floors:Str-40 (Cn40) + MAIN-S:Floors:D=30+10": 2, 
+   "MAIN-S:Walls:Concrete 35cm (B30)": 7, 
+   "A-MAIN:Walls:Dipun 60": 1, 
+   "A-MAIN:Floors:STR-60 (Cn60) + MAIN-S:Floors:D=60": 4, 
+   "A-T1:Floors:INT-13 (Sa11+Ti2)": 12, 
+   "A-MAIN:Floors:INT-40 (Con 25+Sa13+Ti2) + MAIN-S:Floors:D=25": 1, 
+   "A-MAIN:Structural Framing:1100 x 1300mm + MAIN-S:Structural Framing:110/130": 1
+  }
+ }, 
+ "HVAC- Face Based - פתח למערכות מרובע3 || HVAC- Face Based - פתח למערכות מרובע": {
+  "orient": {
+   "wall(horizontal axis)": 20
+  }, 
+  "cat": "Mechanical Equipment", 
+  "n": 20, 
+  "hostface": 0, 
+  "levels": {
+   "GB1": 17, 
+   "B1": 3
+  }, 
+  "hosts": {
+   "MAIN-S:Walls:Concrete 30cm (B30)": 2, 
+   "(нічого)": 2, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B40)": 6, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Walls:Concrete 20cm (B30)": 8, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Walls:Concrete 20cm (B40)": 2
+  }
+ }, 
+ "Plb- Face Based - פתח למערכות עגול2 || שרוול ''8": {
+  "orient": {
+   "wall(horizontal axis)": 21, 
+   "slab(vertical axis)": 72
+  }, 
+  "cat": "Plumbing Fixtures", 
+  "n": 93, 
+  "hostface": 17, 
+  "levels": {
+   "B1": 6, 
+   "00": 6, 
+   "B4": 8, 
+   "B3": 8, 
+   "B2": 14, 
+   "GB1": 41, 
+   "B5": 2, 
+   "01": 8
+  }, 
+  "hosts": {
+   "A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Floors:D=25+5": 11, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=30+8": 1, 
+   "A-MAIN:Structural Framing:35/110 + MAIN-S:Structural Framing:35/110": 1, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/370": 1, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B40)": 2, 
+   "(нічого)": 12, 
+   "A-MAIN:Floors:Str-35 (Cn35) + MAIN-S:Floors:D=25": 1, 
+   "A-MAIN:Walls:INT-40 (Cn40) + MAIN-S:Walls:Concrete 40cm (B30)": 2, 
+   "A-MAIN:Floors:Str-25 (Cn25) + MAIN-S:Floors:D=25 + MAIN-S:Walls:Concrete 25cm (B40)": 1, 
+   "A-MAIN:Floors:Str-50 (Cn50) + MAIN-S:Floors:D=50": 1, 
+   "A-MAIN:Floors:Str-35 (Cn35) + MAIN-S:Floors:D=35": 2, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/130": 2, 
+   "A-MAIN:Floors:Str-35 (Cn35) + MAIN-S:Floors:D=30": 1, 
+   "A-MAIN:Floors:Str-25 (Cn25) + MAIN-S:Floors:D=20+5": 2, 
+   "A-MAIN:Floors:INT-40 (Con 25+Sa13+Ti2)": 1, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B30)": 4, 
+   "A-MAIN:Floors:Str-40 (Cn40) + MAIN-S:Floors:D=40": 1, 
+   "A-MAIN:Floors:Str-35 (Cn35) + MAIN-S:Floors:D=30+5": 7, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Walls:Concrete 20cm (B30)": 6, 
+   "A-MAIN:Floors:Str-25 (Cn25) + MAIN-S:Floors:D=25": 6, 
+   "A-MAIN:Floors:Str-20 (Cn20) + MAIN-S:Floors:D=20": 11, 
+   "A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Floors:D=30": 6, 
+   "A-MAIN:Floors:Str-40 (Cn40) + MAIN-S:Floors:D=30+10": 2, 
+   "A-MAIN:Walls:Dipun 60": 1, 
+   "A-MAIN:Floors:Str-45 (Cn45) + MAIN-S:Floors:D=35+10": 2, 
+   "A-MAIN:Floors:STR-60 (Cn60) + MAIN-S:Floors:D=60": 3, 
+   "A-MAIN:Walls:INT-30 (Cn30) + MAIN-S:Walls:Concrete 30cm (B30)": 1, 
+   "A-MAIN:Floors:Str-35 (Cn35) + MAIN-S:Floors:D=30+5 + MAIN-S:Structural Framing:15/20": 1, 
+   "A-MAIN:Structural Framing:1100 x 1300mm + MAIN-S:Structural Framing:110/130": 1
+  }
+ }, 
+ "Plb- Face Based - פתח למערכות עגול1 || שרוול ''8": {
+  "orient": {
+   "wall(horizontal axis)": 2
+  }, 
+  "cat": "Plumbing Fixtures", 
+  "n": 2, 
+  "hostface": 0, 
+  "levels": {
+   "הה": 2
+  }, 
+  "hosts": {
+   "(нічого)": 2
+  }
+ }, 
+ "HVAC - Face Based - פתח למערכות עגול || שרוול ''4": {
+  "orient": {
+   "wall(horizontal axis)": 1
+  }, 
+  "cat": "Mechanical Equipment", 
+  "n": 1, 
+  "hostface": 0, 
+  "levels": {
+   "B1": 1
+  }, 
+  "hosts": {
+   "A-MAIN:Walls:INT-40 (Cn40) + MAIN-S:Walls:Concrete 40cm (B30)": 1
+  }
+ }, 
+ "Plb- Face Based - פתח למערכות עגול2 || שרוול ''5": {
+  "orient": {
+   "wall(horizontal axis)": 154, 
+   "slab(vertical axis)": 81
+  }, 
+  "cat": "Plumbing Fixtures", 
+  "n": 235, 
+  "hostface": 7, 
+  "levels": {
+   "B1": 18, 
+   "00": 7, 
+   "B4": 47, 
+   "B3": 47, 
+   "B2": 47, 
+   "GB1": 31, 
+   "B5": 31, 
+   "01": 7
+  }, 
+  "hosts": {
+   "A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Floors:D=25+5": 3, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=30+8": 1, 
+   "A-MAIN:Structural Framing:1100 x 700mm + MAIN-S:Structural Framing:110/70": 1, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B40)": 3, 
+   "MAIN-S:Floors:D=35+10": 1, 
+   "(нічого)": 13, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=20+8": 2, 
+   "A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Floors:D=20": 1, 
+   "A-MAIN:Floors:Str-50 (Cn50) + MAIN-S:Floors:D=50": 1, 
+   "A-MAIN:Structural Framing:60/100 + MAIN-S:Structural Framing:60/100": 1, 
+   "A-MAIN:Floors:Str-35 (Cn35) + MAIN-S:Floors:D=35": 1, 
+   "A-MAIN:Structural Framing:1100 x 900mm + MAIN-S:Structural Framing:110/90": 7, 
+   "A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Walls:Concrete 35cm (B30)": 2, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/130": 1, 
+   "A-MAIN:Structural Framing:110/90 + MAIN-S:Structural Framing:110/90": 1, 
+   "A-MAIN:Floors:Str-25 (Cn25) + MAIN-S:Floors:D=35": 2, 
+   "A-MAIN:Floors:Str-25 (Cn25) + MAIN-S:Floors:D=20+5": 1, 
+   "A-MAIN:Structural Framing:110/130 + MAIN-S:Structural Framing:110/130": 2, 
+   "A-MAIN:Structural Framing:35/90 + A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Structural Framing:35/90": 1, 
+   "A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Walls:Concrete 35cm (B40)": 1, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=20+5": 1, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B30)": 1, 
+   "A-MAIN:Floors:Str-35 (Cn35) + MAIN-S:Floors:D=25+5": 2, 
+   "A-MAIN:Structural Framing:1100 x 650mm + MAIN-S:Structural Framing:110/65": 22, 
+   "A-T1:Structural Framing:35/110 + MAIN-S:Structural Framing:35/110": 1, 
+   "A-MAIN:Structural Framing:1100 x 800mm + MAIN-S:Structural Framing:110/80": 2, 
+   "A-MAIN:Floors:Str-25 (Cn25) + MAIN-S:Floors:D=25": 5, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Walls:Concrete 20cm (B30)": 4, 
+   "A-MAIN:Floors:Str-35 (Cn35) + MAIN-S:Floors:D=30+5": 1, 
+   "A-MAIN:Floors:Str-20 (Cn20) + MAIN-S:Floors:D=20": 33, 
+   "A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Floors:D=30": 9, 
+   "A-MAIN:Structural Framing:110/65 + MAIN-S:Structural Framing:110/65": 4, 
+   "A-MAIN:Walls:Dipun 60": 7, 
+   "A-MAIN:Floors:Str-45 (Cn45) + MAIN-S:Floors:D=35+10": 1, 
+   "A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Structural Framing:110/60": 1, 
+   "A-MAIN:Structural Framing:1100 x 600mm + MAIN-S:Structural Framing:110/60": 66, 
+   "A-MAIN:Structural Framing:40/50 + MAIN-S:Structural Framing:40/50": 6, 
+   "A-MAIN:Walls:INT-30 (Cn30)": 1, 
+   "A-MAIN:Structural Framing:110/80 + MAIN-S:Structural Framing:110/80": 1, 
+   "A-MAIN:Structural Framing:35/110 + A-MAIN:Walls:INT-20 (Bb20) + MAIN-S:Structural Framing:35/110": 1, 
+   "A-MAIN:Structural Framing:110/60 + MAIN-S:Structural Framing:110/60": 18, 
+   "A-MAIN:Structural Framing:40/80 + MAIN-S:Structural Framing:40/80": 1, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=25+5": 1
+  }
+ }, 
+ "Hvac-Square-OP || Hvac-Square-OP": {
+  "orient": {
+   "wall(horizontal axis)": 269, 
+   "slab(vertical axis)": 76
+  }, 
+  "cat": "Mechanical Equipment", 
+  "n": 345, 
+  "hostface": 0, 
+  "levels": {
+   "B1": 14, 
+   "03": 24, 
+   "00": 15, 
+   "04": 24, 
+   "B4": 42, 
+   "B3": 31, 
+   "B2": 30, 
+   "GB1": 64, 
+   "02": 31, 
+   "B5": 45, 
+   "01": 25
+  }, 
+  "hosts": {
+   "A-T1:Structural Framing:35/110 + MAIN-S:Structural Framing:35/104": 2, 
+   "MAIN-S:Walls:Concrete 25cm (B30)": 8, 
+   "MAIN-S:Walls:Concrete 40cm (B30)": 42, 
+   "MAIN-S:Walls:Concrete 40cm (B40)": 46, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B40)": 5, 
+   "A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Floors:D=20+10": 1, 
+   "MAIN-S:Walls:Concrete 30cm (B30)": 3, 
+   "(нічого)": 84, 
+   "MAIN-S:Walls:Concrete 20cm (B30)": 3, 
+   "A-MAIN:Walls:INT-40 (Cn40) + MAIN-S:Walls:Concrete 40cm (B30)": 3, 
+   "A-MAIN:Floors:INT-15 (Sa13+Ti2) + A-MAIN:Floors:Str-25 (Cn25) + MAIN-S:Floors:D=25": 1, 
+   "A-MAIN:Walls:INT-30 (Cn30) + MAIN-S:Walls:Concrete 30cm (B40)": 1, 
+   "A-MAIN:Structural Framing:40/130": 1, 
+   "A-T1:Walls:INT-10 (Bb10) + MAIN-S:Structural Framing:35/90": 3, 
+   "A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Walls:Concrete 35cm (B40)": 3, 
+   "A-MAIN:Walls:INT-40 (Cn40) + MAIN-S:Walls:Concrete 40cm (B40)": 1, 
+   "A-T1:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/120": 5, 
+   "MAIN-S:Walls:Concrete 30cm (B40)": 1, 
+   "A-MAIN:Floors:INT-40 (Sa38+Ti2)": 1, 
+   "A-T1:Walls:INT-20 (Bb20)": 36, 
+   "A-T1:Structural Framing:35/110 + MAIN-S:Structural Framing:35/110": 14, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Structural Framing:20/356": 1, 
+   "A-T1:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B30)": 1, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Structural Framing:20/375": 2, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Walls:Concrete 20cm (B30)": 25, 
+   "A-MAIN:Floors:Str-20 (Cn20) + MAIN-S:Floors:D=20": 2, 
+   "MAIN-S:Walls:Concrete 35cm (B30)": 1, 
+   "A-MAIN:Walls:INT-40 (Cn40)": 4, 
+   "A-MAIN:Floors:INT-15 (Sa13+Ti2) + A-MAIN:Floors:Str-25 (Cn25)": 1, 
+   "A-MAIN:Walls:INT-10 (Bb10)": 3, 
+   "MAIN-S:Structural Framing:35/110": 10, 
+   "MAIN-S:Walls:Concrete 25cm (B40)": 24, 
+   "A-MAIN:Floors:Str-20 (Cn20)": 1, 
+   "A-T1:Walls:INT-10 (Bb10)": 6
+  }
+ }, 
+ "Plb- Face Based - פתח למערכות עגול2 || שרוול ''6": {
+  "orient": {
+   "wall(horizontal axis)": 50, 
+   "slab(vertical axis)": 200
+  }, 
+  "cat": "Plumbing Fixtures", 
+  "n": 250, 
+  "hostface": 43, 
+  "levels": {
+   "B1": 52, 
+   "00": 4, 
+   "B4": 32, 
+   "B3": 28, 
+   "B2": 29, 
+   "GB1": 80, 
+   "B5": 14, 
+   "01": 11
+  }, 
+  "hosts": {
+   "A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Floors:D=25+5": 10, 
+   "A-MAIN:Floors:Str-30 (Cn30) + A-MAIN:Structural Framing:110/60 + MAIN-S:Structural Framing:110/60": 2, 
+   "A-MAIN:Floors:Str-55 (Cn55) + MAIN-S:Floors:D=45+10": 1, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Walls:Concrete 25cm (B40)": 7, 
+   "MAIN-S:Floors:D=35+10": 1, 
+   "(нічого)": 17, 
+   "A-MAIN:Walls:INT-40 (Cn40) + MAIN-S:Walls:Concrete 40cm (B30)": 2, 
+   "MAIN-S:Floors:D=50+10 איטום + MAIN-S:Structural Framing:136/70": 1, 
+   "A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Floors:D=20": 1, 
+   "A-MAIN:Floors:Str-50 (Cn50) + MAIN-S:Floors:D=50": 3, 
+   "A-MAIN:Floors:Str-35 (Cn35) + MAIN-S:Floors:D=35": 1, 
+   "A-MAIN:Structural Framing:1100 x 900mm + MAIN-S:Structural Framing:110/90": 1, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/130": 1, 
+   "A-T1:Floors:Str-25 (Cn) + MAIN-S:Floors:D=25": 3, 
+   "A-T1:Floors:Str-25 (Cn) + A-T1:Structural Framing:Strech U h=300 + MAIN-S:Floors:D=25": 1, 
+   "A-MAIN:Walls:INT-30 (Cn30) + MAIN-S:Structural Framing:30/70": 1, 
+   "A-MAIN:Floors:Str-25 (Cn25) + MAIN-S:Floors:D=20+5": 3, 
+   "A-MAIN:Structural Framing:35/90 + A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Structural Framing:35/90": 1, 
+   "A-MAIN:Walls:INT-35 (Cn35) + MAIN-S:Walls:Concrete 35cm (B40)": 2, 
+   "A-T1:Floors:Str-20 (Cn) + MAIN-S:Floors:D=20": 1, 
+   "A-MAIN:Floors:INT-15 (Sa13+Ti2) + A-MAIN:Floors:Str-45 (Cn45) + MAIN-S:Floors:D=45": 1, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Structural Framing:20/375": 1, 
+   "A-MAIN:Floors:Str-25 (Cn25) + MAIN-S:Floors:D=25": 26, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Walls:Concrete 20cm (B40)": 1, 
+   "A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Walls:Concrete 20cm (B30)": 10, 
+   "A-MAIN:Floors:Str-35 (Cn35) + MAIN-S:Floors:D=30+5": 11, 
+   "A-MAIN:Floors:Str-45 (Cn45) + MAIN-S:Floors:D=45": 2, 
+   "A-MAIN:Floors:Str-20 (Cn20) + MAIN-S:Floors:D=20": 83, 
+   "A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Floors:D=30": 19, 
+   "A-MAIN:Floors:Str-45 (Cn45)": 1, 
+   "A-MAIN:Walls:Dipun 60": 13, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/68": 2, 
+   "A-MAIN:Floors:Str-45 (Cn45) + MAIN-S:Floors:D=35+10": 1, 
+   "A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Structural Framing:110/60": 1, 
+   "A-MAIN:Structural Framing:1100 x 600mm + MAIN-S:Structural Framing:110/60": 3, 
+   "A-MAIN:Floors:Str-30 (Cn30) + A-MAIN:Structural Framing:110/60 + MAIN-S:Floors:D=25+5 + MAIN-S:Structural Framing:110/60": 1, 
+   "A-MAIN:Structural Framing:40/50 + MAIN-S:Structural Framing:40/50": 3, 
+   "A-MAIN:Walls:INT-30 (Cn30) + MAIN-S:Walls:Concrete 30cm (B30)": 5, 
+   "A-MAIN:Floors:D=30 + A-MAIN:Floors:Str-30 (Cn30) + MAIN-S:Floors:D=30": 5, 
+   "A-MAIN:Structural Framing:110/60 + MAIN-S:Structural Framing:110/60": 1
+  }
+ }, 
+ "Plb-Circle-OP || שרוול ''3": {
+  "orient": {
+   "wall(horizontal axis)": 26
+  }, 
+  "cat": "Plumbing Fixtures", 
+  "n": 26, 
+  "hostface": 0, 
+  "levels": {
+   "B1": 9, 
+   "03": 4, 
+   "04": 4, 
+   "02": 4, 
+   "B5": 1, 
+   "01": 4
+  }, 
+  "hosts": {
+   "MAIN-S:Structural Framing:35/110": 8, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/40": 1, 
+   "A-MAIN:Walls:Dipun 60": 8, 
+   "A-T1:Structural Framing:35/110 + MAIN-S:Structural Framing:35/110": 7, 
+   "A-MAIN:Walls:INT-25 (Cn25) + MAIN-S:Structural Framing:25/70": 1, 
+   "A-T1:Structural Framing:35/110 + MAIN-S:Structural Framing:35/104": 1
+  }
+ }, 
+ "Elec- Face Based - פתח למערכות עגול1 || שרוול ''1.5 2": {
+  "orient": {
+   "wall(horizontal axis)": 6
+  }, 
+  "cat": "Electrical Fixtures", 
+  "n": 6, 
+  "hostface": 1, 
+  "levels": {
+   "GB1": 6
+  }, 
+  "hosts": {
+   "(нічого)": 1, 
+   "A-MAIN:Walls:INT-30(Cn30) + MAIN-S:Walls:Concrete 30cm (B30)": 1, 
+   "A-MAIN:Structural Framing:110/150 + A-MAIN:Walls:INT-10 (Bb10) + MAIN-S:Structural Framing:110/150": 1, 
+   "A-MAIN:Floors:D=60 + A-MAIN:Walls:INT-20 (Cn20) + MAIN-S:Floors:D=60": 2, 
+   "A-MAIN:Walls:INT-20 (Bb20)": 1
+  }
+ }
+}
