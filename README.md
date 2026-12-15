@@ -140,30 +140,7 @@ all directions, branches of tees and taps included. Every pipe reached is compar
 
 Settings: section `move_set` of the rules file.
 
-| **Fix Joints** | Re-joins detached sprinkler heads and pipe ends a few mm out of line **inside a zone**: on a plan you draw a rectangle (height = the plan's view range), in a 3D view the zone is the section box, with a selection it is the selection's extents. Lists what it will do and what it leaves to you, asks; one undo step; a place that fails is rolled back alone and reported. |
-
-**Fix Joints rules** (team decisions 2026-11-30).
-
-*Detached sprinkler head* — a head not joined to a network (alone, or with a stub / orphan tee / nipple hanging on it):
-
-- its pipe = a pipe of the same system (any size) whose axis passes within `head_main_distance_mm` (150 mm) of the head in
-  plan. **The pipe stays; the head comes to it**: it moves across the pipe onto its axis (its place along the pipe is kept);
-- height: the absolute level of the joined heads nearby on that pipe; lower where the slab / beam above is lower (never
-  closer to it than those heads are); higher when the nipple would be shorter than `min_nipple_mm` (up to `max_raise_mm`);
-- a tee of the pipe type's default family (routing preferences) is cut into the pipe under the head — or the fitting already
-  there is used — and **one straight pipe** joins it to the head; stubs, orphan fittings and nipples on that line are deleted;
-- if the new head / pipe clashes with another network (last *Clash у зоні* settings), the head is tried a little lower and a
-  little along the pipe (`clash_step_mm`); otherwise the place is reported;
-- only reported, nothing changed: no pipe within 150 mm, two pipes, a pipe that ends before the head, no room for a tee.
-  Detours around obstacles are done by hand.
-
-*Offset ends* — two free connectors of the same size facing each other, out of line by up to `align_offset_mm` (5 mm) and at
-most `align_gap_mm` apart: the **smaller side** (its run up to the next bend, Move Set, heads included) moves onto the other's
-axis — pipes stay straight — and the ends are joined (pipe + pipe with a union, pipe + fitting directly).
-
-Settings: section `fix_joints` of the rules file.
-
-Code: `lib/coordination/pipes/move_set.py`, `joints.py`.
+Code: `lib/coordination/pipes/move_set.py`.
 
 ### Links panel
 
