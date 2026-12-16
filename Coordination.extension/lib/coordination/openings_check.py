@@ -15,6 +15,8 @@ double height):
   - a place without an opening has no Schedule Level, so the base level of the linked wall / slab / beam / column
     it is in, matched with the level of the model at the same height. An element taller than tall_structure_mm
     stands through several floors: there the level is the highest one at or below the place.
+Only openings on the chosen worksets count. A place where only an opening of another workset stands is reported as
+missing, and that opening is named.
 Openings and networks on worksets with "DC" in the name are left out (networks there still count as passing).
 """
 import io
@@ -206,17 +208,23 @@ def model_openings(doc, skip):
     return result
 
 
-def count_by_level(doc):
-    """{Schedule Level name or None: number of openings}, for the window."""
-    return og._count([{"l": o.level} for o in model_openings(doc, settings()["skip_workset_marker"].upper())], "l")
+def count_openings(doc):
+    """{(workset, Schedule Level name or None): number of openings}, for the window."""
+    return og._count([{"k": (o.workset, o.level)}
+                      for o in model_openings(doc, settings()["skip_workset_marker"].upper())], "k")
 
 
 # ---------------------------------------------------------------- 1. networks without an opening, small openings
 
-def _crossings(doc, structures, openings, zone, cfg, progress):
+def _index(openings, cfg):
+    return og.OpeningIndex([{"box": o.box.expanded(gc.to_ft(cfg["cover_tolerance_mm"])), "raw": o.box, "opening": o,
+                             "source": u"host", "id": o.id} for o in openings])
+
+
+def _crossings(doc, structures, openings, others, zone, cfg, progress):
+    """others: openings on the worksets that were not chosen, only named in the report."""
     skip = cfg["skip_workset_marker"].upper()
-    index = og.OpeningIndex([{"box": o.box.expanded(gc.to_ft(cfg["cover_tolerance_mm"])), "raw": o.box, "opening": o,
-                              "source": u"host", "id": o.id} for o in openings])
+    index, other_index = _index(openings, cfg), _index(others, cfg)
     missing, small, total = [], [], 0
     items = [item for s in structures for item in s.items]
     if not items:
@@ -268,6 +276,10 @@ def _crossings(doc, structures, openings, zone, cfg, progress):
                               "p0": _xyz(p0), "p1": _xyz(p1)}
                     if not around:
                         record["note"] = _note(item, length, thick, angle)
+                        other = [e["opening"] for e in other_index.around(mid, 3.0)
+                                 if any(e["box"].contains(p) for p in (mid, p0, p1))]
+                        if other:
+                            record["other_id"], record["other_workset"] = other[0].id, other[0].workset
                         _near_opening(record, openings, _xyz(mid), float(cfg["near_opening_mm"]))
                         missing.append(record)
                     elif angle is None or angle <= 5.0:   # the size across is only clear on a square crossing
@@ -334,6 +346,8 @@ def _same_places(records, limit):
         for m in g:
             if "near_id" in m and m["near_mm"] < first.get("near_mm", 1e9):
                 first["near_id"], first["near_mm"] = m["near_id"], m["near_mm"]
+            if "other_id" in m and "other_id" not in first:
+                first["other_id"], first["other_workset"] = m["other_id"], m["other_workset"]
         ends = [m[p] for m in g for p in ("p0", "p1")]
         first["p0"] = [min(p[k] for p in ends) for k in range(3)]
         first["p1"] = [max(p[k] for p in ends) for k in range(3)]
@@ -442,7 +456,7 @@ def _duplicates(openings, chosen, zone, cfg):
 # ---------------------------------------------------------------- the check
 
 def build(doc, choices, progress=None):
-    """choices: structure_link (instance id), level (name), categories (titles of CATEGORIES).
+    """choices: structure_link (instance id), level (name), worksets (names, of the openings), categories (titles of CATEGORIES).
     progress(step text, value, max)."""
     cfg = settings()
     bics = [bic for title, bic, _ in CATEGORIES if title in choices["categories"]]
@@ -456,7 +470,9 @@ def build(doc, choices, progress=None):
         return (lambda i, n: progress(text, i, n)) if progress is not None else None
 
     structures = [og.Structure(link, 1e9, bics, zone.accepts)]
-    everything = model_openings(doc, cfg["skip_workset_marker"].upper())
+    found = model_openings(doc, cfg["skip_workset_marker"].upper())
+    everything = [o for o in found if o.workset in choices["worksets"]]
+    other_openings = [o for o in found if o.workset not in choices["worksets"]]
     # an opening is checked when its structure category is chosen: slab openings with slabs, the others with the rest
     slabs = any(t in choices["categories"] for t in (u"Плити", u"Фундаменти"))
     others = any(t in choices["categories"] for t in (u"Стіни", u"Балки", u"Колони"))
@@ -464,7 +480,7 @@ def build(doc, choices, progress=None):
     openings = [o for o in wanted if o.level == zone.name]
     no_level = [_opening_record(o, zone) for o in sorted(wanted, key=lambda o: o.z()) if o.level is None]
 
-    missing, small, total = _crossings(doc, structures, everything, zone, cfg, step(u"Мережі"))
+    missing, small, total = _crossings(doc, structures, everything, other_openings, zone, cfg, step(u"Мережі"))
     empty = _empty(doc, openings, zone, step(u"Отвори"))
     duplicate = _duplicates(wanted, set(o.id for o in openings), zone, cfg)
     return {"model": doc.Title, "created": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "choices": choices,
@@ -492,7 +508,9 @@ def row_text(kind, r):
                                          r["structure"]["type"])
         if r["note"]:
             text += u"  (%s)" % r["note"]
-        if r.get("near_id"):
+        if r.get("other_id"):
+            text += u"  — тут є отвір [%d] на воркcеті %s" % (r["other_id"], r["other_workset"])
+        elif r.get("near_id"):
             text += u"  — поруч отвір [%d], за %d мм" % (r["near_id"], r["near_mm"])
         return text + u"   [%s]" % u", ".join(u"%d" % v for v in [r["mep_id"]] + r["more_ids"])
     if kind == u"empty":

@@ -31,6 +31,10 @@ SETUP = u"""
                Text="Місця без отвору шукаю в конструкціях лінка, які мають цей рівень базовим."/>
     <TextBlock Text="Що перевіряти" FontWeight="Bold"/>
     <WrapPanel x:Name="categories" Margin="0,4,0,10"/>
+    <TextBlock Text="Воркcети отворів (отворів на рівні)" FontWeight="Bold"/>
+    <WrapPanel x:Name="worksets" Margin="0,4,0,2"/>
+    <TextBlock TextWrapping="Wrap" Foreground="Gray" Margin="0,0,0,10"
+               Text="Рахую лише отвори позначених воркcетів. Якщо отвір є, але на іншому воркcеті, місце буде у списку «Бракує отвору» з його ID."/>
     <TextBlock TextWrapping="Wrap" Foreground="Gray" Margin="0,0,0,12"
                Text="З лінка беру лише конструкції. Мережі й отвори — з цієї моделі."/>
     <Button Content="Перевірити" Height="30" IsDefault="True" Click="on_run"/>
@@ -66,9 +70,10 @@ class Setup(forms.WPFWindow):
         if last.get("structure_link") in ids:
             self.structure.SelectedIndex = ids.index(last["structure_link"])
         names = [n for e, n in self.levels]
-        counts = oc.count_by_level(doc)
+        self.counts = oc.count_openings(doc)
         for name in names:
-            self.level.Items.Add(u"{}   ({} отв.)".format(name, counts.get(name, 0)))
+            total = sum(n for (_, level), n in self.counts.items() if level == name)
+            self.level.Items.Add(u"{}   ({} отв.)".format(name, total))
         first = last.get("level")
         if first not in names:   # the level of the open plan
             level = getattr(doc.ActiveView, "GenLevel", None)
@@ -76,6 +81,11 @@ class Setup(forms.WPFWindow):
         self.level.SelectedIndex = names.index(first)
         self.category_boxes = [self.add_box(self.categories, title, title in last.get("categories", [])
                                             if last else on) for title, _, on in oc.CATEGORIES]
+        self.workset_names = sorted(set(workset for workset, _ in self.counts))
+        chosen = last.get("worksets", self.workset_names)
+        self.workset_boxes = [self.add_box(self.worksets, name, name in chosen) for name in self.workset_names]
+        self.show_counts(None, None)
+        self.level.SelectionChanged += self.show_counts
 
     def add_box(self, panel, text, checked):
         box = CheckBox()
@@ -85,14 +95,22 @@ class Setup(forms.WPFWindow):
         panel.Children.Add(box)
         return box
 
+    def show_counts(self, sender, args):
+        """Number of openings of the chosen level next to every workset."""
+        level = self.levels[self.level.SelectedIndex][1]
+        for name, box in zip(self.workset_names, self.workset_boxes):
+            box.Content = u"{} ({})".format(name.replace(u"_", u"__"), self.counts.get((name, level), 0))
+
     def on_run(self, sender, args):
         categories = [c[0] for c, box in zip(oc.CATEGORIES, self.category_boxes) if box.IsChecked]
-        if self.structure.SelectedIndex < 0 or not categories:
-            forms.alert(u"Оберіть лінк конструкцій і хоча б одну категорію.")
+        worksets = [name for name, box in zip(self.workset_names, self.workset_boxes) if box.IsChecked]
+        if self.structure.SelectedIndex < 0 or not categories or not worksets:
+            forms.alert(u"Оберіть лінк конструкцій, хоча б одну категорію і хоча б один воркcет отворів.")
             return
         self.choices = {
             "structure_link": gc.id_int(self.links[self.structure.SelectedIndex].Id),
-            "level": self.levels[self.level.SelectedIndex][1], "categories": categories}
+            "level": self.levels[self.level.SelectedIndex][1], "categories": categories,
+            "worksets": worksets}
         self.Close()
 
 
@@ -137,6 +155,7 @@ class ResultList(forms.WPFWindow):
             data["structure"], data["choices"]["level"], data["choices"]["level"], data["openings"], worksets)
         if not data["level_in_link"]:
             text += u" У лінку НЕМАЄ рівня на цій висоті: місця без отвору не знайдено."
+        text += u" Воркcети отворів: {}.".format(u", ".join(data["choices"]["worksets"]))
         self.info.Text = text + u"\nЗвіт: {}".format(path)
         self.rows = {}
         for kind, title in oc.KINDS:
