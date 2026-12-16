@@ -63,6 +63,15 @@ tray through `INT-25 (Cn25)`: tray split by height + "opening needed in the wall
 - Roof drain 160 × floor `Str-25 (Cn)` of GRHL-A-T2: "not a clash, must be inside the walls" (11-58 #9).
 → Candidates to filter out automatically (to define: how to recognise "inside the wall").
 
+## R13. No opening where the network runs inside one structure and only cuts another — confirmed 2026-12-16 (user), not in tool yet
+Continues R10. The crossing exists only because of how the structure is modelled:
+- the pipe runs **in a wall**, passes the slab, and goes on in the wall above / below (wall over and under the slab at
+  that place): no opening in the slab. Example: BC-GCN-MAIN, B01, pipe 8396640 through slab 5279221 of S-GCN-MAIN;
+- the mirror case: the pipe runs **in a slab**, cuts a wall, and goes on in the slab on the other side: no opening in the wall.
+
+To add to the openings analysis (shared logic, `clash/core.py`, so Clash in Zone and Check Openings both get it). Until
+then the user marks such places with «Отвір не потрібен» in Check Openings.
+
 ## R11. Other resolutions — team notes
 - Change the connection type so pipes do not enter the wall and the duct (11-58 #3: sewage × kitchen hood exhaust; fittings rebuilt).
 - Route around the duct (11-58 #8: fire water 90 × fresh air duct 170x60).
