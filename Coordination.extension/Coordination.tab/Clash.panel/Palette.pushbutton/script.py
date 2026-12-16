@@ -15,19 +15,19 @@ XAML = u"""
         SizeToContent="WidthAndHeight" ShowInTaskbar="False" WindowStartupLocation="Manual" Left="200" Top="200">
   <StackPanel Margin="6">
     <StackPanel Orientation="Horizontal">
-      <Button x:Name="prev_button" Content="&#x25C0; Попередня" Padding="8,4" Margin="2" Click="on_prev"/>
-      <Button x:Name="next_button" Content="Наступна &#x25B6;" Padding="8,4" Margin="2" Click="on_next"/>
-      <Button x:Name="refresh_button" Content="&#x21BB; Оновити групу" Padding="8,4" Margin="2" Click="on_refresh"/>
+      <Button x:Name="prev_button" Content="&#x25C0; Previous" Padding="8,4" Margin="2" Click="on_prev"/>
+      <Button x:Name="next_button" Content="Next &#x25B6;" Padding="8,4" Margin="2" Click="on_next"/>
+      <Button x:Name="refresh_button" Content="&#x21BB; Refresh Group" Padding="8,4" Margin="2" Click="on_refresh"/>
     </StackPanel>
     <TextBlock x:Name="status" Margin="2,4" MaxWidth="420" TextWrapping="Wrap" Text="Готово"/>
     <StackPanel Orientation="Horizontal">
       <TextBox x:Name="note_box" Width="300" Margin="2" Padding="2"
-               ToolTip="Zone Note: що зробили і чому. Також коментар для «Не колізія»"/>
+               ToolTip="Zone Note: що зробили і чому. Також коментар для «Not a Clash»"/>
       <Button x:Name="note_button" Content="Zone Note" Padding="8,4" Margin="2" Click="on_note"/>
     </StackPanel>
     <StackPanel Orientation="Horizontal">
       <ComboBox x:Name="reason_box" Width="300" Margin="2"/>
-      <Button x:Name="ignore_button" Content="Не колізія" Padding="8,4" Margin="2" Click="on_ignore"/>
+      <Button x:Name="ignore_button" Content="Not a Clash" Padding="8,4" Margin="2" Click="on_ignore"/>
     </StackPanel>
   </StackPanel>
 </Window>

@@ -1,5 +1,6 @@
-title: Наступна
-tooltip: Показує наступну колізію останньої перевірки у 3D-виді CLASH Navigator і виділяє обидва елементи.
+title: Next
+tooltip: |
+  Shows the next clash of the last check in the 3D view CLASH Navigator and selects both elements.
 author: pyRevit agent
 context: doc-project
 engine:

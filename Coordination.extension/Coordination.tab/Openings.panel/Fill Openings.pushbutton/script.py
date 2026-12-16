@@ -11,7 +11,7 @@ if not forms.alert(u"Поставити бракуючі отвори й куб�
                    yes=True, no=True):
     script.exit()
 
-with forms.ProgressBar(title=u"Бракує отворів: мережі {value} з {max_value}", cancellable=False) as bar:
+with forms.ProgressBar(title=u"Missing Openings: мережі {value} з {max_value}", cancellable=False) as bar:
     data = openings_gap.build(doc, progress=lambda i, n: bar.update_progress(i + 1, n))
 placed, failed = openings_fill.place_openings(doc, data)
 ok, bad = openings_fill.check_openings(doc, placed)
@@ -25,20 +25,20 @@ data["review_boxes"] = [{"name": gc.clash_name(i), "box_id": c["region"], "note"
 path = openings_gap.save(doc, data)
 
 output = script.get_output()
-output.set_title(u"Поставити бракуючі")
+output.set_title(u"Fill Openings")
 output.print_md(u"## Отворів поставлено: **{}**, на перегляд: **{}** місць".format(len(placed), boxes))
 output.print_md(u"Самоперевірка (отвір на грані лінку і на місці проходу): {} з {} — {}".format(
     ok, len(placed), u"**усе на місці**" if not bad else u"**{} не на місці**".format(len(bad))))
 if failed:
     output.print_md(u"Не поставились (пішли на перегляд): {}".format(len(failed)))
-output.print_md(u"Місця на перегляд — у Clash Navigator: «Наступна» / «Попередня» / «Список».")
+output.print_md(u"Місця на перегляд — у Clash Navigator: «Next» / «Previous» / «List».")
 output.print_md(u"Звіт: `{}` — закомітьте й запуште його з GitHub Desktop.".format(path))
 rows = [[gc.clash_name(i), c["note"], output.linkify(gc.make_id(c["a"]["id"]))] for i, c in enumerate(clashes)]
 output.print_table(rows, columns=[u"Куб", u"Що перевірити", u"Мережа"])
 
 close = openings_fill.close_places(doc, data)
 if close:
-    output.print_md(u"## Близькі отвори: {} місць (кнопка «Близькі отвори» покаже їх знову)".format(len(close)))
+    output.print_md(u"## Близькі отвори: {} місць (кнопка «Close Openings» покаже їх знову)".format(len(close)))
     output.print_table([[c["level"], c["text"], output.linkify([gc.make_id(v) for v in c["openings"]])] for c in close],
                        columns=[u"Рівень", u"Що", u"Показати"])
 schedule, _ = openings_fill.create_schedule(doc)

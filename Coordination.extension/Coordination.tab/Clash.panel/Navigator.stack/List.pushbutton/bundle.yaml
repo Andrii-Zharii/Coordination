@@ -1,5 +1,6 @@
-title: Список
-tooltip: Список колізій останньої перевірки. Обрана колізія відкривається у 3D-виді CLASH Navigator, обидва елементи виділяються.
+title: List
+tooltip: |
+  List of the clashes of the last check. The chosen clash opens in the 3D view CLASH Navigator and both elements are selected.
 author: pyRevit agent
 context: doc-project
 engine:

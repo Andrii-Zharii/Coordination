@@ -7,7 +7,7 @@ and tools are built on what the team actually does.
 
 When one fix leads to another and you cannot go clash by clash:
 
-1. **Clash у зоні** — the zone and settings of this check are used.
+1. **Clash in Zone** — the zone and settings of this check are used.
 2. **Start Zone** — snapshot of all MEP in the zone + clash list (use the last check, or check now) + screenshot.
 3. Work as usual: any order, any number of fixes. After a fix, press **Zone Note** and write in a few
    words what you did and why — so nothing is forgotten by the end. Each note is saved at once with the time,
@@ -18,7 +18,7 @@ When one fix leads to another and you cannot go clash by clash:
    Each node is selected in Revit; write one short note: *why* you did it this way (Win+H).
    Cancel skips the remaining notes. Then an optional note about the zone as a whole.
 5. The report shows per node: what changed, which clashes it resolved, which new ones appeared;
-   plus the clashes that remain. Run **Clash у зоні** again to refresh the list and the boxes.
+   plus the clashes that remain. Run **Clash in Zone** again to refresh the list and the boxes.
 
 ```
 cases/<model>/sessions/<start time>/
@@ -34,8 +34,8 @@ Press Start Zone **before** the first change: what was changed earlier cannot be
 
 ## Workflow (one clash at a time)
 
-1. **Clash у зоні** — run the check (Clash panel).
-2. **Наступна / Список** — open a clash in the *CLASH Navigator* 3D view.
+1. **Clash in Zone** — run the check (Clash panel).
+2. **Next / List** — open a clash in the *CLASH Navigator* 3D view.
 3. One of:
    - **Before** → fix the clash in Revit → **After** + short note (what was wrong, what you did, *why*).
      Status: `resolved`.

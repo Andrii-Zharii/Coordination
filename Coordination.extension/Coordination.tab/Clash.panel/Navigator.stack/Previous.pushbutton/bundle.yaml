@@ -1,5 +1,6 @@
-title: Попередня
-tooltip: Показує попередню колізію останньої перевірки у 3D-виді CLASH Navigator і виділяє обидва елементи.
+title: Previous
+tooltip: |
+  Shows the previous clash of the last check in the 3D view CLASH Navigator and selects both elements.
 author: pyRevit agent
 context: doc-project
 engine:

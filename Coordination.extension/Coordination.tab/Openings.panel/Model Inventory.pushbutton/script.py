@@ -6,12 +6,12 @@ from coordination import inventory
 
 doc = revit.doc
 
-with forms.ProgressBar(title=u"Інвентаризація: отвори {value} з {max_value}", cancellable=False) as bar:
+with forms.ProgressBar(title=u"Model Inventory: отвори {value} з {max_value}", cancellable=False) as bar:
     data = inventory.build(doc, progress=lambda i, n: bar.update_progress(i + 1, n) if i % 25 == 0 else None)
 path = inventory.save(doc, data)
 
 output = script.get_output()
-output.set_title(u"Інвентаризація моделі")
+output.set_title(u"Model Inventory")
 output.print_md(u"## Збережено\n`{}`\n\nЗакомітьте й запуште цей файл з GitHub Desktop.".format(path))
 output.print_md(u"### Сімейства отворів / гільз (кандидати)")
 rows = []

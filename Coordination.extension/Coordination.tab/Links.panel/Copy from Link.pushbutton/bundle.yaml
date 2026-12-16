@@ -1,5 +1,5 @@
 title: Copy from Link
-tooltip: "Відкрийте план поверху і натисніть. Межі поверху — за плитами лінка конструкцій: від низу плити підлоги (під кожним елементом) до низу плити над поверхом. Або відкрийте 3D-вид із section box — тоді межі дає сам box (план і висота). 1) Видаляє старі елементи поверху на ворксеті PL. 2) Копіює їх заново з лінка PL. Стояки (виходять і нижче, і вище) не чіпає, нові стояки з лінка вставляє. Спірні місця позначає кубами Copy Check (ворксет Clash), перегляд — Check ◀ / List / ▶. Shift+Click — вибрати інші лінки або ворксет."
+tooltip: "Open a floor plan and click. Limits of the floor follow the slabs of the structure link: from the underside of the floor slab (under each element) to the underside of the slab above. Or open a 3D view with a section box: then the box sets the limits (plan and height). 1) Deletes the old elements of the floor on the workset PL. 2) Copies them again from the PL link. Risers (going both below and above) are not touched, new risers from the link are added. Doubtful places get Copy Check boxes (workset Clash); review them with Check ◀ / List / ▶. Shift+Click: choose other links or another workset."
 author: Coordination
 context: doc-project
 engine:

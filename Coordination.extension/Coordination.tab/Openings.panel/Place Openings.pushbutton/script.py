@@ -28,7 +28,7 @@ if __shiftclick__:  # noqa: F821  (injected by pyRevit) - fix the depth of exist
 
 results = gc.load_results()
 if not results or not results.get("clashes") or results.get("document") != doc.Title:
-    forms.alert(u"Спершу запустіть «Clash у зоні» (краще «План отворів»).", exitscript=True)
+    forms.alert(u"Спершу запустіть «Clash in Zone» (краще «План отворів»).", exitscript=True)
 
 groups = results["clashes"]
 real_groups = [g for g in groups if not g.get("ignored")]   # the «не колізія» ones are at the end
@@ -50,7 +50,7 @@ except ValueError as error:
     forms.alert(u"{}".format(error), exitscript=True)
 
 output = script.get_output()
-output.set_title(u"Поставити отвори")
+output.set_title(u"Place Openings")
 output.print_md(u"## Отвори для труб: {} до розстановки, пропущено {}".format(len(items), len(skipped)))
 if items:
     output.print_table([[i["name"], output.linkify(i["pipe"].Id),
@@ -83,6 +83,6 @@ if placed:
 if errors:
     output.print_md(u"### Не вдалося")
     output.print_table([[name, error] for name, error in errors], columns=[u"Колізія", u"Помилка"])
-output.print_md(u"Далі: **Оновити групу** або знову **Clash у зоні → План отворів** - проходи з новими отворами "
+output.print_md(u"Далі: **Refresh Group** або знову **Clash in Zone → План отворів** - проходи з новими отворами "
                 u"перейдуть у «в порядку».")
-forms.show_balloon(u"Поставити отвори", u"Поставлено {}, помилок {}.".format(len(placed), len(errors)))
+forms.show_balloon(u"Place Openings", u"Поставлено {}, помилок {}.".format(len(placed), len(errors)))

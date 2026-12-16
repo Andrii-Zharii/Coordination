@@ -7,13 +7,13 @@ from coordination.clash import core as gc
 
 doc = revit.doc
 
-with forms.ProgressBar(title=u"Бракує отворів: мережі {value} з {max_value}", cancellable=False) as bar:
+with forms.ProgressBar(title=u"Missing Openings: мережі {value} з {max_value}", cancellable=False) as bar:
     data = openings_gap.build(doc, progress=lambda i, n: bar.update_progress(i + 1, n))
 path = openings_gap.save(doc, data)
 s = data["summary"]
 
 output = script.get_output()
-output.set_title(u"Бракує отворів")
+output.set_title(u"Missing Openings")
 output.print_md(u"## Збережено\n`{}`\n\nЗакомітьте й запуште цей файл з GitHub Desktop.".format(path))
 output.print_md(u"Проходів крізь бетон: **{}**, з отвором: {}, без отвору: **{}** — з них до постановки **{}**, "
                 u"у групах ближче 100 мм: {}, біля наявного отвору: {}. Фітингів у бетоні: {}.".format(

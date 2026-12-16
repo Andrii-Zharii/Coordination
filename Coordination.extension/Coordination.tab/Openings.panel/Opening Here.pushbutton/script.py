@@ -24,5 +24,5 @@ if failed:
                  u"Частину поставлено; місце лишається в навігаторі, куб на місці.")
     forms.alert(u"{} — {}".format(name, u"\n".join(lines)))
 else:
-    forms.show_balloon(u"Отвір тут: {}".format(name),
-                       u"{}\nКуб прибрано: {}. Далі — «Наступна».".format(u"\n".join(lines), deleted))
+    forms.show_balloon(u"Opening Here: {}".format(name),
+                       u"{}\nКуб прибрано: {}. Далі — «Next».".format(u"\n".join(lines), deleted))

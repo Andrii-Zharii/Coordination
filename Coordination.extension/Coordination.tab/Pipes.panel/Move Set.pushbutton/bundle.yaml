@@ -1,5 +1,5 @@
 title: Move Set
-tooltip: "Виділіть трубу (повітропровід, лоток, кабелепровід), натисніть і оберіть зсув: по горизонталі або по вертикалі. Виділиться вся мережа, яка посунеться разом з нею: фітинги, арматура, відгалуження — до труб, що змінюють напрямок (вони розтягнуться). Section box 3D-виду підлаштується під неї."
+tooltip: "Select a pipe (duct, cable tray, conduit), click and choose the move: horizontal or vertical. Everything that moves together with it is selected: fittings, accessories, branches, up to the pipes that change direction (those stretch). The section box of the 3D view is fitted around it."
 author: Coordination
 context: doc-project
 engine:

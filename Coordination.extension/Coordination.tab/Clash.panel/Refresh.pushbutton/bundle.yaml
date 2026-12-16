@@ -1,7 +1,7 @@
-title: Оновити групу
+title: Refresh Group
 tooltip: |
-  Перевіряє ще раз тільки поточну групу (відкриту кнопками Наступна / Список): шукає колізії в її місці
-  з налаштуваннями останнього «Clash у зоні». Вирішені колізії зникають разом зі своїми боксами Clash Region;
-  якщо не лишилось жодної - група позначається «вирішено», і Наступна / Попередня її пропускають.
+  Checks again only the current group (opened with Next / List): looks for clashes at its place with the settings
+  of the last Clash in Zone. Solved clashes disappear together with their Clash Region boxes;
+  if none is left, the group is marked as solved and Next / Previous skip it.
 author: Coordination
 context: doc-project

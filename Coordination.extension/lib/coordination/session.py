@@ -2,7 +2,7 @@
 """Zone session: records a whole stretch of clash work in one zone, without per-clash buttons.
 
   Start  -> snapshot of all MEP in the zone of the last clash check (settings of
-            "Clash у зоні") + the clash list at that moment + a screenshot.
+            "Clash in Zone") + the clash list at that moment + a screenshot.
   (user works freely: any order, any number of fixes)
   Finish -> snapshot again + the clash check again. Changes are found automatically and
             grouped into nodes (connected or close changed elements); each node gets the
@@ -40,12 +40,12 @@ def _by_name(doc, cls, names):
 
 
 def zone_from_settings(doc, settings):
-    """(zone box, text) from the settings saved by the last 'Clash у зоні' run (grids, rectangle or whole level)."""
+    """(zone box, text) from the settings saved by the last 'Clash in Zone' run (grids, rectangle or whole level)."""
     return gc.zone_from_settings(doc, settings)
 
 
 def run_check(doc, settings, zone, progress=None):
-    """The same clash check as the 'Clash у зоні' button, with its last settings, no dialogs."""
+    """The same clash check as the 'Clash in Zone' button, with its last settings, no dialogs."""
     worksets = set(settings.get("worksets", []))
     focus = set(settings.get("focus", gc.DEFAULT_FOCUS_CATEGORIES))
     link_names = set(settings.get("links", []))
@@ -104,7 +104,7 @@ def _snapshot(doc, view, folder, stage, region, extra_ids, clashes):
 
 
 def flatten(clashes):
-    """Single clashes of a list that may hold groups (results of 'Clash у зоні')."""
+    """Single clashes of a list that may hold groups (results of 'Clash in Zone')."""
     result = []
     for clash in clashes:
         result.extend(clash.get("members") or [clash])
@@ -161,7 +161,7 @@ def pending_session(doc):
 
 
 def last_check(doc):
-    """The results of the last 'Clash у зоні' run on this document, or None."""
+    """The results of the last 'Clash in Zone' run on this document, or None."""
     results = gc.load_results()
     if not results or results.get("document") != doc.Title:
         return None

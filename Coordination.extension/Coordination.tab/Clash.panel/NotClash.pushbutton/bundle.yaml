@@ -1,8 +1,8 @@
-title: Не колізія
+title: Not a Clash
 tooltip: |
-  Позначити поточну групу (або обрану в Списку колізію) як «не колізія»: проблема з'єднання,
-  так задумано тощо. Її бокси Clash Region прибираються, Наступна / Попередня її пропускають,
-  і наступні перевірки її більше не показують. Список спільний для команди: cases/<модель>/ignored.json.
-  Shift+клік: повернути колізії зі списку.
+  Marks the current group (or the clash picked in the List) as "not a clash": a connection problem, done on purpose, etc.
+  Its Clash Region boxes are removed, Next / Previous skip it and later checks no longer show it as a clash.
+  The list is shared by the team: cases/<model>/ignored.json.
+  Shift+Click: return clashes from the list.
 author: Coordination
 context: doc-project

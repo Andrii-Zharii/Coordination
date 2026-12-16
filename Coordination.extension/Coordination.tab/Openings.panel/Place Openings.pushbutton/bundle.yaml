@@ -1,9 +1,9 @@
-title: Поставити отвори
+title: Place Openings
 tooltip: |
-  Ставить отвори там, де «Clash у зоні» (краще в режимі «План отворів») знайшов прохід труби крізь стіну
-  чи плиту без отвору. Для труб: кругле сімейство «פתח למערכות עגול», найменший тип, у який проходить
-  труба, на грані стіни / плити з лінку, на воркcеті Openings. Спершу показує список, ставить після
-  підтвердження. Глибина = товщина стіни / плити. Clash Region лишаються.
-  Shift+клік: виставити глибину вже поставленим отворам (виділеним або всім автоматичним).
+  Places openings where Clash in Zone (best in the mode "План отворів") found a pipe passing a wall or slab without one.
+  For pipes: the round family «פתח למערכות עגול», the smallest type the pipe fits in, on the face of the linked
+  wall / slab, workset Openings. Shows the list first and places after you confirm.
+  Depth = thickness of the wall / slab. Clash Region boxes stay.
+  Shift+Click: set the depth of openings already placed (the selected ones or all automatic ones).
 author: Coordination
 context: doc-project

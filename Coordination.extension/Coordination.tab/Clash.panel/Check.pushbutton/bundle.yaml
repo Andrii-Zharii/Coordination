@@ -1,5 +1,8 @@
-title: Clash у зоні
-tooltip: "Шукає колізії в зоні (прямокутник на плані, 4 осі, весь поверх) і в діапазоні висот від рівня - між елементами обраних воркcетів моделі та з обраними лінками. Якщо перед натисканням виділити елементи, можна перевірити лише їх (режим «Виділені елементи»). Колізія - перетин елементів, не з'єднаних в одну мережу."
+title: Clash in Zone
+tooltip: |
+  Finds clashes in a zone (a rectangle on the plan, 4 grids or the whole level) and a height range from the level:
+  between elements of the chosen worksets of the model, and with the chosen links. Select elements before the click
+  to check only those ("Selected elements" mode). A clash is an overlap of elements that are not joined in one network.
 author: pyRevit agent
 context: doc-project
 engine:
