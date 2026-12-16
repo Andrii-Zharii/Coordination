@@ -4,6 +4,10 @@ First a window with the choices, then a floating list. Double-click a row: the C
 that place and the elements are selected. Nothing else in the model changes."""
 __persistentengine__ = True
 
+import clr
+clr.AddReference("PresentationFramework")   # System.Windows below is not loaded in a fresh engine
+clr.AddReference("PresentationCore")
+clr.AddReference("WindowsBase")
 from Autodesk.Revit.UI import IExternalEventHandler, ExternalEvent
 from System.Windows import Thickness
 from System.Windows.Controls import CheckBox, ListBox, TabItem
