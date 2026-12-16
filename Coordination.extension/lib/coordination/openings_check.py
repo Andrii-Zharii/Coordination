@@ -42,7 +42,7 @@ DEFAULTS = {
     "duplicate_share": 0.8,          # part of the smaller opening covered by the other one: a duplicate
     "overlap_share": 0.1,            # less than duplicate_share but more than this: openings overlap
     "small_tolerance_mm": 5.0,       # the network may stick out of the opening this much
-    "near_opening_mm": 500.0,        # no opening on the network, but one this close: probably shifted
+    "near_opening_mm": 500.0,        # an opening no network passes, this close to the place: probably shifted
     "same_place_mm": 300.0,          # pieces of one system this close in one structure element: one place
     "concrete_fit_mm": 5.0,          # an opening may differ from the concrete this much along its axis
     "concrete_doubt_mm": 100.0,      # differs by more: aligned only one by one, after a look
@@ -310,7 +310,6 @@ def _crossings(doc, link, openings, others, floor, choices, cfg, progress):
             other = _holding(others, mid)
             if other:
                 record["other_id"], record["other_workset"] = other[0].id, other[0].workset
-            _near_opening(record, openings, _xyz(mid), float(cfg["near_opening_mm"]))
             missing.append(record)
             continue
         around = _holding(openings, mid)
@@ -326,6 +325,7 @@ def _crossings(doc, link, openings, others, floor, choices, cfg, progress):
                 small.append(record)
             elif same[0]["out_mm"] < out[0]:
                 same[0].update(record)
+    _near_openings(doc, missing, openings, held, float(cfg["near_opening_mm"]))
     return _same_places(missing, float(cfg["same_place_mm"])), small, total, len(structure), held
 
 
@@ -365,13 +365,22 @@ def _distance_mm(opening, point):
     return gc.to_mm(sum(max(opening.lo[k] - point[k], 0.0, point[k] - opening.hi[k]) ** 2 for k in range(3)) ** 0.5)
 
 
-def _near_opening(record, openings, point, limit):
-    """The closest opening, when it is near enough to be this network's opening in a wrong place."""
-    if not openings:
-        return
-    distance, value = min((_distance_mm(o, point), o.id) for o in openings)
-    if distance <= limit:
-        record["near_id"], record["near_mm"] = value, int(round(distance))
+def _near_openings(doc, records, openings, held, limit):
+    """Names the closest opening when it may be this network's opening in a wrong place. An opening that any network
+    passes serves that network, so it is never named (user, 2026-12-16). held: openings a crossing was found in."""
+    mep_filter = og._category_filter(MEP_CATEGORIES)
+    used = dict((value, True) for value in held)   # {opening id: a network passes it}
+    for record in records:
+        mid = [(record["p0"][k] + record["p1"][k]) / 2.0 for k in range(3)]
+        near = sorted((_distance_mm(o, mid), o.id, o) for o in openings)
+        for distance, value, opening in near:
+            if distance > limit:
+                break
+            if value not in used:
+                used[value] = _passing(doc, opening, mep_filter)[0] == u"axis"
+            if not used[value]:
+                record["near_id"], record["near_mm"] = value, int(round(distance))
+                break
 
 
 def _one_network(a, b):

@@ -72,6 +72,10 @@ Continues R10. The crossing exists only because of how the structure is modelled
 To add to the openings analysis (shared logic, `clash/core.py`, so Clash in Zone and Check Openings both get it). Until
 then the user marks such places with «Отвір не потрібен» in Check Openings.
 
+## R14. An opening a network passes is not a wrong one — confirmed 2026-12-16 (user), in tool
+When a network has no opening and another opening stands close by, that opening is named as «probably shifted» only if
+**no** network passes it. If one does, the opening serves that network. In Check Openings (`_near_openings`).
+
 ## R11. Other resolutions — team notes
 - Change the connection type so pipes do not enter the wall and the duct (11-58 #3: sewage × kitchen hood exhaust; fittings rebuilt).
 - Route around the duct (11-58 #8: fire water 90 × fresh air duct 170x60).
