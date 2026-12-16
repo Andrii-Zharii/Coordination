@@ -86,8 +86,8 @@ def ask(doc):
     if not accepted and not window.reopened:
         return None
     return {"reopen": report if window.reopened else None, "structure_link": link_box.key, "level": level_box.key,
-            "categories": category_box.keys, "networks": network_box.keys, "worksets": workset_box.keys, "new_workset": new_box.key,
-            "families": dict((kind, box.key) for kind, box in family_boxes.items())}
+            "categories": category_box.keys, "networks": network_box.keys, "worksets": workset_box.keys,
+            "new_workset": new_box.key, "families": dict((kind, box.key) for kind, box in family_boxes.items())}
 
 
 def show_missing(data, row, text):

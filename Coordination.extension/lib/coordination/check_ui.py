@@ -59,7 +59,7 @@ def _label(text):
 
 def _row(text):
     """Keeps the order of a row with Hebrew in it: without the mark, a number after Hebrew jumps before it."""
-    return re.sub(u"([\u0590-\u05ff]+)", u"\\1\u200e", text)
+    return re.sub(u"([\u0590-\u05ff]+(?: +[\u0590-\u05ff]+)*)", u"\\1\u200e", text)
 
 
 class Block(object):
