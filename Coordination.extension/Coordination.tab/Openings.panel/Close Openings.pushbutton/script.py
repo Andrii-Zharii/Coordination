@@ -14,7 +14,7 @@ from coordination.clash import core as gc
 XAML = u"""
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Близькі отвори" Topmost="True" WindowStyle="ToolWindow" Width="720" Height="460"
+        Title="Close Openings" Topmost="True" WindowStyle="ToolWindow" Width="720" Height="460"
         ShowInTaskbar="False" WindowStartupLocation="Manual" Left="200" Top="200">
   <DockPanel Margin="6">
     <TextBlock x:Name="status" DockPanel.Dock="Bottom" Margin="2,4" TextWrapping="Wrap"
@@ -82,7 +82,7 @@ class CloseList(forms.WPFWindow):
 doc = revit.doc
 path, data = openings_fill.latest_report(doc)
 if data is None:
-    forms.alert(u"Немає звіту з поставленими отворами. Спершу «Поставити бракуючі».", exitscript=True)
+    forms.alert(u"Немає звіту з поставленими отворами. Спершу «Fill Openings».", exitscript=True)
 entries = openings_fill.close_places(doc, data)
 if not entries:
     forms.alert(u"Немає отворів ближче {:.0f} мм.".format(openings_gap.settings()["close_gap_mm"]), exitscript=True)

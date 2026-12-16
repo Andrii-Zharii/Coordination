@@ -1,8 +1,8 @@
-title: Близькі отвори
+title: Close Openings
 tooltip: |
-  Модель не змінює (лише 3D-вид навігатора). Плаваюче вікно зі списком місць, де нові отвори з «Поставити бракуючі» стоять близько один до одного чи до
-  наявних: зазор між самими отворами менше 50 мм (налаштування close_gap_mm).
-  Подвійний клік по рядку показує місце у 3D-виді CLASH Navigator (section box) і виділяє отвори, як у навігаторі;
-  переглянуті рядки позначаються ✓. Береться останній звіт cases/<модель>/openings-gap.
+  Does not change the model (only the navigator 3D view). A floating list of the places where new openings from Fill Openings
+  stand close to each other or to existing ones: less than 50 mm between the openings (setting close_gap_mm).
+  Double-click a row to show the place in the 3D view CLASH Navigator (section box) and select the openings;
+  viewed rows are marked ✓. Uses the newest report in cases/<model>/openings-gap.
 author: Coordination
 context: doc-project

@@ -29,7 +29,7 @@ if last is not None:
         len([c for c in last.get("clashes") or [] if not c.get("ignored")]), last.get("created"))
     options.insert(0, use_last)
 choice = forms.CommandSwitchWindow.show(
-    options, message=u"Start a session in {}?\n(zone of the last 'Clash у зоні'; to change it, run the check first)".format(zone_text))
+    options, message=u"Start a session in {}?\n(zone of the last 'Clash in Zone'; to change it, run the check first)".format(zone_text))
 if not choice:
     script.exit()
 

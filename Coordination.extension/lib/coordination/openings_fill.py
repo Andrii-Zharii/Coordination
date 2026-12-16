@@ -328,7 +328,7 @@ def save_navigator(doc, data, clashes):
                      "current": -1})
 
 
-# ---------------------------------------------------------------- one place from the navigator («Отвір тут»)
+# ---------------------------------------------------------------- one place from the navigator («Opening Here»)
 
 FITTING_KINDS = {int(DB.BuiltInCategory.OST_PipeFitting): u"pipe", int(DB.BuiltInCategory.OST_DuctFitting): u"duct",
                  int(DB.BuiltInCategory.OST_CableTrayFitting): u"tray"}
@@ -562,7 +562,7 @@ def _boxes_named(doc, name, clash):
 
 
 def place_here(doc):
-    """«Отвір тут»: an opening at the place the Clash Navigator shows now (each clash of a group), its Clash Region
+    """«Opening Here»: an opening at the place the Clash Navigator shows now (each clash of a group), its Clash Region
     box deleted and the place marked done in the navigator. One undo step. Returns
     (name, [(plan, instance id)], [(clash, reason)], boxes deleted). Nothing changes when no opening fits."""
     results = gc.load_results()
@@ -570,7 +570,7 @@ def place_here(doc):
         raise ValueError(u"Навігатор зараз не для цієї моделі.")
     name, target, label = gc.current_item(results)
     if target is None:
-        raise ValueError(u"Спершу відкрийте місце в Clash Navigator («Наступна» або «Список»).")
+        raise ValueError(u"Спершу відкрийте місце в Clash Navigator («Next» або «List»).")
     clashes = target.get("members") or [target]
     cfg = og.settings()
     placed, failed = [], []

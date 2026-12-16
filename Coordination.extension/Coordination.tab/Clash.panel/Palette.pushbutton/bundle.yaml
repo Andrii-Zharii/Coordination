@@ -1,6 +1,6 @@
-title: Панель
+title: Palette
 tooltip: |
-  Маленьке плаваюче вікно поверх Revit: Попередня / Наступна група, Оновити групу і Zone Note.
-  Його можна перетягнути куди зручно; воно лишається відкритим, поки ви його не закриєте.
+  A small floating window over Revit: Previous / Next group, Refresh Group, Zone Note and Not a Clash.
+  Drag it wherever it suits you; it stays open until you close it.
 author: Coordination
 context: doc-project

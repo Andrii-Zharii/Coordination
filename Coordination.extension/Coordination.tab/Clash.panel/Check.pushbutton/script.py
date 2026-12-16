@@ -18,7 +18,7 @@ def pick(items, title, name_attr, checked_names, multiselect=True, button=u"Да
 
 
 def ask_numbers(default, prompt, count):
-    text = forms.ask_for_string(default=default, prompt=prompt, title=u"Clash у зоні")
+    text = forms.ask_for_string(default=default, prompt=prompt, title=u"Clash in Zone")
     if text is None:
         script.exit()
     try:
@@ -215,7 +215,7 @@ gc.save_results({
 })
 
 output = script.get_output()
-output.set_title(u"План отворів" if OPENINGS else u"Clash у зоні")
+output.set_title(u"План отворів" if OPENINGS else u"Clash in Zone")
 if OPENINGS:
     passes = stats.get("opening_passes", [])
     output.print_md(u"## План отворів: без отвору %d проходів (%d груп), з отвором / гільзою %d" % (
@@ -287,7 +287,7 @@ if clashes:
             KIND_HEADERS[kind], len(kind_groups), sum(g.get("count", 1) for g in kind_groups)))
         output.print_table(table_rows(kind),
                            columns=[u"№", u"Мережі", u"Колізій", u"Елемент A", u"Елемент B", u"Заходження, мм", u"Бокс"])
-    output.print_md(u"**Наступна / Попередня** — по групах. **Список** — оберіть групу, потім усю групу або одну її колізію.")
+    output.print_md(u"**Next / Previous** — по групах. **List** — оберіть групу, потім усю групу або одну її колізію.")
 
 def ignored_rows():
     """A row per clash on the «не колізія» list, numbered as in the List (after the real groups)."""
@@ -305,7 +305,7 @@ def ignored_rows():
 if ignored_groups:
     output.print_md(u"### Не колізія — позначені раніше: %d груп, %d колізій" % (len(ignored_groups), ignored_count))
     output.print_md(u"Знайдені знову, але в списку «не колізія». Є в кінці **Списку** і мають бокси Clash Region; "
-                    u"**Наступна / Попередня** їх пропускають. Повернути в перевірку — Shift+клік на «Не колізія».")
+                    u"**Next / Previous** їх пропускають. Повернути в перевірку — Shift+клік на «Not a Clash».")
     output.print_table(ignored_rows(), columns=[u"№", u"Елемент A", u"Елемент B", u"Заходження, мм",
                                                 u"Позначено", u"Бокс"])
 
@@ -314,7 +314,7 @@ hidden_note = (u"Ще %d — зі списку «не колізія»: у кі�
 if clashes:
     forms.alert(u"Знайдено груп: %d (колізій: %d)." % (len(clashes), len(found)),
                 sub_msg=(hidden_note + u"\n" if hidden_note else u"") +
-                u"Таблиця відкрита у вікні pyRevit. Перейти до колізій можна кнопками Наступна / Попередня / Список.")
+                u"Таблиця відкрита у вікні pyRevit. Перейти до колізій можна кнопками Next / Previous / List.")
 else:
     text = u"Проходів без отвору не знайдено." if OPENINGS else u"Колізій не знайдено."
     output.print_md(text)

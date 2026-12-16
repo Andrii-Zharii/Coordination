@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Place Openings: puts an opening family where a pipe passes through a linked wall / slab without an opening.
 
-Works on the results of 'Clash у зоні' (best with the analysis "План отворів"): every clash of kind "through"
+Works on the results of 'Clash in Zone' (best with the analysis "План отворів"): every clash of kind "through"
 between a straight pipe of the model and a linked wall or floor gets one instance of the round opening family
 (settings "openings": pipe_family), on the face of the wall / slab where the pipe axis crosses it, on the
 workset "Openings". The type is the smallest one whose diameter >= pipe outer diameter + clearance.

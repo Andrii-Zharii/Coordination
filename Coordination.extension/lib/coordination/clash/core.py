@@ -194,7 +194,7 @@ WHOLE_LEVEL_HALF_FT = 30000.0   # ~9 km: "whole level" = everything in the heigh
 
 
 def zone_from_settings(doc, settings):
-    """(zone box, text) from the settings of the last 'Clash у зоні' run.
+    """(zone box, text) from the settings of the last 'Clash in Zone' run.
 
     settings["zone_mode"]: "grids" (4 grids, default for old settings), "rect" (settings["zone_rect"] =
     [x_min, y_min, x_max, y_max] in feet, picked on a plan) or "level" (the whole level).
@@ -202,7 +202,7 @@ def zone_from_settings(doc, settings):
     """
     levels = [l for l in DB.FilteredElementCollector(doc).OfClass(DB.Level) if l.Name == settings.get("level")]
     if not levels:
-        raise ValueError(u"Run 'Clash у зоні' first: the zone and the level are taken from its last settings.")
+        raise ValueError(u"Run 'Clash in Zone' first: the zone and the level are taken from its last settings.")
     level = levels[0]
     bottom, top = [float(v) for v in settings.get("heights", u"-1500 0").split()]
     z_min, z_max = level.ProjectElevation + to_ft(bottom), level.ProjectElevation + to_ft(top)
@@ -217,7 +217,7 @@ def zone_from_settings(doc, settings):
         return Box(DB.XYZ(x0, y0, z_min), DB.XYZ(x1, y1, z_max)), text
     grids = [g for g in DB.FilteredElementCollector(doc).OfClass(DB.Grid) if g.Name in set(settings.get("grids", []))]
     if len(grids) != 4:
-        raise ValueError(u"Осі зони з останньої перевірки не знайдено. Запустіть 'Clash у зоні' ще раз.")
+        raise ValueError(u"Осі зони з останньої перевірки не знайдено. Запустіть 'Clash in Zone' ще раз.")
     zone = zone_from_grids(grids, z_min, z_max)
     return zone, u"осі %s, %s" % (u" ".join(sorted(g.Name for g in grids)), height_text)
 
@@ -1035,7 +1035,7 @@ def clash_label(index, clash):
     if clash.get("note") and not clash.get("members"):   # a place to review from another tool (Missing Openings)
         return u"%d. [%s] %s  x  %s  —  %s%s" % (index + 1, kind, short_side(clash["a"]), short_side(clash["b"]),
                                                clash["note"], u"  —  вирішено" if clash.get("resolved") else u"")
-    if clash.get("ignored") and clash.get("resolved"):   # marked in this check with «Не колізія»
+    if clash.get("ignored") and clash.get("resolved"):   # marked in this check with «Not a Clash»
         return u"%d. [%s] %s  —  не колізія" % (index + 1, kind, short_systems(clash))
     if clash.get("ignored"):   # found again, on the list from before
         if clash.get("members") and clash.get("count", 1) > 1:
@@ -1409,14 +1409,14 @@ def ignore_current(uidoc, reason, note):
     doc = uidoc.Document
     results = load_results()
     if not results or not results.get("clashes") or results.get("document") != doc.Title:
-        raise ValueError(u"Немає результатів перевірки для цієї моделі. Спершу запустіть «Clash у зоні».")
+        raise ValueError(u"Немає результатів перевірки для цієї моделі. Спершу запустіть «Clash in Zone».")
     name, target, label = current_item(results)
     if target is None:
-        raise ValueError(u"Спершу відкрийте групу кнопками Наступна / Список.")
+        raise ValueError(u"Спершу відкрийте групу кнопками Next / List.")
     index = results["current"]
     group = results["clashes"][index]
     if group.get("ignored"):
-        raise ValueError(u"%s уже в списку «не колізія». Повернути в перевірку — Shift+клік на «Не колізія»." % name)
+        raise ValueError(u"%s уже в списку «не колізія». Повернути в перевірку — Shift+клік на «Not a Clash»." % name)
     clashes = target.get("members") or [target]
     entries = load_ignored(doc)
     known = set(e["key"] for e in entries)
@@ -1465,7 +1465,7 @@ def unignore(doc, keys):
 
 
 def _check_area(doc, settings, area, ignored=False):
-    """The clash check of 'Clash у зоні' (its last settings) inside a small box. Returns the clashes
+    """The clash check of 'Clash in Zone' (its last settings) inside a small box. Returns the clashes
     not on the 'not a clash' list, or (ignored=True) the ones on it."""
     worksets = set(settings.get("worksets", []))
     focus = set(settings.get("focus", DEFAULT_FOCUS_CATEGORIES))
@@ -1505,11 +1505,11 @@ def refresh_group(uidoc):
     doc = uidoc.Document
     results = load_results()
     if not results or not results.get("clashes") or results.get("document") != doc.Title:
-        raise ValueError(u"Немає результатів перевірки для цієї моделі. Спершу запустіть «Clash у зоні».")
+        raise ValueError(u"Немає результатів перевірки для цієї моделі. Спершу запустіть «Clash in Zone».")
     index = results.get("current", -1)
     groups = results["clashes"]
     if not 0 <= index < len(groups):
-        raise ValueError(u"Спершу відкрийте групу кнопками Наступна / Список.")
+        raise ValueError(u"Спершу відкрийте групу кнопками Next / List.")
     group = groups[index]
     old_members = group.get("members") or [group]
     area = Box(DB.XYZ(*group["min"]), DB.XYZ(*group["max"])).expanded(to_ft(REFRESH_MARGIN_MM))
@@ -1554,7 +1554,7 @@ def navigate(uidoc, step=None, index=None, member=None):
     """
     results = load_results()
     if not results or not results.get("clashes"):
-        raise ValueError(u"Немає результатів перевірки. Спершу запустіть «Clash у зоні».")
+        raise ValueError(u"Немає результатів перевірки. Спершу запустіть «Clash in Zone».")
     if results.get("document") != uidoc.Document.Title:
         raise ValueError(u"Останню перевірку робили в моделі «%s»." % results.get("document"))
     clashes = results["clashes"]

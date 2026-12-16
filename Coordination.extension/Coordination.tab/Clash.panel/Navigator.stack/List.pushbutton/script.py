@@ -6,7 +6,7 @@ from coordination.clash import core as gc
 
 results = gc.load_results()
 if not results or not results.get("clashes"):
-    forms.alert(u"Немає результатів перевірки. Спершу запустіть «Clash у зоні».", exitscript=True)
+    forms.alert(u"Немає результатів перевірки. Спершу запустіть «Clash in Zone».", exitscript=True)
 
 groups = results["clashes"]
 labels = [gc.clash_label(i, c) for i, c in enumerate(groups)]

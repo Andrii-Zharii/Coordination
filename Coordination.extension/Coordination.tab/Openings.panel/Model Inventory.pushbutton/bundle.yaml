@@ -1,8 +1,8 @@
-title: Інвентаризація
+title: Model Inventory
 tooltip: |
-  Лише читає модель, нічого не змінює. Збирає в один файл: сімейства отворів і гільз (типи, параметри, воркcети,
-  рівні, на чому стоять, які труби / канали / лотки крізь них проходять), отвори в лінках, конструкції лінків
-  за типами й рівнями (бетон / блок / сталь), рівні, воркcети, шаблони видів і фільтри.
-  Файл: cases/<модель>/inventory/<дата>.json — закомітьте й запуште його з GitHub Desktop.
+  Only reads the model, changes nothing. Collects in one file: opening and sleeve families (types, parameters, worksets,
+  levels, hosts, which pipes / ducts / trays pass through them), openings in links, structure of the links
+  by type and level (concrete / block / steel), levels, worksets, view templates and filters.
+  File: cases/<model>/inventory/<date>.json. Commit and push it with GitHub Desktop.
 author: Coordination
 context: doc-project

@@ -1,5 +1,5 @@
 title: Split Tee
-tooltip: Розносить паралельні лотки Т-вузла на різні рівні. Виділіть трійки або лотки вузла, виберіть варіант зі списку перевірених на колізії. Не нижче 2300, не в бетон, усе на workset EL.
+tooltip: "Moves the parallel trays of a T-junction to different levels. Select the tees or trays of the junction and pick an option from the list checked for clashes. Not below 2300, not into concrete, everything on workset EL."
 author: Coordination
 context: doc-project
 engine:

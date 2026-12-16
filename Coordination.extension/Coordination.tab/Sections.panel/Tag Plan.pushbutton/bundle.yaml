@@ -1,5 +1,5 @@
 title: Tag Plan
-tooltip: "Відкрийте план і натисніть: одна марка розміру з виноскою на кожну пряму ділянку труб, повітропроводів і лотків (від згину до згину), так щоб марки не накладалися. Спринклерні мережі не маркуються; ділянки, що вже мають марку, пропускаються."
+tooltip: "Open a plan and click: one size tag with a leader for every straight run of pipes, ducts and trays (from bend to bend), placed so that tags do not overlap. Sprinkler networks are not tagged; runs that already have a tag are skipped."
 author: Coordination
 context: doc-project
 engine:

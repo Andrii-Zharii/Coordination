@@ -86,5 +86,5 @@ if summary["resolved_elsewhere"] or summary["created_elsewhere"]:
         output.print_md(u"- resolved: {}".format(session.clash_text(clash)))
     for clash in summary["created_elsewhere"]:
         output.print_md(u"- **new:** {}".format(session.clash_text(clash)))
-output.print_md(u"**Remaining clashes:** {}. Run 'Clash у зоні' to refresh the list and the Clash Region boxes.".format(
+output.print_md(u"**Remaining clashes:** {}. Run 'Clash in Zone' to refresh the list and the Clash Region boxes.".format(
     len(summary["remaining"])))

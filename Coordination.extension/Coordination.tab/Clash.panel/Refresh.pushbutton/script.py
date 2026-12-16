@@ -15,5 +15,5 @@ if after:
 else:
     message = u"{}: вирішено (було {}). Бокси прибрано.".format(name, before)
 if other:
-    message += u"\nПоруч є інші колізії: {} (перевірте «Clash у зоні»).".format(other)
-forms.show_balloon(u"Оновити групу", message)
+    message += u"\nПоруч є інші колізії: {} (перевірте «Clash in Zone»).".format(other)
+forms.show_balloon(u"Refresh Group", message)

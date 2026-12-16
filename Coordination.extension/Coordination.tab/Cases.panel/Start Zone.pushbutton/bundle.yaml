@@ -1,6 +1,6 @@
 title: Start Zone
 tooltip: |
-  Start recording a work session in the zone of the last "Clash у зоні" check:
+  Start recording a work session in the zone of the last "Clash in Zone" check:
   snapshot of all MEP in the zone, the clash list and a screenshot of the active view.
   Then fix as many clashes as you need, in any order, and press Finish Zone.
 author: Coordination

@@ -1,5 +1,5 @@
 title: Split Tee Links
-tooltip: Вибір лінків, з якими Split Tee перевіряє колізії. Хост-модель перевіряється завжди.
+tooltip: "Choose the links Split Tee checks for clashes. The host model is always checked."
 author: Coordination
 context: doc-project
 engine:
