@@ -2,7 +2,8 @@
 """The windows shared by the check buttons (Clash in Zone, Check Openings), so they look and work the same.
 
 ChoiceWindow - one window with all the choices, built of the same blocks: drop-down, check boxes, text field.
-ResultWindow - a floating list with tabs; double-click a row to show its place in the CLASH Navigator 3D view.
+ResultWindow - a floating list with tabs; double-click a row to show its place in the CLASH Navigator 3D view;
+               a tab may have its own button that works on the selected rows (Tool).
 Change the look here and it changes in every button.
 """
 import re
@@ -12,9 +13,10 @@ clr.AddReference("PresentationFramework")   # System.Windows below is not loaded
 clr.AddReference("PresentationCore")
 clr.AddReference("WindowsBase")
 from Autodesk.Revit.UI import IExternalEventHandler, ExternalEvent
-from System.Windows import FontWeights, SystemParameters, TextWrapping, Thickness, Visibility
-from System.Windows.Controls import (CheckBox, ComboBox, ListBox, ScrollBarVisibility, ScrollViewer, StackPanel, TabItem,
-                                     TextBlock, TextBox, WrapPanel)
+from System.Windows import FontWeights, HorizontalAlignment, SystemParameters, TextWrapping, Thickness, Visibility
+from System.Windows.Controls import (Button, CheckBox, ComboBox, Dock, DockPanel, ListBox, Orientation,
+                                     ScrollBarVisibility, ScrollViewer, SelectionMode, StackPanel, TabItem, TextBlock,
+                                     TextBox, WrapPanel)
 from System.Windows.Media import Brushes
 from pyrevit import forms
 
@@ -90,7 +92,7 @@ class Choice(Block):
         self.box = ComboBox()
         self.keys = [k for k, _ in items]
         for _, text in items:
-            self.box.Items.Add(text)
+            self.box.Items.Add(_row(text))
         if key in self.keys:
             self.box.SelectedIndex = self.keys.index(key)
         Block.__init__(self, window, title, self.box, hint)
@@ -180,7 +182,7 @@ class ChoiceWindow(forms.WPFWindow):
 
 
 class _Handler(IExternalEventHandler):
-    """Runs the double-clicked row inside Revit's API context."""
+    """Runs what was clicked in the list inside Revit's API context."""
 
     def __init__(self):
         self.action = None
@@ -199,42 +201,117 @@ class _Handler(IExternalEventHandler):
         return u"Coordination check list"
 
 
+class Tool(object):
+    """A button under the list of one tab that works on the selected rows.
+    run(uidoc, [row numbers from 0]) -> (status text, {row number: sign to put before the row})."""
+
+    def __init__(self, title, run):
+        self.title = title
+        self.run = run
+
+
 class ResultWindow(forms.WPFWindow):
-    """tabs: [(title, [(text of the row, action)])]; action(uidoc) shows the place and returns the status text.
-    Needs __persistentengine__ = True in the script of the button."""
+    """tabs: [(title, [(text of the row, action)], Tool or None)]; action(uidoc) shows the place and returns the
+    status text. Needs __persistentengine__ = True in the script of the button."""
 
     def __init__(self, title, info, tabs):
         forms.WPFWindow.__init__(self, RESULT_XAML, literal_string=True)
         self.Title = title
         self.info.Text = info
         self.actions = []
-        for number, (header, rows) in enumerate(tabs):
+        self.lists = []
+        for number, (header, rows, tool) in enumerate(tabs):
             box = ListBox()
             box.FontSize = 13
             box.Tag = number
             for text, _ in rows:
                 box.Items.Add(_row(text))
             box.MouseDoubleClick += self.on_open
+            buttons = StackPanel()
+            buttons.Orientation = Orientation.Horizontal
+            buttons.HorizontalAlignment = HorizontalAlignment.Left
+            DockPanel.SetDock(buttons, Dock.Bottom)
+            self._button(buttons, u"Показати", box, self.on_open)
+            self._button(buttons, u"Наступний ▶", box, self.on_next)
+            if tool is not None:
+                box.SelectionMode = SelectionMode.Extended   # several rows with Ctrl / Shift
+                self._button(buttons, tool.title, box, self._runner(tool, box)).FontWeight = FontWeights.Bold
+            panel = DockPanel()
+            panel.Children.Add(buttons)
+            panel.Children.Add(box)
             tab = TabItem()
             tab.Header = header
-            tab.Content = box
+            tab.Content = panel
             self.tabs.Items.Add(tab)
+            self.lists.append(box)
             self.actions.append([action for _, action in rows])
         self.handler = _Handler()
         self.handler.window = self
         self.event = ExternalEvent.Create(self.handler)
 
-    def on_open(self, sender, args):
-        index = sender.SelectedIndex
-        if index < 0:
-            return
-        text = sender.Items[index]
-        if not text.startswith(u"✓ "):
-            sender.Items[index] = u"✓ " + text   # seen
-            sender.SelectedIndex = index
-        self.handler.action = self.actions[sender.Tag][index]
+    def _button(self, panel, title, box, click):
+        button = Button()
+        button.Content = title
+        button.Tag = box.Tag
+        button.Padding = Thickness(10, 4, 10, 4)
+        button.Margin = Thickness(0, 6, 6, 2)
+        button.Click += click
+        panel.Children.Add(button)
+        return button
+
+    def _runner(self, tool, box):
+        def click(sender, args):
+            rows = sorted(box.Items.IndexOf(item) for item in box.SelectedItems)
+            if not rows:
+                self.status.Text = u"Спершу виберіть рядок у списку."
+                return
+
+            def action(uidoc):
+                text, signs = tool.run(uidoc, rows)
+                for index, sign in signs.items():
+                    self.mark(box, index, sign)
+                return text
+            self._start(action)
+        return click
+
+    def _start(self, action):
+        self.handler.action = action
         self.status.Text = u"..."
         self.event.Raise()
+
+    def mark(self, box, index, sign):
+        """Puts a sign before the row: seen, opening placed."""
+        text = box.Items[index]
+        if text.startswith(sign):
+            return
+        selected = box.SelectedItems.Contains(text) if box.SelectionMode == SelectionMode.Extended else \
+            box.SelectedIndex == index
+        box.Items[index] = sign + text
+        if selected and box.SelectionMode == SelectionMode.Extended:
+            box.SelectedItems.Add(box.Items[index])
+        elif selected:
+            box.SelectedIndex = index
+
+    def on_open(self, sender, args):
+        box = self.lists[sender.Tag]
+        index = box.SelectedIndex
+        if index < 0:
+            self.status.Text = u"Спершу виберіть рядок у списку."
+            return
+        if u"✓ " not in box.Items[index]:
+            self.mark(box, index, u"✓ ")   # seen
+        self._start(self.actions[sender.Tag][index])
+
+    def on_next(self, sender, args):
+        box = self.lists[sender.Tag]
+        index = max([box.Items.IndexOf(item) for item in box.SelectedItems] + [box.SelectedIndex]) + 1 \
+            if box.SelectionMode == SelectionMode.Extended else box.SelectedIndex + 1
+        if index >= box.Items.Count:
+            self.status.Text = u"Це останній рядок."
+            return
+        box.SelectedIndex = index
+        box.ScrollIntoView(box.Items[index])
+        self.on_open(sender, args)
 
 
 def show_place(title, entry, text, link_ids):

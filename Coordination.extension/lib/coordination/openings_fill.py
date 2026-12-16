@@ -420,9 +420,10 @@ def _thickness(solids, point, normal, fallback):
     return best or fallback
 
 
-def plan_here(doc, clash):
+def plan_here(doc, clash, chosen=None):
     """The opening for one navigator place: the crossing of its network with its linked element nearest to the
     box, the entry face, and a size that covers the whole network inside the concrete (skewed too).
+    chosen: the families the user picked (openings_place.Families), instead of those of the settings.
     Returns a dict, raises ValueError with the reason when there is nothing to place."""
     if clash.get("close"):
         raise ValueError(u"тут отвори вже стоять — це місце, щоб переглянути близькі отвори")
@@ -480,7 +481,9 @@ def plan_here(doc, clash):
         plan["centre"] = centre
         types = op.opening_types(doc, {"pipe_family": cfg["pipe_family"],
                                        "diameter_parameters": [u"Diameter", u"GeneralDiameter"]})
-        fitting = [(dd, s) for dd, s in types if dd > need + 0.5] if kind == u"pipe" else []
+        if chosen is not None:
+            types = chosen.round_types(kind)
+        fitting = [(dd, s) for dd, s in types if dd > need + 0.5] if kind == u"pipe" or chosen is not None else []
         if fitting:
             plan.update(family=cfg["pipe_family"], symbol=fitting[0][1], size=u"Ø%.0f" % fitting[0][0], round=True)
         else:   # a round duct, or a pipe bigger than the biggest round type: a square opening
@@ -498,6 +501,9 @@ def plan_here(doc, clash):
         family = cfg["tray_family"] if kind == u"tray" else cfg["duct_family"]
         plan.update(family=family, type=RECT_TYPES[u"tray" if kind == u"tray" else u"duct"],
                     size=u"%.0fx%.0f" % (width, height), width=width, height=height, round=False)
+    if chosen is not None and not plan["round"]:
+        plan["symbol"] = chosen.rect_symbol(kind)
+        plan["family"] = plan["symbol"].FamilyName
     plan["point"] = face_point + u.Multiply(plan["centre"][0]) + v.Multiply(plan["centre"][1])
     fallback = abs((p1 - p0).DotProduct(normal))
     plan["depth"] = _thickness(solids, plan["point"], normal, fallback)

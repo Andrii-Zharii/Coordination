@@ -1,13 +1,16 @@
 # -*- coding: utf-8 -*-
 """Check Openings: missing, empty, duplicate and too small openings of one level, against a chosen structural link.
 The windows are shared with Clash in Zone (coordination.check_ui), the crossings are found by its logic.
-Nothing in the model changes except the CLASH Navigator 3D view (double-click a row)."""
+The check changes nothing in the model except the CLASH Navigator 3D view (double-click a row).
+«Поставити отвір» under the list of missing openings places them for the selected rows (coordination.openings_place)."""
 __persistentengine__ = True
 
-from pyrevit import revit, forms
+from System.Collections.Generic import List
+from pyrevit import revit, forms, DB
 
 from coordination import check_ui as ui
 from coordination import openings_check as oc
+from coordination import openings_place as op
 from coordination.clash import core as gc
 from coordination.inventory import Levels
 
@@ -46,18 +49,107 @@ def ask(doc):
                             hint=u"Рахую лише отвори позначених воркcетів. Якщо отвір є, але на іншому воркcеті, "
                                  u"місце буде у списку «Бракує отвору» з його ID.")
 
+    found = op.families(doc)
+    remembered = last.get("families", {})
+    family_boxes = {}
+    for kind, title, _, _ in op.KINDS:
+        suitable, default = op.offered(found, kind)
+        names = [f.name for f in suitable]
+        family_boxes[kind] = ui.Choice(window, title + u" (родина для «Поставити отвір»)",
+                                       [(f.name, u"{}   ({} у моделі)".format(f.name, f.count)) for f in suitable],
+                                       remembered[kind] if remembered.get(kind) in names
+                                       else default.name if default is not None else None)
+    new_worksets = sorted(w.Name for w in DB.FilteredWorksetCollector(doc).OfKind(DB.WorksetKind.UserWorkset)
+                          if u"DC" not in w.Name.upper())
+    usual = op.op.settings().get("workset", u"Openings")
+    if usual not in new_worksets and worksets:
+        usual = max(worksets, key=lambda w: sum(c for (name, _), c in counts.items() if name == w))
+    new_box = ui.Choice(window, u"Воркcет нових отворів", [(w, w) for w in new_worksets], last.get("new_workset", usual))
+
     def problem():
         if link_box.key is None:
             return u"Оберіть лінк конструкцій."
         if not network_box.keys or not category_box.keys or not workset_box.keys:
             return u"Позначте хоча б одну мережу, одну категорію лінка і один воркcет отворів."
+        if new_box.key in worksets and new_box.key not in workset_box.keys:
+            return u"Воркcет нових отворів ({}) не позначено у «Воркcети отворів»: перевірка їх не побачить.".format(
+                new_box.key)
         return None
 
     window.check = problem
     if not window.ask():
         return None
     return {"structure_link": link_box.key, "level": level_box.key, "categories": category_box.keys,
-            "networks": network_box.keys, "worksets": workset_box.keys}
+            "networks": network_box.keys, "worksets": workset_box.keys, "new_workset": new_box.key,
+            "families": dict((kind, box.key) for kind, box in family_boxes.items())}
+
+
+def show_missing(data, row, text):
+    """Double-click on a missing opening: the place in 3D, and what «Поставити отвір» would place there."""
+    show_place = ui.show_place(data["model"], oc.entry(row), text, [data["choices"]["structure_link"]])
+
+    def run(uidoc):
+        status = show_place(uidoc)
+        if status != text:   # another model is active
+            return status
+        try:
+            chosen = op.Families(uidoc.Document, data["choices"]["families"])
+            return status + u"\nОтвір: " + u"; ".join(op.text(p) for p in op.plans(uidoc.Document, row, chosen))
+        except ValueError as error:
+            return status + u"\nОтвір автоматично не поставити: {}.".format(error)
+    return run
+
+
+def placing_tool(data):
+    """The button «Поставити отвір» under the list of missing openings."""
+    done = {}   # {row number: ids of the openings placed}
+
+    def run(uidoc, numbers):
+        doc = uidoc.Document
+        if doc.Title != data["model"]:
+            return u"Цей список для моделі {}. Зробіть її активною.".format(data["model"]), {}
+        rows = [(n, data["missing"][n]) for n in numbers]
+        standing = [n for n, _ in rows if any(doc.GetElement(gc.make_id(i)) is not None for i in done.get(n, []))]
+        rows = [(n, r) for n, r in rows if n not in standing]   # after Undo the opening can be placed again
+        if not rows:
+            return u"Тут отвір уже поставлено.", {}
+        doubtful = [(n, op.warning(r)) for n, r in rows if op.warning(r)]
+        if len(rows) == 1 and doubtful:
+            if not forms.alert(u"Рядок {}: {}.\n\nПоставити отвір?".format(rows[0][0] + 1, doubtful[0][1]),
+                               yes=True, no=True):
+                return u"Отвір не поставлено.", {}
+        elif len(rows) > 1:   # several at once: only the clear places, after a look at the list
+            skip = set(n for n, _ in doubtful)
+            rows = [(n, r) for n, r in rows if n not in skip]
+            chosen = op.Families(doc, data["choices"]["families"])
+            lines, ready = [], []
+            for n, r in rows:
+                try:
+                    lines.append(u"{}. {}".format(n + 1, u"; ".join(op.text(p) for p in op.plans(doc, r, chosen))))
+                    ready.append((n, r))
+                except ValueError as error:
+                    doubtful.append((n, u"{}".format(error)))
+            rows = ready
+            left = u"\n".join(u"{}. {}".format(n + 1, why) for n, why in sorted(doubtful))
+            if not rows:
+                return u"Жодного місця не можна поставити без перегляду:\n" + left, {}
+            if not forms.alert(u"Поставити отвори: {} на воркcет {}?".format(len(rows), data["choices"]["new_workset"]),
+                               sub_msg=u"\n".join(lines), yes=True, no=True,
+                               expanded=u"Не ставлю, перегляньте по одному:\n" + left if left else None):
+                return u"Отвори не поставлено.", {}
+        if len(rows) == 1:   # the view first, so that one Undo takes back the opening
+            show_missing(data, rows[0][1], u"")(uidoc)
+        placed, failed = op.place(doc, rows, data["choices"])
+        done.update(placed)
+        ids = [i for n in sorted(placed) for i in placed[n]]
+        if ids:
+            uidoc.Selection.SetElementIds(List[DB.ElementId]([gc.make_id(i) for i in ids]))
+        status = u"Поставлено отворів: {} [{}]. Скасувати: Ctrl+Z.".format(len(ids), u", ".join(str(i) for i in ids)) \
+            if ids else u"Отвір не поставлено."
+        for n, why in sorted(failed.items()):
+            status += u"\nРядок {}: {}.".format(n + 1, why)
+        return status, dict((n, u"✚ ") for n in placed)
+    return ui.Tool(u"Поставити отвір", run)
 
 
 def show(data, path):
@@ -74,10 +166,11 @@ def show(data, path):
         rows = []
         for number, row in enumerate(data[kind], 1):
             text = u"{}. {}".format(number, oc.row_text(kind, row))
-            rows.append((text, ui.show_place(data["model"], oc.entry(row), text, [choices["structure_link"]])))
+            rows.append((text, show_missing(data, row, text) if kind == u"missing" else
+                         ui.show_place(data["model"], oc.entry(row), text, [choices["structure_link"]])))
         through = len([r for r in data[kind] if r.get("kind", u"through") == u"through"])
         rest = u" + {} у кінці списку".format(len(rows) - through) if through < len(rows) else u""
-        tabs.append((u"{} ({}{})".format(title, through, rest), rows))
+        tabs.append((u"{} ({}{})".format(title, through, rest), rows, placing_tool(data) if kind == u"missing" else None))
     ui.ResultWindow(u"Check Openings", info, tabs).show()
 
 

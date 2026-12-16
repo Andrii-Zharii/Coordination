@@ -355,10 +355,14 @@ def _family_text(element):
 def is_opening(element):
     """True for sleeve and opening families, recognised by the markers in their family or type name.
     The one rule for all tools (Clash in Zone, Check / Missing Openings)."""
-    text = _family_text(element)
+    return is_opening_name(_family_text(element), element.Category)
+
+
+def is_opening_name(text, category):
+    """The same rule for a family that is not placed yet. text: family and type name in upper case."""
     if any(marker in text for marker in OPENING_MARKERS):
         return True
-    return OPENING_WORD in text and element.Category is not None and element.Category.Name not in OPENING_WORD_NOT_IN
+    return OPENING_WORD in text and category is not None and category.Name not in OPENING_WORD_NOT_IN
 
 
 def is_ignored(element):

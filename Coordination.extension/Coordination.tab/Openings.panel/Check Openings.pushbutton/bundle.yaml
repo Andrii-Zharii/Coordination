@@ -1,12 +1,14 @@
 title: Check Openings
 tooltip: |
-  Checks the openings of one level, in any project. Does not change the model (only the navigator 3D view).
+  Checks the openings of one level, in any project, and places the missing ones from the list.
+  The check itself does not change the model (only the navigator 3D view).
   Choose the structural link, the level (Schedule Level of the openings), what to check in the link
   (walls, floors, beams, columns), the networks and the worksets of the openings. Networks and openings are those
   of this model. Crossings and passes are found by the same logic as in Clash in Zone.
   Lists - networks of the model without an opening, openings no network passes through,
   duplicate openings, openings too small or shifted for their network,
   openings without a Schedule Level. Double-click a row to show the place in the 3D view
-  CLASH Navigator. Report file in cases/<model>/openings-check.
+  CLASH Navigator. Select one or several rows and press the button under the list to place the openings
+  (family, size, depth, workset and Schedule Level are set automatically, one undo step). Report file in cases/<model>/openings-check.
 author: Coordination
 context: doc-project
