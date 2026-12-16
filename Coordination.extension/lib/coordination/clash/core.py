@@ -482,6 +482,28 @@ def zone_categories(source, zone):
     return sorted(set(e.Category.Name for e in _zone_elements(source, zone)))
 
 
+def document_categories(doc):
+    """Names of the model categories that have elements with a body in the document, for the window of choices."""
+    h = WHOLE_LEVEL_HALF_FT
+    anywhere = DB.BoundingBoxIntersectsFilter(DB.Outline(DB.XYZ(-h, -h, -h), DB.XYZ(h, h, h)))
+    left = {}
+    for category in doc.Settings.Categories:
+        number = id_int(category.Id)
+        if (category.CategoryType == DB.CategoryType.Model and number < 0 and number not in SKIP_CATEGORIES   # > 0: a dwg
+                and number != int(DB.BuiltInCategory.OST_Sheets)):
+            left[number] = category
+    names = []
+    while left:   # one search per category found, not one per category of Revit (several hundred)
+        ids = List[DB.ElementId]([category.Id for category in left.values()])
+        first = (DB.FilteredElementCollector(doc).WhereElementIsNotElementType()
+                 .WherePasses(DB.ElementMulticategoryFilter(ids)).WherePasses(anywhere).FirstElement())
+        if first is None or left.pop(id_int(first.Category.Id), None) is None:
+            break
+        if not first.ViewSpecific:
+            names.append(first.Category.Name)
+    return sorted(names)
+
+
 def opening_boxes(source, zone):
     """Bounding boxes of the sleeves and openings of a source in the zone, on any workset."""
     boxes = []

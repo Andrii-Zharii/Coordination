@@ -5,5 +5,3 @@ tooltip: |
   to check only those ("Selected elements" mode). A clash is an overlap of elements that are not joined in one network.
 author: pyRevit agent
 context: doc-project
-engine:
-  clean: true
