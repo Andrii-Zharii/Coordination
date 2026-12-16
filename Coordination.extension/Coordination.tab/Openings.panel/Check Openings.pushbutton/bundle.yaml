@@ -1,0 +1,9 @@
+title: Check Openings
+tooltip: |
+  Checks the openings of one floor, in any project. Does not change the model (only the navigator 3D view).
+  Choose the structural link, the floor (from level - to level), what to check (walls, floors, beams, columns) and the links
+  whose networks count. Four lists - networks of the model without an opening, openings no network passes through,
+  duplicate openings, openings too small or shifted for their network. Double-click a row to show the place in the 3D view
+  CLASH Navigator. Report file in cases/<model>/openings-check.
+author: Coordination
+context: doc-project

@@ -1,6 +1,7 @@
 layout:
   - Place Openings
   - Model Inventory
+  - Check Openings
   - Missing Openings
   - Fill Openings
   - Opening Here

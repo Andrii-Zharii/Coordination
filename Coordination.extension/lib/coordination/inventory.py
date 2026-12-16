@@ -143,7 +143,8 @@ class Levels(object):
     """Levels of the host model, to name the level of any height."""
 
     def __init__(self, doc):
-        self.items = sorted(((lv.Elevation, lv.Name) for lv in DB.FilteredElementCollector(doc).OfClass(DB.Level)),
+        # ProjectElevation = internal coordinates, the same as element boxes (Elevation may count from the survey point)
+        self.items = sorted(((lv.ProjectElevation, lv.Name) for lv in DB.FilteredElementCollector(doc).OfClass(DB.Level)),
                             key=lambda x: x[0])
 
     def at(self, z):
