@@ -107,7 +107,7 @@ def _is_opening_family(element):
 # ---------------------------------------------------------------- structure of the link, indexed by cells
 
 class Structure(object):
-    def __init__(self, link, z_max, z_min=None, bics=STRUCTURE_BICS):
+    def __init__(self, link, z_max, bics=STRUCTURE_BICS, accept=None):
         self.link = link
         self.doc = link.GetLinkDocument()
         self.transform = link.GetTotalTransform()
@@ -116,7 +116,7 @@ class Structure(object):
         collector = (DB.FilteredElementCollector(self.doc).WhereElementIsNotElementType()
                      .WherePasses(_category_filter(bics)))
         for element in collector:
-            if element.Category is None or not gc.is_real(element):
+            if element.Category is None or not gc.is_real(element) or (accept is not None and not accept(element)):
                 continue
             solids = gc.element_solids(element, self.transform)
             if not solids:
@@ -124,7 +124,7 @@ class Structure(object):
             box = gc.solid_box(solids[0])
             for s in solids[1:]:
                 box = box.union(gc.solid_box(s))
-            if box.lo.Z > z_max or (z_min is not None and box.hi.Z < z_min):
+            if box.lo.Z > z_max:
                 continue
             index = len(self.items)
             self.items.append({"element": element, "solids": solids, "box": box,

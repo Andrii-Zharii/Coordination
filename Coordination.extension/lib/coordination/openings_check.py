@@ -1,14 +1,19 @@
 # -*- coding: utf-8 -*-
 """Check Openings (Openings panel): read-only check of the openings of the model against a structural link.
 
-The user picks the link, the floor (from level - to level) and the structure categories, so it works in any project.
-Four lists:
+The user picks the link, the level and the structure categories, so it works in any project.
+Lists:
   - missing   : a network of the model passes the structure and no opening holds it;
   - empty     : no network passes the opening, neither of the model nor of the chosen links;
   - duplicate : two openings in the same place (one covers most of the other);
   - small     : the axis of the network is in the opening, but its body (with insulation) sticks out.
-The floor of an element: walls, beams, columns - between the two levels; slabs - the slab under the level belongs to
-the level (the slab over B01 is the floor of L00, so it is checked with L00). Team rule, 2026-12-16.
+  - no_level  : openings of the whole model without a Schedule Level, they belong to no floor.
+What belongs to the level (user, 2026-12-16: by Schedule Level, not by heights, because floors step and some are
+double height):
+  - an opening: its Schedule Level;
+  - a place without an opening has no Schedule Level, so the base level of the linked wall / slab / beam / column
+    it is in, matched with the level of the model at the same height. An element taller than tall_structure_mm
+    stands through several floors: there the level is the highest one at or below the place.
 Openings and networks on worksets with "DC" in the name are left out (networks there still count as passing).
 """
 import io
@@ -24,7 +29,8 @@ from coordination.clash import core as gc
 from coordination.inventory import CASES_DIR, MEP_CATEGORIES, Levels, gc_safe
 
 DEFAULTS = {
-    "slab_below_level_mm": 1300.0,   # a slab (and the openings in it) this far under a level belongs to the level
+    "level_match_mm": 300.0,         # a level of the link is the level of the model this close in height
+    "tall_structure_mm": 9000.0,     # taller than this: the element stands through several floors
     "cover_tolerance_mm": 30.0,      # the network axis may be this far outside the opening
     "duplicate_share": 0.8,          # part of the smaller opening covered by the other one: a duplicate
     "overlap_share": 0.1,            # less than duplicate_share but more than this: openings overlap
@@ -41,8 +47,11 @@ CATEGORIES = (
     (u"Фундаменти", DB.BuiltInCategory.OST_StructuralFoundation, False),
 )
 SLABS = (u"Floors", u"Structural Foundations")
+BASE_LEVEL = (DB.BuiltInParameter.WALL_BASE_CONSTRAINT, DB.BuiltInParameter.FAMILY_BASE_LEVEL_PARAM,
+              DB.BuiltInParameter.INSTANCE_REFERENCE_LEVEL_PARAM, DB.BuiltInParameter.SCHEDULE_LEVEL_PARAM,
+              DB.BuiltInParameter.LEVEL_PARAM)
 KINDS = ((u"missing", u"Бракує отвору"), (u"empty", u"Отвір без мережі"), (u"duplicate", u"Дублікати"),
-         (u"small", u"Отвір замалий або зміщений"))
+         (u"small", u"Отвір замалий або зміщений"), (u"no_level", u"Без Schedule Level"))
 CHOICES_PATH = os.path.join(config.USER_DIR, "check_openings.json")   # last choices of the window, per model
 
 
@@ -103,6 +112,13 @@ def _volume(size):
     return size[0] * size[1] * size[2]
 
 
+def schedule_level(doc, element):
+    """Name of the Schedule Level of an opening, or None."""
+    param = element.get_Parameter(DB.BuiltInParameter.INSTANCE_SCHEDULE_ONLY_LEVEL_PARAM)
+    level = doc.GetElement(param.AsElementId()) if param is not None else None
+    return level.Name if level is not None else None
+
+
 class Opening(object):
     """An opening of the model: raw box, axis (0/1/2 = the direction a network passes), size across it."""
 
@@ -117,6 +133,7 @@ class Opening(object):
         self.family = element.Symbol.FamilyName
         self.type = og._type_name(doc, element)
         self.workset = og._workset(doc, element)
+        self.level = schedule_level(doc, element)
 
     def size_text(self):
         return u"%.0fx%.0f" % tuple(self.across)
@@ -125,17 +142,55 @@ class Opening(object):
         return (self.lo[2] + self.hi[2]) / 2.0
 
 
-class Zone(object):
-    def __init__(self, name, z_from, z_to, slab_ft):
-        self.name, self.z_from, self.z_to, self.slab = name, z_from, z_to, slab_ft
+class Floor(object):
+    """The chosen level, and which linked structure belongs to it."""
+
+    def __init__(self, doc, link, name, cfg):
+        self.name = name
+        levels = Levels(doc).items
+        self.z = dict((n, e) for e, n in levels)[name]
+        self.link_doc = link.GetLinkDocument()
+        self.lift = link.GetTotalTransform().Origin.Z
+        self.tall = gc.to_ft(cfg["tall_structure_mm"])
+        match = gc.to_ft(cfg["level_match_mm"])
+        self.link_levels = []   # (height in the model, id in the link, name of the level of the model or None)
+        for level in DB.FilteredElementCollector(self.link_doc).OfClass(DB.Level):
+            z = level.ProjectElevation + self.lift
+            gap, near = min((abs(e - z), n) for e, n in levels)
+            self.link_levels.append((z, gc.id_int(level.Id), near if gap <= match else None))
+        self.link_levels.sort()
+        self.in_link = any(n == name for _, _, n in self.link_levels)
 
     def place(self, z):
         """Height over the chosen level in metres: "B01 +3.26"."""
-        return u"%s %+.2f" % (self.name, gc.to_mm(z - self.z_from) / 1000.0)
+        return u"%s %+.2f" % (self.name, gc.to_mm(z - self.z) / 1000.0)
 
-    def holds(self, z, slab):
-        shift = self.slab if slab else 0.0
-        return self.z_from - shift <= z < self.z_to - shift
+    def _base(self, element):
+        """Name of the base level of a linked element, u"" when it has none."""
+        for bip in BASE_LEVEL:
+            param = element.get_Parameter(bip)
+            if param is None or param.StorageType != DB.StorageType.ElementId:
+                continue
+            value = gc.id_int(param.AsElementId())
+            for _, level_id, name in self.link_levels:
+                if level_id == value:
+                    return name or u"-"
+        return u""
+
+    def _by_height(self, bb):
+        return not bb or bb.Max.Z - bb.Min.Z > self.tall
+
+    def accepts(self, element):
+        """Quick test before the geometry is read: may the element hold places of this level?"""
+        base = self._base(element)
+        return base == self.name or base == u"" or self._by_height(element.get_BoundingBox(None))
+
+    def holds(self, item, z):
+        base = self._base(item["element"])
+        if base and item["box"].hi.Z - item["box"].lo.Z <= self.tall:
+            return base == self.name
+        below = [n for e, _, n in self.link_levels if e <= z + gc.to_ft(300)]
+        return bool(below) and below[-1] == self.name
 
 
 def model_openings(doc, skip):
@@ -156,6 +211,11 @@ def model_openings(doc, skip):
     return result
 
 
+def count_by_level(doc):
+    """{Schedule Level name or None: number of openings}, for the window."""
+    return og._count([{"l": o.level} for o in model_openings(doc, settings()["skip_workset_marker"].upper())], "l")
+
+
 # ---------------------------------------------------------------- 1. networks without an opening, small openings
 
 def _crossings(doc, structures, openings, zone, cfg, progress):
@@ -163,6 +223,10 @@ def _crossings(doc, structures, openings, zone, cfg, progress):
     index = og.OpeningIndex([{"box": o.box.expanded(gc.to_ft(cfg["cover_tolerance_mm"])), "raw": o.box, "opening": o,
                               "source": u"host", "id": o.id} for o in openings])
     missing, small, total = [], [], 0
+    items = [item for s in structures for item in s.items]
+    if not items:
+        return missing, small, total
+    z_min, z_max = min(i["box"].lo.Z for i in items), max(i["box"].hi.Z for i in items)
     curves = list(DB.FilteredElementCollector(doc).WhereElementIsNotElementType()
                   .WherePasses(og._category_filter(og.CURVE_BICS)))
     for number, element in enumerate(curves):
@@ -173,7 +237,7 @@ def _crossings(doc, structures, openings, zone, cfg, progress):
         if kind is None or not isinstance(location, DB.LocationCurve) or not isinstance(location.Curve, DB.Line):
             continue
         bb = element.get_BoundingBox(None)
-        if bb is None or bb.Min.Z > zone.z_to or bb.Max.Z < zone.z_from - zone.slab:
+        if bb is None or bb.Min.Z > z_max or bb.Max.Z < z_min:
             continue
         if skip in og._workset(doc, element).upper():
             continue
@@ -182,7 +246,6 @@ def _crossings(doc, structures, openings, zone, cfg, progress):
         diameter, width, height = og._size(element, kind)
         for structure in structures:
             for item in structure.near(box):
-                slab = item["category"] in SLABS
                 pieces = []
                 for solid in item["solids"]:
                     try:
@@ -194,7 +257,7 @@ def _crossings(doc, structures, openings, zone, cfg, progress):
                         pieces.append((segment.GetEndPoint(0), segment.GetEndPoint(1)))
                 for p0, p1 in pieces:
                     mid = (p0 + p1) * 0.5
-                    if not zone.holds(mid.Z, slab):
+                    if not zone.holds(item, mid.Z):
                         continue
                     total += 1
                     length = p0.DistanceTo(p1)
@@ -363,7 +426,8 @@ def _opening_record(opening, zone):
 
 # ---------------------------------------------------------------- 3. duplicates
 
-def _duplicates(openings, zone, cfg):
+def _duplicates(openings, chosen, zone, cfg):
+    """Pairs with at least one opening of the chosen ones: the other may have another Schedule Level or none."""
     result = []
     ordered = sorted(openings, key=lambda o: o.lo[0])
     for i, a in enumerate(ordered):
@@ -371,7 +435,7 @@ def _duplicates(openings, zone, cfg):
             if b.lo[0] > a.hi[0]:
                 break
             common = [min(a.hi[k], b.hi[k]) - max(a.lo[k], b.lo[k]) for k in range(3)]
-            if min(common) <= gc.to_ft(5) or a.axis != b.axis:
+            if min(common) <= gc.to_ft(5) or a.axis != b.axis or not (a.id in chosen or b.id in chosen):
                 continue
             # compared across the passing direction: the depths of two families often differ
             share = 1.0
@@ -391,7 +455,7 @@ def _duplicates(openings, zone, cfg):
             big, less = (a, b) if areas[0] >= areas[1] else (b, a)
             same = share >= float(cfg["duplicate_share"])
             result.append(dict(_opening_record(less, zone), other_id=big.id, other_size=big.size_text(),
-                               other_workset=big.workset, other_family=big.family, share=round(share, 2),
+                               other_workset=big.workset, other_family=big.family, schedule_levels=[less.level, big.level], share=round(share, 2),
                                note=(u"дублікат" if min(areas) > 0.8 * max(areas) else u"усередині більшого")
                                if same else u"накладаються частково",
                                p0=[min(a.lo[k], b.lo[k]) for k in range(3)],
@@ -402,41 +466,41 @@ def _duplicates(openings, zone, cfg):
 # ---------------------------------------------------------------- the check
 
 def build(doc, choices, progress=None):
-    """choices: structure_link (instance id), from_level, to_level (names), categories (titles of CATEGORIES),
+    """choices: structure_link (instance id), level (name), categories (titles of CATEGORIES),
     network_links (instance ids). progress(step text, value, max)."""
     cfg = settings()
-    levels = Levels(doc)
-    heights = dict((n, e) for e, n in levels.items)
-    zone = Zone(choices["from_level"], heights[choices["from_level"]], heights[choices["to_level"]], gc.to_ft(cfg["slab_below_level_mm"]))
-    if zone.z_to <= zone.z_from:
-        raise ValueError(u"Рівень «до» має бути вище за рівень «від».")
     bics = [bic for title, bic, _ in CATEGORIES if title in choices["categories"]]
     link = doc.GetElement(gc.make_id(choices["structure_link"]))
     if not bics or link is None or link.GetLinkDocument() is None:
         raise ValueError(u"Оберіть завантажений лінк конструкцій і хоча б одну категорію.")
 
+    zone = Floor(doc, link, choices["level"], cfg)
+
     def step(text):
         return (lambda i, n: progress(text, i, n)) if progress is not None else None
 
-    structures = [og.Structure(link, zone.z_to, zone.z_from - zone.slab, bics)]
+    structures = [og.Structure(link, 1e9, bics, zone.accepts)]
     everything = model_openings(doc, cfg["skip_workset_marker"].upper())
     # an opening is checked when its structure category is chosen: slab openings with slabs, the others with the rest
     slabs = any(t in choices["categories"] for t in (u"Плити", u"Фундаменти"))
     others = any(t in choices["categories"] for t in (u"Стіни", u"Балки", u"Колони"))
-    openings = [o for o in everything if zone.holds(o.z(), o.slab) and (slabs if o.slab else others)]
+    wanted = [o for o in everything if (slabs if o.slab else others)]
+    openings = [o for o in wanted if o.level == zone.name]
+    no_level = [_opening_record(o, zone) for o in sorted(wanted, key=lambda o: o.z()) if o.level is None]
 
     missing, small, total = _crossings(doc, structures, everything, zone, cfg, step(u"Мережі"))
     sources = [gc.Source(doc)] + [gc.Source(doc, l) for l in gc.loaded_links(doc)
                                   if gc.id_int(l.Id) in choices["network_links"]]
     empty, by_link = _empty(doc, openings, sources, zone, step(u"Отвори"))
-    duplicate = _duplicates(openings, zone, cfg)
+    duplicate = _duplicates(wanted, set(o.id for o in openings), zone, cfg)
     not_loaded = [l.Name.split(u" : ")[0] for l in DB.FilteredElementCollector(doc).OfClass(DB.RevitLinkInstance)
                   if l.GetLinkDocument() is None]
     return {"model": doc.Title, "links_not_loaded": sorted(set(not_loaded)), "created": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "choices": choices,
             "structure": link.GetLinkDocument().Title, "networks": [s.name for s in sources], "settings": cfg,
-            "openings": len(openings), "crossings": total, "structure_elements": len(structures[0].items),
+            "openings": len(openings), "openings_by_workset": og._count([{"w": o.workset} for o in openings], "w"),
+            "level_in_link": zone.in_link, "crossings": total, "structure_elements": len(structures[0].items),
             "only_link_network": by_link,
-            "missing": missing, "empty": empty, "duplicate": duplicate, "small": small}
+            "missing": missing, "empty": empty, "duplicate": duplicate, "small": small, "no_level": no_level}
 
 
 def save(data):
@@ -463,10 +527,14 @@ def row_text(kind, r):
     if kind == u"empty":
         return u"%s  %s %s  %s, %s  —  %s   [%d]" % (r["level"], r["in"], r["size"], r["type"], r["workset"],
                                                     r["note"], r["opening_id"])
+    if kind == u"no_level":
+        return u"%s  %s %s  %s, %s   [%d]" % (r["level"], r["in"], r["size"], r["type"], r["workset"], r["opening_id"])
     if kind == u"duplicate":
-        return u"%s  %s  %s (%s) [%d]  ↔  %s (%s) [%d]" % (
+        a, b = [v or u"немає" for v in r["schedule_levels"]]
+        other = u"" if a == b else u"   (різний Schedule Level: %s / %s)" % (a, b)
+        return u"%s  %s  %s (%s) [%d]  ↔  %s (%s) [%d]%s" % (
             r["level"], r["note"], r["size"], r["workset"], r["opening_id"], r["other_size"], r["other_workset"],
-            r["other_id"])
+            r["other_id"], other)
     return u"%s  %s %s  в отворі %s, виступає на %.0f мм   [%d] в [%d]" % (
         r["level"], r["category"], r["size"], r["opening_size"], r["out_mm"], r["mep_id"], r["opening_id"])
 

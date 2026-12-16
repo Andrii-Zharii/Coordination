@@ -21,13 +21,10 @@ SETUP = u"""
   <StackPanel Margin="14">
     <TextBlock Text="Лінк конструкцій" FontWeight="Bold"/>
     <ComboBox x:Name="structure" Margin="0,4,0,10"/>
-    <TextBlock Text="Поверх: від рівня — до рівня" FontWeight="Bold"/>
-    <UniformGrid Columns="2" Margin="0,4,0,2">
-      <ComboBox x:Name="level_from" Margin="0,0,4,0"/>
-      <ComboBox x:Name="level_to" Margin="4,0,0,0"/>
-    </UniformGrid>
+    <TextBlock Text="Рівень (Schedule Level отворів)" FontWeight="Bold"/>
+    <ComboBox x:Name="level" Margin="0,4,0,2"/>
     <TextBlock TextWrapping="Wrap" Foreground="Gray" Margin="0,0,0,10"
-               Text="Плита під рівнем «від» входить у перевірку, плита під рівнем «до» — ні."/>
+               Text="Місця без отвору шукаю в конструкціях лінка, які мають цей рівень базовим."/>
     <TextBlock Text="Що перевіряти" FontWeight="Bold"/>
     <WrapPanel x:Name="categories" Margin="0,4,0,10"/>
     <TextBlock Text="Мережі яких лінків враховувати" FontWeight="Bold"/>
@@ -67,19 +64,14 @@ class Setup(forms.WPFWindow):
         if last.get("structure_link") in ids:
             self.structure.SelectedIndex = ids.index(last["structure_link"])
         names = [n for e, n in self.levels]
+        counts = oc.count_by_level(doc)
         for name in names:
-            self.level_from.Items.Add(name)
-            self.level_to.Items.Add(name)
-        first = last.get("from_level")
+            self.level.Items.Add(u"{}   ({} отв.)".format(name, counts.get(name, 0)))
+        first = last.get("level")
         if first not in names:   # the level of the open plan
             level = getattr(doc.ActiveView, "GenLevel", None)
             first = level.Name if level is not None and level.Name in names else names[0]
-        self.level_from.SelectedIndex = names.index(first)
-        if last.get("to_level") in names:
-            self.level_to.SelectedIndex = names.index(last["to_level"])
-        else:
-            self.level_to.SelectedIndex = self.next_floor(names.index(first))
-        self.level_from.SelectionChanged += self.on_from
+        self.level.SelectedIndex = names.index(first)
         self.category_boxes = [self.add_box(self.categories, title, title in last.get("categories", [])
                                             if last else on) for title, _, on in oc.CATEGORIES]
         self.link_boxes = [self.add_box(self.networks, gc.link_display_name(l), gc.id_int(l.Id) in
@@ -93,25 +85,14 @@ class Setup(forms.WPFWindow):
         panel.Children.Add(box)
         return box
 
-    def next_floor(self, index):
-        """The next level at least 2.5 m higher (levels between floors are skipped)."""
-        for i in range(index + 1, len(self.levels)):
-            if self.levels[i][0] - self.levels[index][0] >= gc.to_ft(2500):
-                return i
-        return len(self.levels) - 1
-
-    def on_from(self, sender, args):
-        self.level_to.SelectedIndex = self.next_floor(self.level_from.SelectedIndex)
-
     def on_run(self, sender, args):
         categories = [c[0] for c, box in zip(oc.CATEGORIES, self.category_boxes) if box.IsChecked]
-        a, b = self.level_from.SelectedIndex, self.level_to.SelectedIndex
-        if self.structure.SelectedIndex < 0 or not categories or self.levels[b][0] <= self.levels[a][0]:
-            forms.alert(u"Оберіть лінк конструкцій, хоча б одну категорію і рівень «до», вищий за рівень «від».")
+        if self.structure.SelectedIndex < 0 or not categories:
+            forms.alert(u"Оберіть лінк конструкцій і хоча б одну категорію.")
             return
         self.choices = {
             "structure_link": gc.id_int(self.links[self.structure.SelectedIndex].Id),
-            "from_level": self.levels[a][1], "to_level": self.levels[b][1], "categories": categories,
+            "level": self.levels[self.level.SelectedIndex][1], "categories": categories,
             "network_links": [gc.id_int(l.Id) for l, box in zip(self.links, self.link_boxes) if box.IsChecked]}
         self.Close()
 
@@ -152,10 +133,12 @@ class ResultList(forms.WPFWindow):
         forms.WPFWindow.__init__(self, RESULT, literal_string=True)
         self.title = data["model"]
         self.link_ids = [data["choices"]["structure_link"]] + list(data["choices"]["network_links"])
-        text = (u"{}, {} — {}. Отворів перевірено: {}, проходів крізь бетон без вирізу: {}, елементів конструкцій: {}. "
-                u"Мережі: {}.").format(
-            data["structure"], data["choices"]["from_level"], data["choices"]["to_level"], data["openings"],
-            data["crossings"], data["structure_elements"], u", ".join(data["networks"]))
+        worksets = u", ".join(u"{} {}".format(k, v) for k, v in sorted(data["openings_by_workset"].items()))
+        text = u"{}, рівень {}. Отворів зі Schedule Level {}: {} ({}). Мережі: {}.".format(
+            data["structure"], data["choices"]["level"], data["choices"]["level"], data["openings"], worksets,
+            u", ".join(data["networks"]))
+        if not data["level_in_link"]:
+            text += u" У лінку НЕМАЄ рівня на цій висоті: місця без отвору не знайдено."
         if data["links_not_loaded"]:
             text += u" НЕ завантажені лінки: {}.".format(u", ".join(data["links_not_loaded"]))
         self.info.Text = text + u"\nЗвіт: {}".format(path)
