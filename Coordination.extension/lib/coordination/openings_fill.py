@@ -196,6 +196,7 @@ def place_openings(doc, data):
             bad_ids = set(value for _, value, _ in bad)
             placed = [(r, v) for r, v in placed if v not in bad_ids]
             errors += [(r, text) for r, _, text in bad]
+        op.set_floor_marks(doc, [value for _, value in placed])
         transaction.Commit()
     except Exception:
         transaction.RollBack()
@@ -594,6 +595,7 @@ def place_here(doc):
                 if problem:
                     doc.Delete(instance.Id)
                     raise ValueError(problem)
+                op.set_floor_marks(doc, [gc.id_int(instance.Id)])
                 placed.append((plan, gc.id_int(instance.Id)))
             except Exception as error:
                 failed.append((clash, u"%s" % error))

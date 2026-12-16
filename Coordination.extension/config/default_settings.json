@@ -175,7 +175,9 @@
     "_pipe_family": "Part of the family name. Its types are round, one diameter per type: the smallest type the pipe (outer diameter + clearance) fits in is used.",
     "clearance_mm": 0,
     "diameter_parameters": ["Diameter", "diameter", "D", "Nominal Diameter", "Sleeve Diameter", "קוטר"],
-    "depth_parameters": ["H", "Depth", "Length", "Thickness", "עומק", "אורך"]
+    "depth_parameters": ["H", "Depth", "Length", "Thickness", "עומק", "אורך"],
+    "floor_mark_parameters": ["סימון פתח ברצפה"],
+    "_floor_mark_parameters": "Yes/No parameters of the opening that are on only in a slab; in a wall, beam or column they are off."
   },
 
   "copy_from_link": {

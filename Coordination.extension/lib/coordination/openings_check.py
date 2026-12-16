@@ -11,6 +11,7 @@ Lists:
   - duplicate : two openings in the same place (one covers most of the other);
   - small     : the axis of the network is in the opening, but its body (with insulation) sticks out.
   - unfit     : the opening sticks out of the concrete or does not reach through it (openings_align);
+  - mark      : the floor mark is on in a wall opening or off in a slab opening (openings.floor_mark);
   - no_level  : openings of the whole model without a Schedule Level, they belong to no floor.
 What belongs to the level (user, 2026-12-16: by Schedule Level, not by heights, because floors step and some are
 double height):
@@ -30,6 +31,7 @@ from datetime import datetime
 from pyrevit import DB
 
 from coordination import config
+from coordination import openings as op
 from coordination import openings_align
 from coordination import openings_gap as og
 from coordination.clash import core as gc
@@ -70,7 +72,7 @@ BASE_LEVEL = (DB.BuiltInParameter.WALL_BASE_CONSTRAINT, DB.BuiltInParameter.FAMI
               DB.BuiltInParameter.LEVEL_PARAM)
 KINDS = ((u"missing", u"Бракує отвору"), (u"empty", u"Отвір без мережі"), (u"duplicate", u"Дублікати"),
          (u"small", u"Отвір замалий або зміщений"),
-         (u"unfit", u"Не по бетону"), (u"no_level", u"Без Schedule Level"))
+         (u"unfit", u"Не по бетону"), (u"mark", u"Позначка плити"), (u"no_level", u"Без Schedule Level"))
 CHOICES_PATH = os.path.join(config.USER_DIR, "check_openings.json")   # last choices of the window, per model
 
 
@@ -553,11 +555,16 @@ def build(doc, choices, progress=None):
     duplicate = _duplicates(wanted, set(o.id for o in openings), zone, cfg)
     unfit = openings_align.find(doc, link, openings, structure_bics(choices), lambda o: _opening_record(o, zone), cfg,
                                 step(u"Глибина отворів"))
+    marks = []
+    for opening in openings:
+        mark = op.floor_mark(doc.GetElement(gc.make_id(opening.id)))
+        if mark is not None and bool(mark[0].AsInteger()) != mark[1]:
+            marks.append(dict(_opening_record(opening, zone), name=mark[0].Definition.Name, must=mark[1]))
     return {"model": doc.Title, "created": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "choices": choices,
             "structure": link.GetLinkDocument().Title, "settings": cfg,
             "openings": len(openings), "openings_by_workset": og._count([{"w": o.workset} for o in openings], "w"),
             "level_in_link": zone.in_link, "crossings": total, "structure_elements": elements,
-            "missing": missing, "empty": empty, "duplicate": duplicate, "small": small, "unfit": unfit,
+            "missing": missing, "empty": empty, "duplicate": duplicate, "small": small, "unfit": unfit, "mark": marks,
             "no_level": no_level}
 
 
@@ -608,6 +615,10 @@ def row_text(kind, r):
     if kind == u"unfit":
         return u"%s  %s %s  %s, %s  —  %s%s   [%d]" % (r["level"], r["in"], r["size"], r["type"], r["workset"], r["note"],
                                                       u"  (перегляньте)" if r["doubtful"] else u"", r["opening_id"])
+    if kind == u"mark":
+        return u"%s  %s %s  %s, %s  —  %s   [%d]" % (
+            r["level"], r["in"], r["size"], r["type"], r["workset"],
+            u"позначки плити немає, а має бути" if r["must"] else u"зайва позначка плити", r["opening_id"])
     if kind == u"no_level":
         return u"%s  %s %s  %s, %s   [%d]" % (r["level"], r["in"], r["size"], r["type"], r["workset"], r["opening_id"])
     if kind == u"duplicate":

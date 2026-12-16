@@ -250,6 +250,33 @@ def aligning_tool(data, path):
     return ui.Tool(u"Вирівняти по бетону", run)
 
 
+def marking_tool(data):
+    """«Виправити позначку»: the floor mark on in slabs only."""
+    def run(uidoc, positions):
+        doc = uidoc.Document
+        if doc.Title != data["model"]:
+            return u"Цей список для моделі {}. Зробіть її активною.".format(data["model"]), {}
+        rows = dict((data["mark"][n]["opening_id"], n) for n in positions)
+        lines = [u"{}. {}".format(n + 1, oc.row_text(u"mark", data["mark"][n])) for n in positions]
+        if not forms.alert(u"Виправити «{}» в отворах: {}?".format(data["mark"][positions[0]]["name"], len(rows)),
+                           sub_msg=u"У плиті позначка буде, у стіні, балці й колоні ні.",
+                           expanded=u"\n".join(lines), yes=True, no=True):
+            return u"Отвори не змінено.", {}
+        with revit.Transaction(u"Позначка плити в отворах: {}".format(len(rows)), doc=doc):
+            changed = op.op.set_floor_marks(doc, sorted(rows))
+        good = []   # read back
+        for value in rows:
+            element = doc.GetElement(gc.make_id(value))
+            mark = op.op.floor_mark(element) if element is not None else None
+            if mark is not None and bool(mark[0].AsInteger()) == mark[1]:
+                good.append(value)
+        status = u"Виправлено отворів: {}. Скасувати: Ctrl+Z.".format(len(changed))
+        if len(good) < len(rows):
+            status += u"\nНе вдалося: {}.".format(u", ".join(str(v) for v in sorted(set(rows) - set(good))))
+        return status, dict((rows[v], u"✚ ") for v in good)
+    return ui.Tool(u"Виправити позначку", run)
+
+
 def aligned(doc, data):
     """Numbers of the rows aligned from this list and not undone."""
     link = doc.GetElement(gc.make_id(data["choices"]["structure_link"]))
@@ -285,10 +312,10 @@ def make_tabs(doc, data, path, refresh):
             tabs.append((u"{} ({}{})".format(title, through, rest), missing_rows(order),
                          [placing_tool(data, path, order), dismissing_tool(data, order, refresh, False)]))
             continue
+        if kind not in data:   # a list saved before this check existed
+            tabs.append((title + u" (запустіть перевірку)", [], []))
+            continue
         if kind == u"unfit":
-            if kind not in data:   # a list saved before this check existed
-                tabs.append((title + u" (запустіть перевірку)", [], []))
-                continue
             good, rows = aligned(doc, data), []
             for n, row in enumerate(data[kind]):
                 text = u"{}. {}".format(n + 1, oc.row_text(kind, row))
@@ -299,7 +326,7 @@ def make_tabs(doc, data, path, refresh):
         for number, row in enumerate(data[kind], 1):
             text = u"{}. {}".format(number, oc.row_text(kind, row))
             rows.append((text, ui.show_place(data["model"], oc.entry(row), text, link)))
-        tabs.append((u"{} ({})".format(title, len(rows)), rows, []))
+        tabs.append((u"{} ({})".format(title, len(rows)), rows, [marking_tool(data)] if kind == u"mark" else []))
     order = [n for n, gone in enumerate(away) if gone]
     tabs.append((u"Отвір не потрібен ({})".format(len(order)), missing_rows(order),
                  [dismissing_tool(data, order, refresh, True)]))

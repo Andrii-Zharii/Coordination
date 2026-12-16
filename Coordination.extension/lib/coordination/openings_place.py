@@ -191,6 +191,7 @@ def _place(doc, plan, workset_id, level_id, comment):
     if workset_id is not None:
         instance.get_Parameter(DB.BuiltInParameter.ELEM_PARTITION_PARAM).Set(workset_id.IntegerValue)
     instance.get_Parameter(DB.BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS).Set(comment)
+    op.set_floor_marks(doc, [gc.id_int(instance.Id)])
     return instance
 
 

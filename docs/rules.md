@@ -76,6 +76,11 @@ then the user marks such places with «Отвір не потрібен» in Che
 When a network has no opening and another opening stands close by, that opening is named as «probably shifted» only if
 **no** network passes it. If one does, the opening serves that network. In Check Openings (`_near_openings`).
 
+## R15. «סימון פתח ברצפה» only in slab openings — confirmed 2026-12-16 (user), in tool
+The mark is on in an opening of a slab and off in a lying one (wall, beam, column). Every button that places openings
+sets it (`openings.set_floor_marks`); Check Openings lists and corrects the wrong ones. Parameter names: setting
+`openings.floor_mark_parameters`.
+
 ## R11. Other resolutions — team notes
 - Change the connection type so pipes do not enter the wall and the duct (11-58 #3: sewage × kitchen hood exhaust; fittings rebuilt).
 - Route around the duct (11-58 #8: fire water 90 × fresh air duct 170x60).

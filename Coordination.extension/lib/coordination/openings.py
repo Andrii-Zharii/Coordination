@@ -279,11 +279,36 @@ def place(doc, items):
                 placed.append((item, gc.id_int(instance.Id)))
             except Exception as error:
                 errors.append((item["name"], u"%s" % error))
+        set_floor_marks(doc, [value for _, value in placed])
         transaction.Commit()
     except Exception:
         transaction.RollBack()
         raise
     return placed, errors, report
+
+
+def floor_mark(instance):
+    """(parameter, True when it must be on) of the floor mark of an opening, or None when its family has no such
+    parameter. On only in a slab; an opening that lies (wall, beam, column) has it off (user, 2026-12-16)."""
+    for name in settings().get("floor_mark_parameters", [u"סימון פתח ברצפה"]):
+        param = instance.LookupParameter(name)
+        if param is not None and not param.IsReadOnly and param.StorageType == DB.StorageType.Integer:
+            normal = instance.GetTransform().BasisZ
+            return param, abs(normal.Z) > max(abs(normal.X), abs(normal.Y))
+    return None
+
+
+def set_floor_marks(doc, ids):
+    """Sets the floor mark of the openings as it must be, inside an open transaction. Returns the ids changed."""
+    doc.Regenerate()   # a new instance has its direction only after that
+    changed = []
+    for value in ids:
+        instance = doc.GetElement(gc.make_id(value))
+        mark = floor_mark(instance) if instance is not None else None
+        if mark is not None and bool(mark[0].AsInteger()) != mark[1]:
+            mark[0].Set(1 if mark[1] else 0)
+            changed.append(value)
+    return changed
 
 
 def _hosting_structure(doc, instance):
