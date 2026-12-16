@@ -29,6 +29,7 @@ CHOICE_XAML = u"""
         ShowInTaskbar="False" WindowStartupLocation="CenterScreen">
   <DockPanel Margin="14">
     <Button DockPanel.Dock="Bottom" Content="Перевірити" Height="30" Margin="0,8,0,0" IsDefault="True" Click="on_run"/>
+    <Button x:Name="reopen" DockPanel.Dock="Bottom" Height="26" Margin="0,8,0,0" Visibility="Collapsed" Click="on_reopen"/>
     <TextBlock x:Name="error" DockPanel.Dock="Bottom" Foreground="Firebrick" TextWrapping="Wrap"/>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
       <StackPanel x:Name="body"/>
@@ -167,6 +168,16 @@ class ChoiceWindow(forms.WPFWindow):
         self.MaxHeight = SystemParameters.WorkArea.Height - 20   # a long window scrolls instead of leaving the screen
         self.check = None
         self.accepted = False
+        self.reopened = False
+
+    def offer_reopen(self, text):
+        """Shows a second button: the list of the last check, without checking again."""
+        self.reopen.Content = text
+        self.reopen.Visibility = Visibility.Visible
+
+    def on_reopen(self, sender, args):
+        self.reopened = True
+        self.Close()
 
     def on_run(self, sender, args):
         problem = self.check() if self.check is not None else None

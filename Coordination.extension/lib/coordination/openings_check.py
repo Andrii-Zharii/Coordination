@@ -538,11 +538,29 @@ def build(doc, choices, progress=None):
             "missing": missing, "empty": empty, "duplicate": duplicate, "small": small, "no_level": no_level}
 
 
-def save(data):
-    folder = os.path.join(CASES_DIR, gc_safe(data["model"]), "openings-check")
-    if not os.path.isdir(folder):
-        os.makedirs(folder)
-    path = os.path.join(folder, datetime.now().strftime("%Y-%m-%d %H-%M") + ".json")
+def _folder(title):
+    return os.path.join(CASES_DIR, gc_safe(title), "openings-check")
+
+
+def last_report(title):
+    """Path of the newest report of the model, or None."""
+    folder = _folder(title)
+    names = sorted(n for n in os.listdir(folder) if n.endswith(".json")) if os.path.isdir(folder) else []
+    return os.path.join(folder, names[-1]) if names else None
+
+
+def load_report(path):
+    with io.open(path, "r", encoding="utf-8") as f:
+        return json.loads(f.read())
+
+
+def save(data, path=None):
+    """path: the report to write again (openings were placed from its list); without it, a new report."""
+    if path is None:
+        folder = _folder(data["model"])
+        if not os.path.isdir(folder):
+            os.makedirs(folder)
+        path = os.path.join(folder, datetime.now().strftime("%Y-%m-%d %H-%M") + ".json")
     with io.open(path, "w", encoding="utf-8") as f:
         f.write(u"%s" % json.dumps(data, ensure_ascii=False, indent=1, sort_keys=True))
     return path

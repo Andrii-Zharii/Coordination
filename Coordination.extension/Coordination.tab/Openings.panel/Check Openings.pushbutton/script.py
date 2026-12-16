@@ -5,6 +5,8 @@ The check changes nothing in the model except the CLASH Navigator 3D view (doubl
 «Поставити отвір» under the list of missing openings places them for the selected rows (coordination.openings_place)."""
 __persistentengine__ = True
 
+import os
+
 from System.Collections.Generic import List
 from pyrevit import revit, forms, DB
 
@@ -77,10 +79,14 @@ def ask(doc):
         return None
 
     window.check = problem
-    if not window.ask():
+    report = oc.last_report(doc.Title)
+    if report:
+        window.offer_reopen(u"Відкрити останній список ({})".format(os.path.basename(report)[:-5]))
+    accepted = window.ask()
+    if not accepted and not window.reopened:
         return None
-    return {"structure_link": link_box.key, "level": level_box.key, "categories": category_box.keys,
-            "networks": network_box.keys, "worksets": workset_box.keys, "new_workset": new_box.key,
+    return {"reopen": report if window.reopened else None, "structure_link": link_box.key, "level": level_box.key,
+            "categories": category_box.keys, "networks": network_box.keys, "worksets": workset_box.keys, "new_workset": new_box.key,
             "families": dict((kind, box.key) for kind, box in family_boxes.items())}
 
 
@@ -100,9 +106,10 @@ def show_missing(data, row, text):
     return run
 
 
-def placing_tool(data):
+def placing_tool(data, path):
     """The button «Поставити отвір» under the list of missing openings."""
-    done = {}   # {row number: ids of the openings placed}
+    # {row number: ids of the openings placed}, kept in the report for the next time the list is opened
+    done = dict((int(n), ids) for n, ids in data.get("placed", {}).items())
 
     def run(uidoc, numbers):
         doc = uidoc.Document
@@ -141,6 +148,9 @@ def placing_tool(data):
             show_missing(data, rows[0][1], u"")(uidoc)
         placed, failed = op.place(doc, rows, data["choices"])
         done.update(placed)
+        if placed:
+            data["placed"] = dict((u"%d" % n, i) for n, i in done.items())
+            oc.save(data, path)
         ids = [i for n in sorted(placed) for i in placed[n]]
         if ids:
             uidoc.Selection.SetElementIds(List[DB.ElementId]([gc.make_id(i) for i in ids]))
@@ -152,10 +162,12 @@ def placing_tool(data):
     return ui.Tool(u"Поставити отвір", run)
 
 
-def show(data, path):
+def show(doc, data, path):
     choices = data["choices"]
-    info = u"{}, рівень {}. Отворів зі Schedule Level {}: {} ({}). Мережі: {}.".format(
-        data["structure"], choices["level"], choices["level"], data["openings"],
+    standing = set(int(n) for n, ids in data.get("placed", {}).items()   # placed from this list, and not undone
+                   if any(doc.GetElement(gc.make_id(i)) is not None for i in ids))
+    info = u"Перевірка {}. {}, рівень {}. Отворів зі Schedule Level {}: {} ({}). Мережі: {}.".format(
+        data["created"][:16], data["structure"], choices["level"], choices["level"], data["openings"],
         u", ".join(u"{} {}".format(k, v) for k, v in sorted(data["openings_by_workset"].items())),
         u", ".join(choices["networks"]).lower())
     if not data["level_in_link"]:
@@ -166,21 +178,29 @@ def show(data, path):
         rows = []
         for number, row in enumerate(data[kind], 1):
             text = u"{}. {}".format(number, oc.row_text(kind, row))
+            if kind == u"missing" and number - 1 in standing:
+                text = u"✚ " + text
             rows.append((text, show_missing(data, row, text) if kind == u"missing" else
                          ui.show_place(data["model"], oc.entry(row), text, [choices["structure_link"]])))
         through = len([r for r in data[kind] if r.get("kind", u"through") == u"through"])
         rest = u" + {} у кінці списку".format(len(rows) - through) if through < len(rows) else u""
-        tabs.append((u"{} ({}{})".format(title, through, rest), rows, placing_tool(data) if kind == u"missing" else None))
+        tabs.append((u"{} ({}{})".format(title, through, rest), rows, placing_tool(data, path) if kind == u"missing" else None))
     ui.ResultWindow(u"Check Openings", info, tabs).show()
 
 
 doc = revit.doc
 choices = ask(doc)
-if choices:
+if choices and choices["reopen"]:
+    data = oc.load_report(choices["reopen"])
+    for key in ("families", "new_workset"):   # what to place: as in the window now
+        data["choices"][key] = choices[key]
+    show(doc, data, choices["reopen"])
+elif choices:
+    del choices["reopen"]
     oc.save_choices(doc.Title, choices)
     with forms.ProgressBar(title=u"Check Openings", cancellable=False) as bar:
         def progress(text, value, count):
             bar.title = u"Check Openings — {}: {} з {}".format(text, value, count)
             bar.update_progress(value, count)
         data = oc.build(doc, choices, progress)
-    show(data, oc.save(data))
+    show(doc, data, oc.save(data))
