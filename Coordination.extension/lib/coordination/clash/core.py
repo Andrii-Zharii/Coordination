@@ -1354,6 +1354,7 @@ IGNORE_REASONS = [
     (u"not_a_clash", u"Не колізія"),
     (u"connection", u"Проблема з'єднання / моделювання (питання до іншого)"),
     (u"intended", u"Так задумано (наприклад, всередині конструкції)"),
+    (u"no_opening", u"Отвір тут не потрібен"),
     (u"other", u"Інше"),
 ]
 
@@ -1440,6 +1441,24 @@ def _save_ignored(doc, entries):
         f.write(u"%s" % text)
 
 
+def ignore_clashes(doc, clashes, reason, note, name, label):
+    """Adds clashes to the 'not a clash' list of the model (the one list for Clash in Zone and Check Openings)."""
+    from datetime import datetime
+    entries = load_ignored(doc)
+    known = set(e["key"] for e in entries)
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    for clash in clashes:
+        key = clash_key(clash)
+        if key in known:
+            continue
+        known.add(key)
+        entries.append({"key": key, "reason": reason, "note": note or u"", "time": now,
+                        "user": doc.Application.Username, "name": name, "label": label,
+                        "kind": clash.get("kind", u"mep"), "a": clash["a"], "b": clash["b"],
+                        "min": clash["min"], "max": clash["max"]})
+    _save_ignored(doc, entries)
+
+
 def ignore_current(uidoc, reason, note):
     """Marks what the navigator shows (a group, or one clash of it) as not a clash: adds its clashes to the
     'not a clash' list, removes their Clash Region boxes, and Next / Previous skip it from now on.
@@ -1456,19 +1475,7 @@ def ignore_current(uidoc, reason, note):
     if group.get("ignored"):
         raise ValueError(u"%s уже в списку «не колізія». Повернути в перевірку — Shift+клік на «Not a Clash»." % name)
     clashes = target.get("members") or [target]
-    entries = load_ignored(doc)
-    known = set(e["key"] for e in entries)
-    from datetime import datetime
-    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    for clash in clashes:
-        key = clash_key(clash)
-        if key in known:
-            continue
-        entries.append({"key": key, "reason": reason, "note": note or u"", "time": now,
-                        "user": doc.Application.Username, "name": name, "label": label,
-                        "kind": clash.get("kind", u"mep"), "a": clash["a"], "b": clash["b"],
-                        "min": clash["min"], "max": clash["max"]})
-    _save_ignored(doc, entries)
+    ignore_clashes(doc, clashes, reason, note, name, label)
 
     transaction = DB.Transaction(doc, u"Not a clash")
     transaction.Start()

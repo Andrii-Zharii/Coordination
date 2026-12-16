@@ -9,6 +9,7 @@ tooltip: |
   duplicate openings, openings too small or shifted for their network,
   openings without a Schedule Level. Double-click a row to show the place in the 3D view
   CLASH Navigator. Select one or several rows and press the button under the list to place the openings
-  (family, size, depth, workset and Schedule Level are set automatically, one undo step). Report file in cases/<model>/openings-check.
+  (family, size, depth, workset and Schedule Level are set automatically, one undo step),
+  or mark the place as one that needs no opening (kept in the shared list of Not a Clash). Report file in cases/<model>/openings-check.
 author: Coordination
 context: doc-project

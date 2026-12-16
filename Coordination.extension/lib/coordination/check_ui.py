@@ -41,7 +41,7 @@ CHOICE_XAML = u"""
 RESULT_XAML = u"""
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Topmost="True" WindowStyle="ToolWindow" Width="900" Height="520"
+        Topmost="True" WindowStyle="ToolWindow" Width="1080" Height="540"
         ShowInTaskbar="False" WindowStartupLocation="Manual" Left="200" Top="200">
   <DockPanel Margin="6">
     <TextBlock x:Name="info" DockPanel.Dock="Top" Margin="2,2,2,6" TextWrapping="Wrap"/>
@@ -60,6 +60,11 @@ def _label(text):
 def _row(text):
     """Keeps the order of a row with Hebrew in it: without the mark, a number after Hebrew jumps before it."""
     return re.sub(u"([\u0590-\u05ff]+(?: +[\u0590-\u05ff]+)*)", u"\\1\u200e", text)
+
+
+def _bare(text):
+    """A row without the signs put before it."""
+    return text.lstrip(u"✓✚ ")
 
 
 class Block(object):
@@ -213,7 +218,7 @@ class _Handler(IExternalEventHandler):
 
 
 class Tool(object):
-    """A button under the list of one tab that works on the selected rows.
+    """A button under the list of one tab that works on the selected rows. Several of them: the first is bold.
     run(uidoc, [row numbers from 0]) -> (status text, {row number: sign to put before the row})."""
 
     def __init__(self, title, run):
@@ -222,21 +227,34 @@ class Tool(object):
 
 
 class ResultWindow(forms.WPFWindow):
-    """tabs: [(title, [(text of the row, action)], Tool or None)]; action(uidoc) shows the place and returns the
+    """tabs: [(title, [(text of the row, action)], [Tool])]; action(uidoc) shows the place and returns the
     status text. Needs __persistentengine__ = True in the script of the button."""
 
     def __init__(self, title, info, tabs):
         forms.WPFWindow.__init__(self, RESULT_XAML, literal_string=True)
         self.Title = title
         self.info.Text = info
+        self.seen = set()
+        self.fill(tabs)
+        self.handler = _Handler()
+        self.handler.window = self
+        self.event = ExternalEvent.Create(self.handler)
+
+    def fill(self, tabs):
+        """Builds the tabs; again after rows moved to another tab. The open tab and the place in its list stay."""
+        tab_index, row_index = max(self.tabs.SelectedIndex, 0), -1
+        if self.tabs.Items.Count:
+            row_index = self.lists[tab_index].SelectedIndex
+        self.tabs.Items.Clear()
         self.actions = []
         self.lists = []
-        for number, (header, rows, tool) in enumerate(tabs):
+        for number, (header, rows, tools) in enumerate(tabs):
             box = ListBox()
             box.FontSize = 13
             box.Tag = number
             for text, _ in rows:
-                box.Items.Add(_row(text))
+                text = _row(text)
+                box.Items.Add(u"✓ " + text if _bare(text) in self.seen else text)
             box.MouseDoubleClick += self.on_open
             buttons = StackPanel()
             buttons.Orientation = Orientation.Horizontal
@@ -244,9 +262,11 @@ class ResultWindow(forms.WPFWindow):
             DockPanel.SetDock(buttons, Dock.Bottom)
             self._button(buttons, u"Показати", box, self.on_open)
             self._button(buttons, u"Наступний ▶", box, self.on_next)
-            if tool is not None:
+            for place, tool in enumerate(tools):
                 box.SelectionMode = SelectionMode.Extended   # several rows with Ctrl / Shift
-                self._button(buttons, tool.title, box, self._runner(tool, box)).FontWeight = FontWeights.Bold
+                button = self._button(buttons, tool.title, box, self._runner(tool, box))
+                if place == 0:
+                    button.FontWeight = FontWeights.Bold
             panel = DockPanel()
             panel.Children.Add(buttons)
             panel.Children.Add(box)
@@ -256,9 +276,11 @@ class ResultWindow(forms.WPFWindow):
             self.tabs.Items.Add(tab)
             self.lists.append(box)
             self.actions.append([action for _, action in rows])
-        self.handler = _Handler()
-        self.handler.window = self
-        self.event = ExternalEvent.Create(self.handler)
+        self.tabs.SelectedIndex = min(tab_index, len(tabs) - 1)
+        box = self.lists[self.tabs.SelectedIndex]
+        if 0 <= row_index and box.Items.Count:
+            box.SelectedIndex = min(row_index, box.Items.Count - 1)
+            box.ScrollIntoView(box.SelectedItem)
 
     def _button(self, panel, title, box, click):
         button = Button()
@@ -309,6 +331,7 @@ class ResultWindow(forms.WPFWindow):
         if index < 0:
             self.status.Text = u"Спершу виберіть рядок у списку."
             return
+        self.seen.add(_bare(box.Items[index]))
         if u"✓ " not in box.Items[index]:
             self.mark(box, index, u"✓ ")   # seen
         self._start(self.actions[sender.Tag][index])

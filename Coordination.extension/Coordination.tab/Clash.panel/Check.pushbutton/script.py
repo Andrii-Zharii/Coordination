@@ -231,14 +231,14 @@ for kind in gc.KIND_ORDER:
     if groups:
         title = u"Бракує отвору" if OPENINGS and kind == u"through" else KIND_TABS[kind]
         tabs.append((u"{} ({})".format(title, len(groups)),
-                     rows(lambda g, kind=kind: not g.get("ignored") and g.get("kind", u"mep") == kind), None))
+                     rows(lambda g, kind=kind: not g.get("ignored") and g.get("kind", u"mep") == kind), []))
 if ignored_groups:
-    tabs.append((u"Не колізія ({})".format(len(ignored_groups)), rows(lambda g: g.get("ignored")), None))
+    tabs.append((u"Не колізія ({})".format(len(ignored_groups)), rows(lambda g: g.get("ignored")), []))
 passes = stats.get("opening_passes", []) if OPENINGS else []
 if passes:
     tabs.append((u"З отвором — в порядку ({})".format(len(passes)), [
         (text, ui.show_place(doc.Title, p, text, link_ids)) for p, text in
-        ((p, u"{}. {}  x  {}".format(n, gc.short_side(p["a"]), gc.short_side(p["b"]))) for n, p in enumerate(passes, 1))], None))
+        ((p, u"{}. {}  x  {}".format(n, gc.short_side(p["a"]), gc.short_side(p["b"]))) for n, p in enumerate(passes, 1))], []))
 if tabs:
     ui.ResultWindow(u"План отворів" if OPENINGS else u"Clash in Zone", info, tabs).show()
 else:

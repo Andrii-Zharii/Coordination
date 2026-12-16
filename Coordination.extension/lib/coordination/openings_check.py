@@ -296,7 +296,7 @@ def _crossings(doc, link, openings, others, floor, choices, cfg, progress):
         if "kind" in clash:   # find_clashes returned it as a clash: no opening holds it
             record["note"] = _note(record["kind"], concrete["category"], angle)
             if "ignore" in clash:
-                record["kind"], record["note"] = u"ignored", gc.ignore_text(clash)
+                record["ignored"] = True   # shown apart, see pieces()
             other = _holding(others, mid)
             if other:
                 record["other_id"], record["other_workset"] = other[0].id, other[0].workset
@@ -377,6 +377,7 @@ def _same_places(records, limit):
     places = []
     for r in records:
         joined = [g for g in places if _one_network(g[0], r) and g[0]["kind"] == r["kind"] and
+                  g[0].get("ignored") == r.get("ignored") and
                   g[0]["structure"]["id"] == r["structure"]["id"] and any(gap(r, m) <= limit for m in g)]
         for g in joined:
             places.remove(g)
@@ -395,7 +396,7 @@ def _same_places(records, limit):
         first["p1"] = [max(p[k] for p in ends) for k in range(3)]
         result.append(first)
     # through the structure first, what only touches it or runs inside it at the end
-    order = (u"through", u"touch", u"inside", u"ignored")
+    order = (u"through", u"touch", u"inside")
     result.sort(key=lambda m: (order.index(m["kind"]), m["note"] != u"",
                                m["structure"]["category"], m["p0"][2]))
     return result
@@ -592,6 +593,27 @@ def row_text(kind, r):
             r["other_id"], other)
     return u"%s  %s %s  в отворі %s, виступає на %.0f мм   [%d] в [%d]" % (
         r["level"], r["category"], r["size"], r["opening_size"], r["out_mm"], r["mep_id"], r["opening_id"])
+
+
+def pieces(doc, r):
+    """A row of "missing" as clashes of Clash in Zone, one per piece of the network: for its 'not a clash' list."""
+    concrete = {"source": u"лінк", "link_id": r["link_id"], "id": r["structure"]["id"], "network": None, "size": u"",
+                "category": r["structure"]["category"], "type": r["structure"]["type"], "workset": u"", "system": u""}
+    result = []
+    for value in [r["mep_id"]] + r["more_ids"]:
+        element = doc.GetElement(gc.make_id(value))
+        category = element.Category.Name if element is not None and element.Category is not None else r["category"]
+        network = {"source": u"Модель", "link_id": None, "id": value, "network": r["network"], "category": category,
+                   "size": r["size"] if value == r["mep_id"] else u"", "type": u"", "workset": r["workset"],
+                   "system": r["system"]}
+        result.append({"a": network, "b": concrete, "kind": r["kind"], "min": r["p0"], "max": r["p1"]})
+    return result
+
+
+def dismissed(doc, rows):
+    """[True / False] per row of "missing": marked «Отвір не потрібен» / «Не колізія», now and not when checked."""
+    keys = gc.ignored_keys(doc)
+    return [all(gc.clash_key(c) in keys for c in pieces(doc, r)) for r in rows]
 
 
 def entry(r):

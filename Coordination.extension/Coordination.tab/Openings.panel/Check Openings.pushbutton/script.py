@@ -106,15 +106,16 @@ def show_missing(data, row, text):
     return run
 
 
-def placing_tool(data, path):
-    """The button «Поставити отвір» under the list of missing openings."""
+def placing_tool(data, path, order):
+    """The button «Поставити отвір» under the list of missing openings. order: number of the row at every position."""
     # {row number: ids of the openings placed}, kept in the report for the next time the list is opened
     done = dict((int(n), ids) for n, ids in data.get("placed", {}).items())
 
-    def run(uidoc, numbers):
+    def run(uidoc, positions):
         doc = uidoc.Document
         if doc.Title != data["model"]:
             return u"Цей список для моделі {}. Зробіть її активною.".format(data["model"]), {}
+        numbers = [order[p] for p in positions]
         rows = [(n, data["missing"][n]) for n in numbers]
         standing = [n for n, _ in rows if any(doc.GetElement(gc.make_id(i)) is not None for i in done.get(n, []))]
         rows = [(n, r) for n, r in rows if n not in standing]   # after Undo the opening can be placed again
@@ -158,14 +159,65 @@ def placing_tool(data, path):
             if ids else u"Отвір не поставлено."
         for n, why in sorted(failed.items()):
             status += u"\nРядок {}: {}.".format(n + 1, why)
-        return status, dict((n, u"✚ ") for n in placed)
+        return status, dict((order.index(n), u"✚ ") for n in placed)
     return ui.Tool(u"Поставити отвір", run)
+
+
+def dismissing_tool(data, order, refresh, back):
+    """«Отвір не потрібен»: the place goes to the 'not a clash' list of Clash in Zone, so no check shows it as missing.
+    back: the opposite button, «Повернути в перевірку»."""
+    def run(uidoc, positions):
+        doc = uidoc.Document
+        if doc.Title != data["model"]:
+            return u"Цей список для моделі {}. Зробіть її активною.".format(data["model"]), {}
+        for number in [order[p] for p in positions]:
+            row = data["missing"][number]
+            clashes = oc.pieces(doc, row)
+            if back:
+                gc.unignore(doc, [gc.clash_key(c) for c in clashes])
+            else:
+                gc.ignore_clashes(doc, clashes, u"no_opening", u"", u"Check Openings", oc.row_text(u"missing", row))
+        refresh(doc)
+        return (u"Повернуто у «Бракує отвору»: {}." if back else
+                u"Отвір не потрібен, місць: {}. Вони в останній вкладці, там їх можна повернути.").format(len(positions)), {}
+    return ui.Tool(u"Повернути в перевірку" if back else u"Отвір не потрібен", run)
+
+
+def make_tabs(doc, data, path, refresh):
+    link = [data["choices"]["structure_link"]]
+    standing = set(int(n) for n, ids in data.get("placed", {}).items()   # placed from this list, and not undone
+                   if any(doc.GetElement(gc.make_id(i)) is not None for i in ids))
+    away = oc.dismissed(doc, data["missing"])
+
+    def missing_rows(order):
+        rows = []
+        for n in order:
+            text = u"{}. {}".format(n + 1, oc.row_text(u"missing", data["missing"][n]))
+            rows.append((u"✚ " + text if n in standing else text, show_missing(data, data["missing"][n], text)))
+        return rows
+
+    tabs = []
+    for kind, title in oc.KINDS:
+        if kind == u"missing":
+            order = [n for n, gone in enumerate(away) if not gone]
+            through = len([n for n in order if data[kind][n]["kind"] == u"through"])
+            rest = u" + {} у кінці списку".format(len(order) - through) if through < len(order) else u""
+            tabs.append((u"{} ({}{})".format(title, through, rest), missing_rows(order),
+                         [placing_tool(data, path, order), dismissing_tool(data, order, refresh, False)]))
+            continue
+        rows = []
+        for number, row in enumerate(data[kind], 1):
+            text = u"{}. {}".format(number, oc.row_text(kind, row))
+            rows.append((text, ui.show_place(data["model"], oc.entry(row), text, link)))
+        tabs.append((u"{} ({})".format(title, len(rows)), rows, []))
+    order = [n for n, gone in enumerate(away) if gone]
+    tabs.append((u"Отвір не потрібен ({})".format(len(order)), missing_rows(order),
+                 [dismissing_tool(data, order, refresh, True)]))
+    return tabs
 
 
 def show(doc, data, path):
     choices = data["choices"]
-    standing = set(int(n) for n, ids in data.get("placed", {}).items()   # placed from this list, and not undone
-                   if any(doc.GetElement(gc.make_id(i)) is not None for i in ids))
     info = u"Перевірка {}. {}, рівень {}. Отворів зі Schedule Level {}: {} ({}). Мережі: {}.".format(
         data["created"][:16], data["structure"], choices["level"], choices["level"], data["openings"],
         u", ".join(u"{} {}".format(k, v) for k, v in sorted(data["openings_by_workset"].items())),
@@ -173,19 +225,12 @@ def show(doc, data, path):
     if not data["level_in_link"]:
         info += u" У лінку НЕМАЄ рівня на цій висоті: місця без отвору не знайдено."
     info += u"\nУ дужках [ ] — ID елементів. Звіт: {}".format(path)
-    tabs = []
-    for kind, title in oc.KINDS:
-        rows = []
-        for number, row in enumerate(data[kind], 1):
-            text = u"{}. {}".format(number, oc.row_text(kind, row))
-            if kind == u"missing" and number - 1 in standing:
-                text = u"✚ " + text
-            rows.append((text, show_missing(data, row, text) if kind == u"missing" else
-                         ui.show_place(data["model"], oc.entry(row), text, [choices["structure_link"]])))
-        through = len([r for r in data[kind] if r.get("kind", u"through") == u"through"])
-        rest = u" + {} у кінці списку".format(len(rows) - through) if through < len(rows) else u""
-        tabs.append((u"{} ({}{})".format(title, through, rest), rows, placing_tool(data, path) if kind == u"missing" else None))
-    ui.ResultWindow(u"Check Openings", info, tabs).show()
+
+    def refresh(doc):
+        window.fill(make_tabs(doc, data, path, refresh))
+
+    window = ui.ResultWindow(u"Check Openings", info, make_tabs(doc, data, path, refresh))
+    window.show()
 
 
 doc = revit.doc
