@@ -2,6 +2,8 @@
 """Check Openings (Openings panel): read-only check of the openings of the model against a structural link.
 
 The user picks the link, the level and the structure categories, so it works in any project.
+The crossing of a network with the concrete, its kind (through / touches / inside) and "the opening is there" are found
+by Clash in Zone (gc.find_clashes), so the two tools share one logic (user, 2026-12-16).
 Only the structure comes from the link; the networks are always those of the model (user, 2026-12-16).
 Lists:
   - missing   : a network of the model passes the structure and no opening holds it;
@@ -34,7 +36,7 @@ from coordination.inventory import CASES_DIR, MEP_CATEGORIES, Levels, gc_safe
 DEFAULTS = {
     "level_match_mm": 300.0,         # a level of the link is the level of the model this close in height
     "tall_structure_mm": 9000.0,     # taller than this: the element stands through several floors
-    "cover_tolerance_mm": 30.0,      # the network axis may be this far outside the opening
+    "min_overlap_mm": 10.0,          # shallower contacts with the concrete are dropped, as in Clash in Zone
     "duplicate_share": 0.8,          # part of the smaller opening covered by the other one: a duplicate
     "overlap_share": 0.1,            # less than duplicate_share but more than this: openings overlap
     "small_tolerance_mm": 5.0,       # the network may stick out of the opening this much
@@ -49,7 +51,15 @@ CATEGORIES = (
     (u"Колони", DB.BuiltInCategory.OST_StructuralColumns, True),
     (u"Фундаменти", DB.BuiltInCategory.OST_StructuralFoundation, False),
 )
-SLABS = (u"Floors", u"Structural Foundations")
+# the networks of the model that are checked: the only choice here that Clash in Zone makes in its own window
+NETWORKS = (
+    (u"Труби", (DB.BuiltInCategory.OST_PipeCurves, DB.BuiltInCategory.OST_FlexPipeCurves)),
+    (u"Повітропроводи", (DB.BuiltInCategory.OST_DuctCurves, DB.BuiltInCategory.OST_FlexDuctCurves)),
+    (u"Лотки й кондуїти", (DB.BuiltInCategory.OST_CableTray, DB.BuiltInCategory.OST_Conduit)),
+    (u"Фітинги й арматура", (DB.BuiltInCategory.OST_PipeFitting, DB.BuiltInCategory.OST_PipeAccessory,
+                             DB.BuiltInCategory.OST_DuctFitting, DB.BuiltInCategory.OST_DuctAccessory,
+                             DB.BuiltInCategory.OST_CableTrayFitting, DB.BuiltInCategory.OST_ConduitFitting)),
+)
 BASE_LEVEL = (DB.BuiltInParameter.WALL_BASE_CONSTRAINT, DB.BuiltInParameter.FAMILY_BASE_LEVEL_PARAM,
               DB.BuiltInParameter.INSTANCE_REFERENCE_LEVEL_PARAM, DB.BuiltInParameter.SCHEDULE_LEVEL_PARAM,
               DB.BuiltInParameter.LEVEL_PARAM)
@@ -183,8 +193,8 @@ class Floor(object):
         return base == self.name or base == u"" or self._by_height(element.get_BoundingBox(None))
 
     def holds(self, item, z):
-        base = self._base(item["element"])
-        if base and item["box"].hi.Z - item["box"].lo.Z <= self.tall:
+        base = self._base(item.element)
+        if base and item.box.hi.Z - item.box.lo.Z <= self.tall:
             return base == self.name
         below = [n for e, _, n in self.link_levels if e <= z + gc.to_ft(300)]
         return bool(below) and below[-1] == self.name
@@ -216,83 +226,112 @@ def count_openings(doc):
 
 # ---------------------------------------------------------------- 1. networks without an opening, small openings
 
-def _index(openings, cfg):
-    return og.OpeningIndex([{"box": o.box.expanded(gc.to_ft(cfg["cover_tolerance_mm"])), "raw": o.box, "opening": o,
-                             "source": u"host", "id": o.id} for o in openings])
+def _names(doc, bics):
+    return set(DB.Category.GetCategory(doc, bic).Name for bic in bics)
 
 
-def _crossings(doc, structures, openings, others, zone, cfg, progress):
-    """others: openings on the worksets that were not chosen, only named in the report."""
-    skip = cfg["skip_workset_marker"].upper()
-    index, other_index = _index(openings, cfg), _index(others, cfg)
-    missing, small, total = [], [], 0
-    items = [item for s in structures for item in s.items]
-    if not items:
-        return missing, small, total
-    z_min, z_max = min(i["box"].lo.Z for i in items), max(i["box"].hi.Z for i in items)
-    curves = list(DB.FilteredElementCollector(doc).WhereElementIsNotElementType()
-                  .WherePasses(og._category_filter(og.CURVE_BICS)))
-    for number, element in enumerate(curves):
-        if progress is not None and number % 200 == 0:
-            progress(number, len(curves))
-        kind = og._kind(element)
-        location = element.Location
-        if kind is None or not isinstance(location, DB.LocationCurve) or not isinstance(location.Curve, DB.Line):
-            continue
+def _items(doc, link, floor, choices, skip):
+    """(networks of the model, structure of the link that may belong to the level, the box around them).
+    Collected by Clash in Zone (gc.collect): the same elements are left out, the same solids are compared."""
+    source = gc.Source(doc, link)
+    names = _names(doc, [bic for title, bic, _ in CATEGORIES if title in choices["categories"]])
+    area = None
+    for element in DB.FilteredElementCollector(source.doc).WhereElementIsNotElementType().WherePasses(
+            og._category_filter([bic for title, bic, _ in CATEGORIES if title in choices["categories"]])):
         bb = element.get_BoundingBox(None)
-        if bb is None or bb.Min.Z > z_max or bb.Max.Z < z_min:
+        if bb is None or not floor.accepts(element):
             continue
-        if skip in og._workset(doc, element).upper():
+        box = gc.Box.of_points([source.transform.OfPoint(p) for p in gc.Box(bb.Min, bb.Max).corners()])
+        area = box if area is None else area.union(box)
+    if area is None:
+        return [], [], None
+    area = area.expanded(1.0)
+    structure = [i for i in gc.collect(source, area, categories=names) if floor.accepts(i.element)]
+    if not structure:
+        return [], [], area
+    worksets = None
+    if doc.IsWorkshared:
+        worksets = set(w.Name for w in DB.FilteredWorksetCollector(doc).OfKind(DB.WorksetKind.UserWorkset)
+                       if skip not in w.Name.upper())
+    networks = gc.collect(gc.Source(doc), area, worksets=worksets,
+                          categories=_names(doc, [b for title, bics in NETWORKS if title in choices["networks"]
+                                                  for b in bics]), near=[i.box for i in structure])
+    return networks, structure, area
+
+
+def _crossings(doc, link, openings, others, floor, choices, cfg, progress):
+    """(missing, small, number of crossings, number of structure elements, ids of the openings a network passes).
+    Everything about a crossing comes from Clash in Zone (gc.find_clashes): where it is, its kind (through / touch /
+    inside), "the opening is there" (the middle of the crossing is in it) and the «Не колізія» list.
+    others: openings on the worksets that were not chosen, only named."""
+    networks, structure, area = _items(doc, link, floor, choices, cfg["skip_workset_marker"].upper())
+    if not networks:
+        return [], [], 0, len(structure), set()
+    stats = {}
+    found = gc.find_clashes(networks + structure, area, min_depth_mm=float(cfg["min_overlap_mm"]), progress=progress,
+                            openings=[o.box for o in openings], stats=stats, analysis=u"structure")
+    found, marked = gc.split_ignored(doc, found)
+    by_id = dict((gc.id_int(i.element.Id), i) for i in networks)
+    concrete_by_id = dict((gc.id_int(i.element.Id), i) for i in structure)
+    missing, small, total, held = [], [], 0, set()
+    for clash in found + marked + stats.get("opening_passes", []):
+        mep, concrete = (clash["a"], clash["b"]) if clash["a"]["link_id"] is None else (clash["b"], clash["a"])
+        network, wall = by_id[mep["id"]], concrete_by_id[concrete["id"]]
+        box = gc.Box(DB.XYZ(*clash["min"]), DB.XYZ(*clash["max"]))
+        mid = box.center()
+        if not floor.holds(wall, mid.Z):
             continue
-        line = location.Curve
-        box = gc.Box(bb.Min, bb.Max)
-        diameter, width, height = og._size(element, kind)
-        for structure in structures:
-            for item in structure.near(box):
-                pieces = []
-                for solid in item["solids"]:
-                    try:
-                        hits = solid.IntersectWithCurve(line, DB.SolidCurveIntersectionOptions())
-                    except Exception:
-                        continue
-                    for k in range(hits.SegmentCount):
-                        segment = hits.GetCurveSegment(k)
-                        pieces.append((segment.GetEndPoint(0), segment.GetEndPoint(1)))
-                for p0, p1 in pieces:
-                    mid = (p0 + p1) * 0.5
-                    if not zone.holds(item, mid.Z):
-                        continue
-                    total += 1
-                    length = p0.DistanceTo(p1)
-                    normal = structure.normal(item, line.Direction)
-                    angle = og._angle_deg(line.Direction, normal) if normal is not None else None
-                    thick = gc.to_ft(item["thickness_mm"] or 0)
-                    around = [e for e in index.around(mid, 3.0) if any(e["box"].contains(p) for p in (mid, p0, p1))]
-                    record = {"mep_id": gc.id_int(element.Id), "category": element.Category.Name,
-                              "system": og._system(element), "workset": og._workset(doc, element),
-                              "size": u"Ø%.0f" % diameter if diameter else u"%.0fx%.0f" % (width, height),
-                              "structure": {"category": item["category"], "type": item["type"], "id": item["id"]},
-                              "link_id": gc.id_int(structure.link.Id), "level": zone.place(mid.Z),
-                              "p0": _xyz(p0), "p1": _xyz(p1)}
-                    if not around:
-                        record["note"] = _note(item, length, thick, angle)
-                        other = [e["opening"] for e in other_index.around(mid, 3.0)
-                                 if any(e["box"].contains(p) for p in (mid, p0, p1))]
-                        if other:
-                            record["other_id"], record["other_workset"] = other[0].id, other[0].workset
-                        _near_opening(record, openings, _xyz(mid), float(cfg["near_opening_mm"]))
-                        missing.append(record)
-                    elif angle is None or angle <= 5.0:   # the size across is only clear on a square crossing
-                        out = min((_sticks_out(e["opening"], mid, bb, diameter, width, height), e["opening"].id,
-                                   e["opening"].size_text()) for e in around)
-                        if out[0] > float(cfg["small_tolerance_mm"]):
-                            record["out_mm"], record["opening_id"], record["opening_size"] = out
-                            same = [s for s in small if s["mep_id"] == record["mep_id"] and s["opening_id"] == out[1]]
-                            if not same:   # a double wall is crossed twice through one opening
-                                small.append(record)
-                            elif same[0]["out_mm"] < out[0]:
-                                same[0].update(record)
-    return _same_places(missing, float(cfg["same_place_mm"])), small, total
+        total += 1
+        angle = _angle(network, wall)
+        kind = og._kind(network.element)
+        diameter, width, height = og._size(network.element, kind) if kind else (None, None, None)
+        size = mep["size"]
+        if kind:
+            size = u"Ø%.0f" % diameter if diameter else u"%.0fx%.0f" % (width, height)
+        record = {"mep_id": mep["id"], "category": mep["category"], "system": og._system(network.element),
+                  "network": mep["network"], "workset": mep["workset"], "kind": clash.get("kind", u"through"),
+                  "size": size, "link_id": concrete["link_id"], "level": floor.place(mid.Z),
+                  "structure": {"category": concrete["category"], "type": concrete["type"], "id": concrete["id"]},
+                  "p0": _xyz(box.lo), "p1": _xyz(box.hi)}
+        if "kind" in clash:   # find_clashes returned it as a clash: no opening holds it
+            record["note"] = _note(record["kind"], concrete["category"], angle)
+            if "ignore" in clash:
+                record["kind"], record["note"] = u"ignored", gc.ignore_text(clash)
+            other = _holding(others, mid)
+            if other:
+                record["other_id"], record["other_workset"] = other[0].id, other[0].workset
+            _near_opening(record, openings, _xyz(mid), float(cfg["near_opening_mm"]))
+            missing.append(record)
+            continue
+        around = _holding(openings, mid)
+        held.update(o.id for o in around)
+        if not around or not kind or angle is None or angle > 5.0:   # clear only on a straight, square crossing
+            continue
+        bb = network.element.get_BoundingBox(None)
+        out = min((_sticks_out(o, mid, bb, diameter, width, height), o.id, o.size_text()) for o in around)
+        if out[0] > float(cfg["small_tolerance_mm"]):
+            record["out_mm"], record["opening_id"], record["opening_size"] = out
+            same = [s for s in small if s["mep_id"] == record["mep_id"] and s["opening_id"] == out[1]]
+            if not same:   # a double wall is crossed twice through one opening
+                small.append(record)
+            elif same[0]["out_mm"] < out[0]:
+                same[0].update(record)
+    return _same_places(missing, float(cfg["same_place_mm"])), small, total, len(structure), held
+
+
+def _angle(network, wall):
+    """Degrees between a straight network and the square direction through a wall or slab; None when unknown."""
+    shape, axis = gc._structure_axis(wall)
+    direction = gc._mep_direction(network)
+    if shape != u"plane" or direction is None:
+        return None
+    return og._angle_deg(direction, axis.Normalize())
+
+
+def _holding(openings, point):
+    """Openings that hold the point, with the tolerance of Clash in Zone."""
+    tolerance = gc.to_ft(gc.OPENING_TOLERANCE_MM)
+    return [o for o in openings if o.box.expanded(tolerance).contains(point)]
 
 
 def _sticks_out(opening, mid, bb, diameter, width, height):
@@ -325,16 +364,19 @@ def _near_opening(record, openings, point, limit):
         record["near_id"], record["near_mm"] = value, int(round(distance))
 
 
+def _one_network(a, b):
+    return a["network"] == b["network"] or (a["system"] != u"" and a["system"] == b["system"])
+
+
 def _same_places(records, limit):
     """Pieces of one system that pass one structure element close to each other (a pipe with elbows in a slab)
     are one place; the other pieces are kept in "more_ids"."""
     def gap(a, b):
-        return min(gc.to_mm(sum((a[p][k] - b[q][k]) ** 2 for k in range(3)) ** 0.5)
-                   for p in ("p0", "p1") for q in ("p0", "p1"))
+        return gc.to_mm(sum(max(a["p0"][k] - b["p1"][k], b["p0"][k] - a["p1"][k], 0.0) ** 2 for k in range(3)) ** 0.5)
 
     places = []
     for r in records:
-        joined = [g for g in places if g[0]["system"] and g[0]["system"] == r["system"] and
+        joined = [g for g in places if _one_network(g[0], r) and g[0]["kind"] == r["kind"] and
                   g[0]["structure"]["id"] == r["structure"]["id"] and any(gap(r, m) <= limit for m in g)]
         for g in joined:
             places.remove(g)
@@ -352,17 +394,20 @@ def _same_places(records, limit):
         first["p0"] = [min(p[k] for p in ends) for k in range(3)]
         first["p1"] = [max(p[k] for p in ends) for k in range(3)]
         result.append(first)
-    result.sort(key=lambda m: (m["note"] != u"", m["structure"]["category"], m["p0"][2]))
+    # through the structure first, what only touches it or runs inside it at the end
+    order = (u"through", u"touch", u"inside", u"ignored")
+    result.sort(key=lambda m: (order.index(m["kind"]), m["note"] != u"",
+                               m["structure"]["category"], m["p0"][2]))
     return result
 
 
-def _note(item, length, thick, angle):
-    if item["category"] == u"Structural Columns":
+def _note(kind, category, angle):
+    if kind == u"inside":
+        return u"не наскрізь: іде всередині бетону"
+    if kind == u"touch":
+        return u"не наскрізь: лише зачіпає бетон"
+    if category == u"Structural Columns":
         return u"крізь колону"
-    if length < gc.to_ft(30):
-        return u"лише зачіпає край"
-    if item["category"] in (u"Walls", u"Floors") and thick > 0 and length > 3 * thick + 1.0:
-        return u"іде вздовж конструкції"
     if angle is not None and angle > 5.0:
         return u"навскіс %.0f°" % angle
     return u""
@@ -395,12 +440,15 @@ def _passing(doc, opening, mep_filter):
     return (u"edge", edge) if edge else (None, None)
 
 
-def _empty(doc, openings, zone, progress):
+def _empty(doc, openings, held, zone, progress):
+    """held: openings a crossing was found in, they are not empty."""
     mep_filter = og._category_filter(MEP_CATEGORIES)
     result = []
     for number, opening in enumerate(openings):
         if progress is not None and number % 10 == 0:
             progress(number, len(openings))
+        if opening.id in held:
+            continue
         how, value = _passing(doc, opening, mep_filter)
         if how != u"axis":
             note = u"мережа лише зачіпає край: %d" % value if how else u"жодної мережі"
@@ -456,20 +504,19 @@ def _duplicates(openings, chosen, zone, cfg):
 # ---------------------------------------------------------------- the check
 
 def build(doc, choices, progress=None):
-    """choices: structure_link (instance id), level (name), worksets (names, of the openings), categories (titles of CATEGORIES).
+    """choices: structure_link (instance id), level (name), worksets (names, of the openings), categories (titles of CATEGORIES),
+    networks (titles of NETWORKS).
     progress(step text, value, max)."""
     cfg = settings()
-    bics = [bic for title, bic, _ in CATEGORIES if title in choices["categories"]]
     link = doc.GetElement(gc.make_id(choices["structure_link"]))
-    if not bics or link is None or link.GetLinkDocument() is None:
-        raise ValueError(u"Оберіть завантажений лінк конструкцій і хоча б одну категорію.")
+    if not choices["categories"] or not choices["networks"] or link is None or link.GetLinkDocument() is None:
+        raise ValueError(u"Оберіть завантажений лінк конструкцій і хоча б одну категорію конструкцій і мереж.")
 
     zone = Floor(doc, link, choices["level"], cfg)
 
     def step(text):
         return (lambda i, n: progress(text, i, n)) if progress is not None else None
 
-    structures = [og.Structure(link, 1e9, bics, zone.accepts)]
     found = model_openings(doc, cfg["skip_workset_marker"].upper())
     everything = [o for o in found if o.workset in choices["worksets"]]
     other_openings = [o for o in found if o.workset not in choices["worksets"]]
@@ -480,13 +527,14 @@ def build(doc, choices, progress=None):
     openings = [o for o in wanted if o.level == zone.name]
     no_level = [_opening_record(o, zone) for o in sorted(wanted, key=lambda o: o.z()) if o.level is None]
 
-    missing, small, total = _crossings(doc, structures, everything, other_openings, zone, cfg, step(u"Мережі"))
-    empty = _empty(doc, openings, zone, step(u"Отвори"))
+    missing, small, total, elements, held = _crossings(doc, link, everything, other_openings, zone, choices, cfg,
+                                                       step(u"Мережі"))
+    empty = _empty(doc, openings, held, zone, step(u"Отвори"))
     duplicate = _duplicates(wanted, set(o.id for o in openings), zone, cfg)
     return {"model": doc.Title, "created": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "choices": choices,
             "structure": link.GetLinkDocument().Title, "settings": cfg,
             "openings": len(openings), "openings_by_workset": og._count([{"w": o.workset} for o in openings], "w"),
-            "level_in_link": zone.in_link, "crossings": total, "structure_elements": len(structures[0].items),
+            "level_in_link": zone.in_link, "crossings": total, "structure_elements": elements,
             "missing": missing, "empty": empty, "duplicate": duplicate, "small": small, "no_level": no_level}
 
 

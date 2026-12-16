@@ -38,6 +38,11 @@ DEFAULT_LINK_CATEGORIES = (u"Walls", u"Floors", u"Structural Framing", u"Structu
                            u"Structural Foundations")
 DEFAULT_FOCUS_CATEGORIES = (u"Pipes", u"Pipe Fittings", u"Cable Trays", u"Cable Tray Fittings")
 OPENING_MARKERS = (u"שרוול", u"פתח", u"-OP")
+# The English word counts too (M_Round Face Opening Solid), except in categories where it means something else:
+# an inspection opening of a pipe, a door or window opening.
+OPENING_WORD = u"OPENING"
+OPENING_WORD_NOT_IN = (u"Pipe Fittings", u"Pipe Accessories", u"Duct Fittings", u"Duct Accessories",
+                       u"Cable Tray Fittings", u"Conduit Fittings", u"Doors", u"Windows")
 IGNORED_MARKERS = (u"CHANNEL DRAIN", u"EBL_LIGHT_FIX_CEIL_LED", u"COPY CHECK")  # COPY CHECK: boxes of Copy from Link
 IGNORED_WALL_PREFIXES = (u"INT",)
 # Type names of floors that are placeholders, not structure (Revit's default "Wood Joist..." type in a concrete building).
@@ -348,9 +353,12 @@ def _family_text(element):
 
 
 def is_opening(element):
-    """True for sleeve and opening families, recognised by the markers in their family or type name."""
+    """True for sleeve and opening families, recognised by the markers in their family or type name.
+    The one rule for all tools (Clash in Zone, Check / Missing Openings)."""
     text = _family_text(element)
-    return any(marker in text for marker in OPENING_MARKERS)
+    if any(marker in text for marker in OPENING_MARKERS):
+        return True
+    return OPENING_WORD in text and element.Category is not None and element.Category.Name not in OPENING_WORD_NOT_IN
 
 
 def is_ignored(element):
@@ -432,6 +440,7 @@ class Item(object):
         self.workset = workset
         self.is_opening = is_opening(element)
         self.class_key = class_key(source, element)
+        self.is_structure = element.Category is not None and element.Category.Name in PLANE_STRUCTURE + LINE_STRUCTURE
 
 
 def _box_filter(source, zone, near):
@@ -749,8 +758,7 @@ ANALYSES = [
 
 
 def _is_structure(item):
-    category = item.element.Category
-    return category is not None and category.Name in PLANE_STRUCTURE + LINE_STRUCTURE
+    return item.is_structure   # kept on the item: asked for every pair
 
 
 def selection_ids(doc, element_ids):
@@ -794,13 +802,17 @@ def zone_of_elements(doc, ids, margin_mm=50.0):
     return box, u"виділені елементи: %d" % len(ids)
 
 
+OPENING_TOLERANCE_MM = 10.0   # the middle of a crossing may be this far outside the opening
+
+
 def find_clashes(items, zone, min_depth_mm=0.0, progress=None, focus=None, openings=(), stats=None,
                  analysis=u"all", only=None):
     """Clashes between items as JSON-ready dicts, deepest first.
 
     analysis: "all"; "mep" - only pairs without building structure; "openings" - only MEP x structure
     pairs that pass THROUGH it (each one = an opening is missing); the passes through a sleeve/opening
-    are then listed in stats["opening_passes"] (they are fine).
+    are then listed in stats["opening_passes"] (they are fine); "structure" - the same with every kind
+    (through, touch, inside), for Check Openings.
 
     Pairs from one network of one document and pairs of two linked elements are skipped, and so
     is every pair with a sleeve or opening. focus is a set of category names: a pair counts only
@@ -812,7 +824,7 @@ def find_clashes(items, zone, min_depth_mm=0.0, progress=None, focus=None, openi
     only: a set of host element ids (ints); if given, a pair counts only if one of them is in it.
     """
     min_depth = to_ft(min_depth_mm)
-    tolerance = to_ft(10)
+    tolerance = to_ft(OPENING_TOLERANCE_MM)
     openings = [o.expanded(tolerance) for o in openings]
     in_openings = 0
     clashes = []
@@ -837,7 +849,7 @@ def find_clashes(items, zone, min_depth_mm=0.0, progress=None, focus=None, openi
                 a_structure, b_structure = _is_structure(a), _is_structure(b)
                 if analysis == u"mep" and (a_structure or b_structure):
                     continue
-                if analysis == u"openings" and a_structure == b_structure:
+                if analysis in (u"openings", u"structure") and a_structure == b_structure:
                     continue
             if focus is not None and not (_in_focus(a, focus) or _in_focus(b, focus)):
                 continue
@@ -850,7 +862,7 @@ def find_clashes(items, zone, min_depth_mm=0.0, progress=None, focus=None, openi
                 continue
             if a.source.key != b.source.key and any(o.contains(box.center()) for o in openings):
                 in_openings += 1
-                if analysis == u"openings" and stats is not None:
+                if analysis in (u"openings", u"structure") and stats is not None:
                     stats.setdefault("opening_passes", []).append(
                         {"a": _describe(a), "b": _describe(b),
                          "min": [box.lo.X, box.lo.Y, box.lo.Z], "max": [box.hi.X, box.hi.Y, box.hi.Z]})

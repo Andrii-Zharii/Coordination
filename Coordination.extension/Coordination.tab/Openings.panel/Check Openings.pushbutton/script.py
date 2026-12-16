@@ -29,14 +29,16 @@ SETUP = u"""
     <ComboBox x:Name="level" Margin="0,4,0,2"/>
     <TextBlock TextWrapping="Wrap" Foreground="Gray" Margin="0,0,0,10"
                Text="Місця без отвору шукаю в конструкціях лінка, які мають цей рівень базовим."/>
-    <TextBlock Text="Що перевіряти" FontWeight="Bold"/>
+    <TextBlock Text="Конструкції (з лінка)" FontWeight="Bold"/>
     <WrapPanel x:Name="categories" Margin="0,4,0,10"/>
+    <TextBlock Text="Мережі (з цієї моделі)" FontWeight="Bold"/>
+    <WrapPanel x:Name="networks" Margin="0,4,0,10"/>
     <TextBlock Text="Воркcети отворів (отворів на рівні)" FontWeight="Bold"/>
     <WrapPanel x:Name="worksets" Margin="0,4,0,2"/>
     <TextBlock TextWrapping="Wrap" Foreground="Gray" Margin="0,0,0,10"
                Text="Рахую лише отвори позначених воркcетів. Якщо отвір є, але на іншому воркcеті, місце буде у списку «Бракує отвору» з його ID."/>
     <TextBlock TextWrapping="Wrap" Foreground="Gray" Margin="0,0,0,12"
-               Text="З лінка беру лише конструкції. Мережі й отвори — з цієї моделі."/>
+               Text="Перетини шукає та сама логіка, що й Clash in Zone, разом зі списком «Не колізія»."/>
     <Button Content="Перевірити" Height="30" IsDefault="True" Click="on_run"/>
   </StackPanel>
 </Window>
@@ -81,6 +83,8 @@ class Setup(forms.WPFWindow):
         self.level.SelectedIndex = names.index(first)
         self.category_boxes = [self.add_box(self.categories, title, title in last.get("categories", [])
                                             if last else on) for title, _, on in oc.CATEGORIES]
+        self.network_boxes = [self.add_box(self.networks, title, title in last.get("networks", [title]))
+                              for title, _ in oc.NETWORKS]
         self.workset_names = sorted(set(workset for workset, _ in self.counts))
         chosen = last.get("worksets", self.workset_names)
         self.workset_boxes = [self.add_box(self.worksets, name, name in chosen) for name in self.workset_names]
@@ -103,14 +107,15 @@ class Setup(forms.WPFWindow):
 
     def on_run(self, sender, args):
         categories = [c[0] for c, box in zip(oc.CATEGORIES, self.category_boxes) if box.IsChecked]
+        networks = [n[0] for n, box in zip(oc.NETWORKS, self.network_boxes) if box.IsChecked]
         worksets = [name for name, box in zip(self.workset_names, self.workset_boxes) if box.IsChecked]
-        if self.structure.SelectedIndex < 0 or not categories or not worksets:
-            forms.alert(u"Оберіть лінк конструкцій, хоча б одну категорію і хоча б один воркcет отворів.")
+        if self.structure.SelectedIndex < 0 or not categories or not networks or not worksets:
+            forms.alert(u"Оберіть лінк конструкцій, хоча б одну категорію конструкцій і мереж та хоча б один воркcет отворів.")
             return
         self.choices = {
             "structure_link": gc.id_int(self.links[self.structure.SelectedIndex].Id),
             "level": self.levels[self.level.SelectedIndex][1], "categories": categories,
-            "worksets": worksets}
+            "networks": networks, "worksets": worksets}
         self.Close()
 
 
@@ -166,7 +171,9 @@ class ResultList(forms.WPFWindow):
                 box.Items.Add(u"{}. {}".format(number, oc.row_text(kind, row)))
             box.MouseDoubleClick += self.on_open
             tab = TabItem()
-            tab.Header = u"{} ({})".format(title, len(data[kind]))
+            through = len([row for row in data[kind] if row.get("kind", u"through") == u"through"])
+            rest = u" + {} у кінці списку".format(len(data[kind]) - through) if through < len(data[kind]) else u""
+            tab.Header = u"{} ({}{})".format(title, through, rest)
             tab.Content = box
             self.tabs.Items.Add(tab)
             self.rows[kind] = data[kind]

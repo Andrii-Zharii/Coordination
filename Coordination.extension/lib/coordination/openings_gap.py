@@ -52,7 +52,6 @@ CURVE_BICS = (DB.BuiltInCategory.OST_PipeCurves, DB.BuiltInCategory.OST_DuctCurv
 FITTING_BICS = (DB.BuiltInCategory.OST_PipeFitting, DB.BuiltInCategory.OST_DuctFitting,
                 DB.BuiltInCategory.OST_CableTrayFitting, DB.BuiltInCategory.OST_PipeAccessory,
                 DB.BuiltInCategory.OST_DuctAccessory)
-OPENING_TEXT = (u"שרוול", u"פתח", u"-OP", u"OPENING")
 CELL_FT = 10.0
 
 
@@ -98,25 +97,22 @@ def _pt(p):
 
 
 def _is_opening_family(element):
-    if not isinstance(element, DB.FamilyInstance):
-        return False
-    text = gc._family_text(element)
-    return any(m.upper() in text for m in OPENING_TEXT)
+    return gc.is_opening(element)   # one rule with Clash in Zone
 
 
 # ---------------------------------------------------------------- structure of the link, indexed by cells
 
 class Structure(object):
-    def __init__(self, link, z_max, bics=STRUCTURE_BICS, accept=None):
+    def __init__(self, link, z_max):
         self.link = link
         self.doc = link.GetLinkDocument()
         self.transform = link.GetTotalTransform()
         self.items = []
         self.cells = {}
         collector = (DB.FilteredElementCollector(self.doc).WhereElementIsNotElementType()
-                     .WherePasses(_category_filter(bics)))
+                     .WherePasses(_category_filter(STRUCTURE_BICS)))
         for element in collector:
-            if element.Category is None or not gc.is_real(element) or (accept is not None and not accept(element)):
+            if element.Category is None or not gc.is_real(element):
                 continue
             solids = gc.element_solids(element, self.transform)
             if not solids:
