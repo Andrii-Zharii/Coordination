@@ -27,10 +27,8 @@ SETUP = u"""
                Text="Місця без отвору шукаю в конструкціях лінка, які мають цей рівень базовим."/>
     <TextBlock Text="Що перевіряти" FontWeight="Bold"/>
     <WrapPanel x:Name="categories" Margin="0,4,0,10"/>
-    <TextBlock Text="Мережі яких лінків враховувати" FontWeight="Bold"/>
-    <TextBlock TextWrapping="Wrap" Foreground="Gray"
-               Text="Отвір порожній, якщо через нього не проходить нічого ні в моделі, ні в цих лінках."/>
-    <StackPanel x:Name="networks" Margin="0,4,0,12"/>
+    <TextBlock TextWrapping="Wrap" Foreground="Gray" Margin="0,0,0,12"
+               Text="З лінка беру лише конструкції. Мережі й отвори — з цієї моделі."/>
     <Button Content="Перевірити" Height="30" IsDefault="True" Click="on_run"/>
   </StackPanel>
 </Window>
@@ -74,8 +72,6 @@ class Setup(forms.WPFWindow):
         self.level.SelectedIndex = names.index(first)
         self.category_boxes = [self.add_box(self.categories, title, title in last.get("categories", [])
                                             if last else on) for title, _, on in oc.CATEGORIES]
-        self.link_boxes = [self.add_box(self.networks, gc.link_display_name(l), gc.id_int(l.Id) in
-                                        last.get("network_links", []) if last else oc.has_networks(l)) for l in self.links]
 
     def add_box(self, panel, text, checked):
         box = CheckBox()
@@ -92,8 +88,7 @@ class Setup(forms.WPFWindow):
             return
         self.choices = {
             "structure_link": gc.id_int(self.links[self.structure.SelectedIndex].Id),
-            "level": self.levels[self.level.SelectedIndex][1], "categories": categories,
-            "network_links": [gc.id_int(l.Id) for l, box in zip(self.links, self.link_boxes) if box.IsChecked]}
+            "level": self.levels[self.level.SelectedIndex][1], "categories": categories}
         self.Close()
 
 
@@ -132,15 +127,12 @@ class ResultList(forms.WPFWindow):
     def __init__(self, data, path):
         forms.WPFWindow.__init__(self, RESULT, literal_string=True)
         self.title = data["model"]
-        self.link_ids = [data["choices"]["structure_link"]] + list(data["choices"]["network_links"])
+        self.link_ids = [data["choices"]["structure_link"]]
         worksets = u", ".join(u"{} {}".format(k, v) for k, v in sorted(data["openings_by_workset"].items()))
-        text = u"{}, рівень {}. Отворів зі Schedule Level {}: {} ({}). Мережі: {}.".format(
-            data["structure"], data["choices"]["level"], data["choices"]["level"], data["openings"], worksets,
-            u", ".join(data["networks"]))
+        text = u"{}, рівень {}. Отворів зі Schedule Level {}: {} ({}). Мережі: цієї моделі.".format(
+            data["structure"], data["choices"]["level"], data["choices"]["level"], data["openings"], worksets)
         if not data["level_in_link"]:
             text += u" У лінку НЕМАЄ рівня на цій висоті: місця без отвору не знайдено."
-        if data["links_not_loaded"]:
-            text += u" НЕ завантажені лінки: {}.".format(u", ".join(data["links_not_loaded"]))
         self.info.Text = text + u"\nЗвіт: {}".format(path)
         self.rows = {}
         for kind, title in oc.KINDS:

@@ -2,9 +2,10 @@
 """Check Openings (Openings panel): read-only check of the openings of the model against a structural link.
 
 The user picks the link, the level and the structure categories, so it works in any project.
+Only the structure comes from the link; the networks are always those of the model (user, 2026-12-16).
 Lists:
   - missing   : a network of the model passes the structure and no opening holds it;
-  - empty     : no network passes the opening, neither of the model nor of the chosen links;
+  - empty     : no network of the model passes the opening;
   - duplicate : two openings in the same place (one covers most of the other);
   - small     : the axis of the network is in the opening, but its body (with insulation) sticks out.
   - no_level  : openings of the whole model without a Schedule Level, they belong to no floor.
@@ -78,12 +79,6 @@ def save_choices(title, choices):
         os.makedirs(config.USER_DIR)
     with io.open(CHOICES_PATH, "w", encoding="utf-8") as f:
         f.write(u"%s" % json.dumps(everything, ensure_ascii=False, indent=1))
-
-
-def has_networks(link):
-    """True when the linked model holds pipes, ducts or trays (ticked in the window the first time)."""
-    return (DB.FilteredElementCollector(link.GetLinkDocument()).WhereElementIsNotElementType()
-            .WherePasses(og._category_filter(og.CURVE_BICS)).FirstElementId() != DB.ElementId.InvalidElementId)
 
 
 # ---------------------------------------------------------------- geometry
@@ -361,61 +356,42 @@ def _note(item, length, thick, angle):
 
 # ---------------------------------------------------------------- 2. openings without a network
 
-def _passing(source, opening, mep_filter):
-    """("axis" | "edge" | None, id, text) - how the networks of the source meet the opening."""
-    back = source.transform.Inverse if source.transform is not None else None
-    corners = opening.box.corners()
-    local = gc.Box.of_points([back.OfPoint(p) for p in corners]) if back is not None else opening.box
-    near = DB.BoundingBoxIntersectsFilter(DB.Outline(local.lo, local.hi))
+def _passing(doc, opening, mep_filter):
+    """("axis" | "edge" | None, id) - how the networks of the model meet the opening."""
+    near = DB.BoundingBoxIntersectsFilter(DB.Outline(opening.box.lo, opening.box.hi))
     edge = None
-    for element in (DB.FilteredElementCollector(source.doc).WhereElementIsNotElementType()
+    for element in (DB.FilteredElementCollector(doc).WhereElementIsNotElementType()
                     .WherePasses(mep_filter).WherePasses(near)):
         if og._is_opening_family(element):
             continue
         location = element.Location
         if isinstance(location, DB.LocationCurve) and isinstance(location.Curve, DB.Line):
-            ends = [location.Curve.GetEndPoint(0), location.Curve.GetEndPoint(1)]
-            if source.transform is not None:
-                ends = [source.transform.OfPoint(p) for p in ends]
-            if _clip(_xyz(ends[0]), _xyz(ends[1]), opening.lo, opening.hi):
+            p0, p1 = _xyz(location.Curve.GetEndPoint(0)), _xyz(location.Curve.GetEndPoint(1))
+            if _clip(p0, p1, opening.lo, opening.hi):
                 return u"axis", gc.id_int(element.Id)
             kind = og._kind(element)
             half = gc.to_ft(max(og._size(element, kind)[1:]) / 2.0) if kind else 0.0
-            if _clip(_xyz(ends[0]), _xyz(ends[1]), [v - half for v in opening.lo], [v + half for v in opening.hi]):
+            if _clip(p0, p1, [v - half for v in opening.lo], [v + half for v in opening.hi]):
                 edge = edge or gc.id_int(element.Id)
             continue
         bb = element.get_BoundingBox(None)   # fittings, accessories, flexible pieces: by the middle of the box
-        center = (bb.Min + bb.Max) * 0.5
-        if source.transform is not None:
-            center = source.transform.OfPoint(center)
-        if opening.box.contains(center):
+        if opening.box.contains((bb.Min + bb.Max) * 0.5):
             return u"axis", gc.id_int(element.Id)
         edge = edge or gc.id_int(element.Id)
     return (u"edge", edge) if edge else (None, None)
 
 
-def _empty(doc, openings, sources, zone, progress):
+def _empty(doc, openings, zone, progress):
     mep_filter = og._category_filter(MEP_CATEGORIES)
-    result, by_link = [], 0
+    result = []
     for number, opening in enumerate(openings):
         if progress is not None and number % 10 == 0:
             progress(number, len(openings))
-        edges = []
-        for source in sources:
-            how, value = _passing(source, opening, mep_filter)
-            if how == u"axis":
-                by_link += 1 if source.link is not None else 0
-                break
-            if how == u"edge":
-                edges.append((source, value))
-        else:
-            note = u"жодної мережі"
-            if edges:
-                source, value = edges[0]
-                note = u"мережа лише зачіпає край: %s %d" % (source.name, value)
-            result.append(dict(_opening_record(opening, zone), note=note,
-                               edge_ids=[v for s, v in edges if s.link is None]))
-    return result, by_link
+        how, value = _passing(doc, opening, mep_filter)
+        if how != u"axis":
+            note = u"мережа лише зачіпає край: %d" % value if how else u"жодної мережі"
+            result.append(dict(_opening_record(opening, zone), note=note, edge_ids=[value] if how else []))
+    return result
 
 
 def _opening_record(opening, zone):
@@ -466,8 +442,8 @@ def _duplicates(openings, chosen, zone, cfg):
 # ---------------------------------------------------------------- the check
 
 def build(doc, choices, progress=None):
-    """choices: structure_link (instance id), level (name), categories (titles of CATEGORIES),
-    network_links (instance ids). progress(step text, value, max)."""
+    """choices: structure_link (instance id), level (name), categories (titles of CATEGORIES).
+    progress(step text, value, max)."""
     cfg = settings()
     bics = [bic for title, bic, _ in CATEGORIES if title in choices["categories"]]
     link = doc.GetElement(gc.make_id(choices["structure_link"]))
@@ -489,17 +465,12 @@ def build(doc, choices, progress=None):
     no_level = [_opening_record(o, zone) for o in sorted(wanted, key=lambda o: o.z()) if o.level is None]
 
     missing, small, total = _crossings(doc, structures, everything, zone, cfg, step(u"Мережі"))
-    sources = [gc.Source(doc)] + [gc.Source(doc, l) for l in gc.loaded_links(doc)
-                                  if gc.id_int(l.Id) in choices["network_links"]]
-    empty, by_link = _empty(doc, openings, sources, zone, step(u"Отвори"))
+    empty = _empty(doc, openings, zone, step(u"Отвори"))
     duplicate = _duplicates(wanted, set(o.id for o in openings), zone, cfg)
-    not_loaded = [l.Name.split(u" : ")[0] for l in DB.FilteredElementCollector(doc).OfClass(DB.RevitLinkInstance)
-                  if l.GetLinkDocument() is None]
-    return {"model": doc.Title, "links_not_loaded": sorted(set(not_loaded)), "created": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "choices": choices,
-            "structure": link.GetLinkDocument().Title, "networks": [s.name for s in sources], "settings": cfg,
+    return {"model": doc.Title, "created": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "choices": choices,
+            "structure": link.GetLinkDocument().Title, "settings": cfg,
             "openings": len(openings), "openings_by_workset": og._count([{"w": o.workset} for o in openings], "w"),
             "level_in_link": zone.in_link, "crossings": total, "structure_elements": len(structures[0].items),
-            "only_link_network": by_link,
             "missing": missing, "empty": empty, "duplicate": duplicate, "small": small, "no_level": no_level}
 
 
