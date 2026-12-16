@@ -10,6 +10,7 @@ Lists:
   - empty     : no network of the model passes the opening;
   - duplicate : two openings in the same place (one covers most of the other);
   - small     : the axis of the network is in the opening, but its body (with insulation) sticks out.
+  - unfit     : the opening sticks out of the concrete or does not reach through it (openings_align);
   - no_level  : openings of the whole model without a Schedule Level, they belong to no floor.
 What belongs to the level (user, 2026-12-16: by Schedule Level, not by heights, because floors step and some are
 double height):
@@ -29,6 +30,7 @@ from datetime import datetime
 from pyrevit import DB
 
 from coordination import config
+from coordination import openings_align
 from coordination import openings_gap as og
 from coordination.clash import core as gc
 from coordination.inventory import CASES_DIR, MEP_CATEGORIES, Levels, gc_safe
@@ -42,6 +44,9 @@ DEFAULTS = {
     "small_tolerance_mm": 5.0,       # the network may stick out of the opening this much
     "near_opening_mm": 500.0,        # no opening on the network, but one this close: probably shifted
     "same_place_mm": 300.0,          # pieces of one system this close in one structure element: one place
+    "concrete_fit_mm": 5.0,          # an opening may differ from the concrete this much along its axis
+    "concrete_doubt_mm": 100.0,      # differs by more: aligned only one by one, after a look
+    "max_concrete_mm": 1500.0,       # longer concrete along the opening: a wall lengthwise, not a thickness
     "skip_workset_marker": u"DC",
 }
 CATEGORIES = (
@@ -64,7 +69,8 @@ BASE_LEVEL = (DB.BuiltInParameter.WALL_BASE_CONSTRAINT, DB.BuiltInParameter.FAMI
               DB.BuiltInParameter.INSTANCE_REFERENCE_LEVEL_PARAM, DB.BuiltInParameter.SCHEDULE_LEVEL_PARAM,
               DB.BuiltInParameter.LEVEL_PARAM)
 KINDS = ((u"missing", u"Бракує отвору"), (u"empty", u"Отвір без мережі"), (u"duplicate", u"Дублікати"),
-         (u"small", u"Отвір замалий або зміщений"), (u"no_level", u"Без Schedule Level"))
+         (u"small", u"Отвір замалий або зміщений"),
+         (u"unfit", u"Не по бетону"), (u"no_level", u"Без Schedule Level"))
 CHOICES_PATH = os.path.join(config.USER_DIR, "check_openings.json")   # last choices of the window, per model
 
 
@@ -72,6 +78,10 @@ def settings():
     cfg = dict(DEFAULTS)
     cfg.update(config.load().get("openings_check", {}))
     return cfg
+
+
+def structure_bics(choices):
+    return [bic for title, bic, _ in CATEGORIES if title in choices["categories"]]
 
 
 def load_choices(title):
@@ -532,11 +542,14 @@ def build(doc, choices, progress=None):
                                                        step(u"Мережі"))
     empty = _empty(doc, openings, held, zone, step(u"Отвори"))
     duplicate = _duplicates(wanted, set(o.id for o in openings), zone, cfg)
+    unfit = openings_align.find(doc, link, openings, structure_bics(choices), lambda o: _opening_record(o, zone), cfg,
+                                step(u"Глибина отворів"))
     return {"model": doc.Title, "created": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "choices": choices,
             "structure": link.GetLinkDocument().Title, "settings": cfg,
             "openings": len(openings), "openings_by_workset": og._count([{"w": o.workset} for o in openings], "w"),
             "level_in_link": zone.in_link, "crossings": total, "structure_elements": elements,
-            "missing": missing, "empty": empty, "duplicate": duplicate, "small": small, "no_level": no_level}
+            "missing": missing, "empty": empty, "duplicate": duplicate, "small": small, "unfit": unfit,
+            "no_level": no_level}
 
 
 def _folder(title):
@@ -583,6 +596,9 @@ def row_text(kind, r):
     if kind == u"empty":
         return u"%s  %s %s  %s, %s  —  %s   [%d]" % (r["level"], r["in"], r["size"], r["type"], r["workset"],
                                                     r["note"], r["opening_id"])
+    if kind == u"unfit":
+        return u"%s  %s %s  %s, %s  —  %s%s   [%d]" % (r["level"], r["in"], r["size"], r["type"], r["workset"], r["note"],
+                                                      u"  (перегляньте)" if r["doubtful"] else u"", r["opening_id"])
     if kind == u"no_level":
         return u"%s  %s %s  %s, %s   [%d]" % (r["level"], r["in"], r["size"], r["type"], r["workset"], r["opening_id"])
     if kind == u"duplicate":

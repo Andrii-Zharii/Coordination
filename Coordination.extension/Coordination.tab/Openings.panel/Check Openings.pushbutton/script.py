@@ -2,7 +2,8 @@
 """Check Openings: missing, empty, duplicate and too small openings of one level, against a chosen structural link.
 The windows are shared with Clash in Zone (coordination.check_ui), the crossings are found by its logic.
 The check changes nothing in the model except the CLASH Navigator 3D view (double-click a row).
-«Поставити отвір» under the list of missing openings places them for the selected rows (coordination.openings_place)."""
+«Поставити отвір» under the list of missing openings places them for the selected rows (coordination.openings_place).
+«Вирівняти по бетону» fits openings to the slab / wall they stand in (coordination.openings_align)."""
 __persistentengine__ = True
 
 import os
@@ -11,6 +12,7 @@ from System.Collections.Generic import List
 from pyrevit import revit, forms, DB
 
 from coordination import check_ui as ui
+from coordination import openings_align as al
 from coordination import openings_check as oc
 from coordination import openings_place as op
 from coordination.clash import core as gc
@@ -183,6 +185,84 @@ def dismissing_tool(data, order, refresh, back):
     return ui.Tool(u"Повернути в перевірку" if back else u"Отвір не потрібен", run)
 
 
+def standing_row(doc, row):
+    """The row with the ID that is in the model now: an aligned opening may have a new one, Undo brings the old back."""
+    for value in (row.get("new_id"), row["opening_id"]):
+        if value and doc.GetElement(gc.make_id(value)) is not None:
+            return dict(row, opening_id=value)
+    return None
+
+
+def show_unfit(data, row, text):
+    def run(uidoc):
+        now = standing_row(uidoc.Document, row) if uidoc.Document.Title == data["model"] else row
+        if now is None:
+            return u"Цього отвору вже немає в моделі."
+        return ui.show_place(data["model"], oc.entry(now), text, [data["choices"]["structure_link"]])(uidoc)
+    return run
+
+
+def aligning_tool(data, path):
+    """«Вирівняти по бетону» under the openings that do not match the concrete."""
+    def run(uidoc, positions):
+        doc = uidoc.Document
+        if doc.Title != data["model"]:
+            return u"Цей список для моделі {}. Зробіть її активною.".format(data["model"]), {}
+        link = doc.GetElement(gc.make_id(data["choices"]["structure_link"]))
+        if link is None or link.GetLinkDocument() is None:
+            return u"Лінк конструкцій не завантажено.", {}
+        cfg, bics, cache = oc.settings(), oc.structure_bics(data["choices"]), {}
+        keys = set(int(b) for b in bics)
+        lines, ready, left, lost = [], {}, [], 0
+        for n in positions:
+            row = standing_row(doc, data["unfit"][n])
+            element = doc.GetElement(gc.make_id(row["opening_id"])) if row is not None else None
+            fresh = al.check(link, element, keys, cfg, cache) if element is not None else None   # as it is now
+            if fresh is None:
+                left.append(u"{}. уже гаразд або отвору немає".format(n + 1))
+            elif fresh["doubtful"] and len(positions) > 1:
+                left.append(u"{}. {}: велика різниця, вирівнюйте окремо".format(n + 1, fresh["note"]))
+            else:
+                ready[row["opening_id"]] = n
+                lines.append(u"{}. [{}] {}: {}".format(n + 1, row["opening_id"], fresh["note"], al.WAYS[fresh["way"]]))
+                others = al.neighbours(doc, element) if fresh["way"] == u"plane" else []
+                if others:
+                    lines.append(u"     на тій самій площині, зсунуться разом: {}".format(u", ".join(str(i) for i in others)))
+                if fresh["way"] == u"replace":
+                    lost += len(al.tags_and_dimensions(element)[1])
+        if not ready:
+            return u"Нічого вирівнювати:\n" + u"\n".join(left), {}
+        if lost:
+            lines.append(u"Розміри (dimensions), прив'язані до замінених отворів, зникнуть: {}.".format(lost))
+        if not forms.alert(u"Вирівняти отвори по бетону: {}?".format(len(ready)), sub_msg=u"\n".join(lines), yes=True,
+                           no=True, expanded=u"Не чіпаю:\n" + u"\n".join(left) if left else None):
+            return u"Отвори не змінено.", {}
+        done, failed = al.align(doc, link, sorted(ready), bics, cfg)
+        for old, new in done.items():
+            data["unfit"][ready[old]]["new_id"] = new
+        if done:
+            oc.save(data, path)
+            uidoc.Selection.SetElementIds(List[DB.ElementId]([gc.make_id(i) for i in done.values()]))
+        status = u"Вирівняно отворів: {}. Скасувати: Ctrl+Z.".format(len(done))
+        for old, why in sorted(failed.items()):
+            status += u"\nРядок {}: {}.".format(ready[old] + 1, why)
+        return status, dict((ready[old], u"✚ ") for old in done)
+    return ui.Tool(u"Вирівняти по бетону", run)
+
+
+def aligned(doc, data):
+    """Numbers of the rows aligned from this list and not undone."""
+    link = doc.GetElement(gc.make_id(data["choices"]["structure_link"]))
+    if link is None or link.GetLinkDocument() is None:
+        return set()
+    keys, cfg, cache, result = set(int(b) for b in oc.structure_bics(data["choices"])), oc.settings(), {}, set()
+    for n, row in enumerate(data.get("unfit", [])):
+        element = doc.GetElement(gc.make_id(row["new_id"])) if row.get("new_id") else None
+        if element is not None and al.check(link, element, keys, cfg, cache) is None:
+            result.add(n)
+    return result
+
+
 def make_tabs(doc, data, path, refresh):
     link = [data["choices"]["structure_link"]]
     standing = set(int(n) for n, ids in data.get("placed", {}).items()   # placed from this list, and not undone
@@ -204,6 +284,16 @@ def make_tabs(doc, data, path, refresh):
             rest = u" + {} у кінці списку".format(len(order) - through) if through < len(order) else u""
             tabs.append((u"{} ({}{})".format(title, through, rest), missing_rows(order),
                          [placing_tool(data, path, order), dismissing_tool(data, order, refresh, False)]))
+            continue
+        if kind == u"unfit":
+            if kind not in data:   # a list saved before this check existed
+                tabs.append((title + u" (запустіть перевірку)", [], []))
+                continue
+            good, rows = aligned(doc, data), []
+            for n, row in enumerate(data[kind]):
+                text = u"{}. {}".format(n + 1, oc.row_text(kind, row))
+                rows.append((u"✚ " + text if n in good else text, show_unfit(data, row, text)))
+            tabs.append((u"{} ({})".format(title, len(rows)), rows, [aligning_tool(data, path)]))
             continue
         rows = []
         for number, row in enumerate(data[kind], 1):
