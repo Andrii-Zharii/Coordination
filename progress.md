@@ -26,9 +26,12 @@ Close Openings, специфікація «Нові отвори (auto)».
 | 6 | Розрізи: оформлення | в роботі | Annotate Sections, Tag Plan, Sheet Layout |
 | 7 | Ревізії | не почато | |
 | 8 | Копіювання мереж | в роботі | Copy from Link, Check List / Next / Previous |
-| — | Отвори | в роботі | Place Openings (2026-11-26), план отворів у Clash у зоні; Model Inventory, Missing Openings, Fill Openings, Opening Here, Close Openings (2026-12-11). Цеглини немає в docs/vision.md, розділ 6 |
+| — | Отвори | в роботі | Place Openings (2026-11-26), план отворів у Clash у зоні; Model Inventory, Missing Openings, Fill Openings, Opening Here, Close Openings (2026-12-11). |
 
 ## Журнал
+
+### 2026-12-16
+- docs/vision.md: виправлено шість застарілих місць (де інструмент колізій, мова кнопок, рушій, цеглина 1), у розділ 6 додано отвори і посилання на статуси.
 
 ### 2026-12-15
 - Прибрано Fix Joints (рішення команди): кнопку, `pipes/joints.py`, розділ `fix_joints` у налаштуваннях, опис у README.md. Код лишився в історії git (коміт 39eea30).
