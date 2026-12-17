@@ -213,7 +213,7 @@ def place(doc, rows, choices):
     """rows: [(row number, row of the list "missing")]. One undo step.
     Returns ({row number: [opening ids]}, {row number: reason}). An opening that fails its check is not left behind."""
     chosen = Families(doc, choices["families"])
-    level = [l for l in DB.FilteredElementCollector(doc).OfClass(DB.Level) if l.Name == choices["level"]][0]
+    levels = dict((l.Name, l) for l in DB.FilteredElementCollector(doc).OfClass(DB.Level))
     placed, failed = {}, {}
     transaction = fill._start(doc, u"Поставити отвір: %d" % len(rows))
     try:
@@ -222,9 +222,10 @@ def place(doc, rows, choices):
             step = DB.SubTransaction(doc)
             step.Start()
             try:
+                level = levels[row.get("schedule_level", choices["level"])]   # checked in a section box: its own level
                 ids = []
                 for plan in plans(doc, row, chosen):
-                    comment = u"%s %s, %s #%d" % (COMMENT, choices["level"], plan["mep"].Category.Name,
+                    comment = u"%s %s, %s #%d" % (COMMENT, level.Name, plan["mep"].Category.Name,
                                                   gc.id_int(plan["mep"].Id))
                     ids.append(gc.id_int(_place(doc, plan, workset_id, level.Id, comment).Id))
                 step.Commit()

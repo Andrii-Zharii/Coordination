@@ -25,19 +25,31 @@ def ask(doc):
     levels = [name for _, name in Levels(doc).items]
     counts = oc.count_openings(doc)
     worksets = sorted(set(workset for workset, _ in counts))
+    box = oc.section_box(doc.ActiveView)
     level = last.get("level")
-    if level not in levels:   # the level of the open plan
+    if box:   # a 3D view with a section box is open: check the box
+        level = oc.BOX
+    if level not in levels and not (level == oc.BOX and box):   # the level of the open plan
         view_level = getattr(doc.ActiveView, "GenLevel", None)
         level = view_level.Name if view_level is not None and view_level.Name in levels else levels[0]
 
+    places = [(n, u"{}   ({} отв.)".format(n, sum(c for (_, l), c in counts.items() if l == n))) for n in levels]
+    if box:
+        size = u" x ".join(u"%.1f" % (gc.to_mm(box.hi[k] - box.lo[k]) / 1000.0) for k in range(3))
+        places.insert(0, (oc.BOX, u"Section box виду «{}» ({} м): усе в ньому, будь-якого рівня".format(
+            doc.ActiveView.Name, size)))
+        inside = og_count([o for o in oc.model_openings(doc, oc.settings()["skip_workset_marker"].upper())
+                           if box.contains(o.box.center())])
+
     def on_level(name):
+        if name == oc.BOX:
+            return dict((w, u"{} ({} у боксі)".format(w, inside.get(w, 0))) for w in worksets)
         return dict((w, u"{} ({})".format(w, counts.get((w, name), 0))) for w in worksets)
 
     window = ui.ChoiceWindow(u"Check Openings")
-    level_box = ui.Choice(window, u"Де шукати: рівень (Schedule Level отворів)",
-                          [(n, u"{}   ({} отв.)".format(n, sum(c for (_, l), c in counts.items() if l == n)))
-                           for n in levels], level,
-                          hint=u"Місця без отвору шукаю в конструкціях лінка, які мають цей рівень базовим.",
+    level_box = ui.Choice(window, u"Де шукати: рівень (Schedule Level отворів) або section box", places, level,
+                          hint=u"Рівень: місця без отвору шукаю в конструкціях лінка, які мають цей рівень базовим. "
+                               u"Section box є у списку, коли відкрито 3D-вид з увімкненим боксом.",
                           changed=lambda: workset_box.set_texts(on_level(level_box.key)))
     network_box = ui.Checks(window, u"Мережі (з цієї моделі)",
                             [(t, t, t in last.get("networks", [t])) for t, _ in oc.NETWORKS])
@@ -88,8 +100,17 @@ def ask(doc):
     if not accepted and not window.reopened:
         return None
     return {"reopen": report if window.reopened else None, "structure_link": link_box.key, "level": level_box.key,
+            "box": [[round(gc.to_mm(v), 1) for v in (p.X, p.Y, p.Z)] for p in (box.lo, box.hi)] if box else None,
             "categories": category_box.keys, "networks": network_box.keys, "worksets": workset_box.keys,
             "new_workset": new_box.key, "families": dict((kind, box.key) for kind, box in family_boxes.items())}
+
+
+def og_count(openings):
+    """{workset: number of openings}."""
+    result = {}
+    for opening in openings:
+        result[opening.workset] = result.get(opening.workset, 0) + 1
+    return result
 
 
 def show_missing(data, row, text):
@@ -335,8 +356,10 @@ def make_tabs(doc, data, path, refresh):
 
 def show(doc, data, path):
     choices = data["choices"]
-    info = u"Перевірка {}. {}, рівень {}. Отворів зі Schedule Level {}: {} ({}). Мережі: {}.".format(
-        data["created"][:16], data["structure"], choices["level"], choices["level"], data["openings"],
+    where = u"рівень {}. Отворів зі Schedule Level {}".format(choices["level"], choices["level"]) \
+        if choices["level"] != oc.BOX else u"section box {} … {} мм. Отворів у боксі".format(*choices["box"])
+    info = u"Перевірка {}. {}, {}: {} ({}). Мережі: {}.".format(
+        data["created"][:16], data["structure"], where, data["openings"],
         u", ".join(u"{} {}".format(k, v) for k, v in sorted(data["openings_by_workset"].items())),
         u", ".join(choices["networks"]).lower())
     if not data["level_in_link"]:

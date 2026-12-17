@@ -13,6 +13,8 @@ Lists:
   - unfit     : the opening sticks out of the concrete or does not reach through it (openings_align);
   - mark      : the floor mark is on in a wall opening or off in a slab opening (openings.floor_mark);
   - no_level  : openings of the whole model without a Schedule Level, they belong to no floor.
+Instead of a level the user may pick the section box of the active 3D view (user, 2026-12-17): then everything in
+the box counts, whatever its level (BoxZone); a new opening gets the level at or below it as Schedule Level.
 What belongs to the level (user, 2026-12-16: by Schedule Level, not by heights, because floors step and some are
 double height):
   - an opening: its Schedule Level;
@@ -184,6 +186,13 @@ class Floor(object):
         """Height over the chosen level in metres: "B01 +3.26"."""
         return u"%s %+.2f" % (self.name, gc.to_mm(z - self.z) / 1000.0)
 
+    def level_of(self, item, point):
+        """Schedule Level of a new opening at the point in the linked element item."""
+        return self.name
+
+    def has(self, opening):
+        return opening.level == self.name
+
     def _base(self, element):
         """Name of the base level of a linked element, u"" when it has none."""
         for bip in BASE_LEVEL:
@@ -204,12 +213,68 @@ class Floor(object):
         base = self._base(element)
         return base == self.name or base == u"" or self._by_height(element.get_BoundingBox(None))
 
-    def holds(self, item, z):
+    def holds(self, item, point):
+        z = point.Z
         base = self._base(item.element)
         if base and item.box.hi.Z - item.box.lo.Z <= self.tall:
             return base == self.name
         below = [n for e, _, n in self.link_levels if e <= z + gc.to_ft(300)]
         return bool(below) and below[-1] == self.name
+
+
+BOX = u"__box__"   # the "level" of the choices when the check runs in a section box
+
+
+def section_box(view):
+    """(low, high) corners of the section box of a 3D view in model coordinates (the box around it when it is turned),
+    or None."""
+    if not isinstance(view, DB.View3D) or not view.IsSectionBoxActive:
+        return None
+    box = view.GetSectionBox()
+    corners = [box.Transform.OfPoint(DB.XYZ(x, y, z)) for x in (box.Min.X, box.Max.X)
+               for y in (box.Min.Y, box.Max.Y) for z in (box.Min.Z, box.Max.Z)]
+    return gc.Box.of_points(corners)
+
+
+class BoxZone(Floor):
+    """A section box instead of a level: everything in it, of any level."""
+
+    def __init__(self, doc, link, box_mm, cfg, used):
+        """used: names of the levels the openings of the model have as Schedule Level; the place of a row and the
+        Schedule Level of a new opening are counted from them (a model may hold levels of other buildings too)."""
+        Floor.__init__(self, doc, link, Levels(doc).items[0][1], cfg)
+        self.box = gc.Box(DB.XYZ(*[gc.to_ft(v) for v in box_mm[0]]), DB.XYZ(*[gc.to_ft(v) for v in box_mm[1]]))
+        self.levels = Levels(doc)
+        if any(n in used for _, n in self.levels.items):
+            self.levels.items = [(e, n) for e, n in self.levels.items if n in used]
+        self.name = u"Section box"
+        self.in_link = True
+        self.to_link = link.GetTotalTransform()
+
+    def place(self, z, name=None):
+        name = name or self.levels.at(z)
+        return u"%s %+.2f" % (name, gc.to_mm(z - dict((n, e) for e, n in self.levels.items)[name]) / 1000.0)
+
+    def level_of(self, item, point):
+        """As the team does it: the base level of the linked wall / slab (a slab is the floor of the level above it),
+        else the level at or below the point."""
+        base = self._base(item.element)
+        if base in dict((n, e) for e, n in self.levels.items) and item.box.hi.Z - item.box.lo.Z <= self.tall:
+            return base
+        return self.levels.at(point.Z)
+
+    def has(self, opening):
+        return self.box.contains(opening.box.center())
+
+    def accepts(self, element):
+        bb = element.get_BoundingBox(None)
+        if bb is None:
+            return False
+        box = gc.Box.of_points([self.to_link.OfPoint(p) for p in gc.Box(bb.Min, bb.Max).corners()])
+        return all(box.lo[k] <= self.box.hi[k] and box.hi[k] >= self.box.lo[k] for k in range(3))
+
+    def holds(self, item, point):
+        return self.box.contains(point)
 
 
 def model_openings(doc, skip):
@@ -291,7 +356,7 @@ def _crossings(doc, link, openings, others, floor, choices, cfg, progress):
         network, wall = by_id[mep["id"]], concrete_by_id[concrete["id"]]
         box = gc.Box(DB.XYZ(*clash["min"]), DB.XYZ(*clash["max"]))
         mid = box.center()
-        if not floor.holds(wall, mid.Z):
+        if not floor.holds(wall, mid):
             continue
         total += 1
         angle = _angle(network, wall)
@@ -300,9 +365,11 @@ def _crossings(doc, link, openings, others, floor, choices, cfg, progress):
         size = mep["size"]
         if kind:
             size = u"Ø%.0f" % diameter if diameter else u"%.0fx%.0f" % (width, height)
+        level = floor.level_of(wall, mid)
         record = {"mep_id": mep["id"], "category": mep["category"], "system": og._system(network.element),
                   "network": mep["network"], "workset": mep["workset"], "kind": clash.get("kind", u"through"),
-                  "size": size, "link_id": concrete["link_id"], "level": floor.place(mid.Z),
+                  "size": size, "link_id": concrete["link_id"], "schedule_level": level,
+                  "level": floor.place(mid.Z, level) if isinstance(floor, BoxZone) else floor.place(mid.Z),
                   "structure": {"category": concrete["category"], "type": concrete["type"], "id": concrete["id"]},
                   "p0": _xyz(box.lo), "p1": _xyz(box.hi)}
         if "kind" in clash:   # find_clashes returned it as a clash: no opening holds it
@@ -534,20 +601,22 @@ def build(doc, choices, progress=None):
     if not choices["categories"] or not choices["networks"] or link is None or link.GetLinkDocument() is None:
         raise ValueError(u"Оберіть завантажений лінк конструкцій і хоча б одну категорію конструкцій і мереж.")
 
-    zone = Floor(doc, link, choices["level"], cfg)
+    found = model_openings(doc, cfg["skip_workset_marker"].upper())
+    zone = BoxZone(doc, link, choices["box"], cfg, set(o.level for o in found)) if choices["level"] == BOX else \
+        Floor(doc, link, choices["level"], cfg)
 
     def step(text):
         return (lambda i, n: progress(text, i, n)) if progress is not None else None
 
-    found = model_openings(doc, cfg["skip_workset_marker"].upper())
     everything = [o for o in found if o.workset in choices["worksets"]]
     other_openings = [o for o in found if o.workset not in choices["worksets"]]
     # an opening is checked when its structure category is chosen: slab openings with slabs, the others with the rest
     slabs = any(t in choices["categories"] for t in (u"Плити", u"Фундаменти"))
     others = any(t in choices["categories"] for t in (u"Стіни", u"Балки", u"Колони"))
     wanted = [o for o in everything if (slabs if o.slab else others)]
-    openings = [o for o in wanted if o.level == zone.name]
-    no_level = [_opening_record(o, zone) for o in sorted(wanted, key=lambda o: o.z()) if o.level is None]
+    openings = [o for o in wanted if zone.has(o)]
+    no_level = [_opening_record(o, zone) for o in sorted(wanted, key=lambda o: o.z())
+                if o.level is None and (choices["level"] != BOX or zone.has(o))]
 
     missing, small, total, elements, held = _crossings(doc, link, everything, other_openings, zone, choices, cfg,
                                                        step(u"Мережі"))
