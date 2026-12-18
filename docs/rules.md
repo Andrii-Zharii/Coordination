@@ -81,6 +81,47 @@ The mark is on in an opening of a slab and off in a lying one (wall, beam, colum
 sets it (`openings.set_floor_marks`); Check Openings lists and corrects the wrong ones. Parameter names: setting
 `openings.floor_mark_parameters`.
 
+## Zone rules (corridor), 2026-12-18 — checked by *Check Zone Rules*
+Given by the user in the thread of 2026-12-18 (in the Nesher L09 corridor report `cases/nesher-L09-corridor-check.md`
+they are R1–R4). Numbered Z1–Z6 here so they do not mix with R1–R15 above. All numbers are in the settings
+`zone_rules`; the values are still to be confirmed by the team.
+
+### Z1. Longitudinal services ≥ 200 mm above the suspended ceiling — confirmed 2026-12-18 (user), in tool (check only)
+Bottom of a corridor main at least **200 mm** (allowed **150**) above the top of the ceiling under it (access to the
+ceiling, lights, diffusers). By a corridor wall (within 300 mm) less is accepted: in the Nesher report the north
+water 62 mm over the gypsum strip by the wall was an exception, gas 7–11 mm by the wall was not; the tool uses 50 mm
+there (`side_gap_min_mm`). **To confirm:** what exactly makes the side exception (distance from the wall, or a fixed
+ceiling strip under the service).
+
+### Z2. 200 mm access around the free corner of the outer tray — confirmed 2026-12-18 (user), in tool (check only)
+No pipe or duct within **200 mm** of the free bottom corner of the outermost tray of a bank that is not fixed to a wall
+(to lay cables in). Trays closer than 100 mm side by side are one bank.
+
+### Z3. Close parallel pipes at one level — confirmed 2026-12-18 (user), in tool (check only)
+Two parallel pipes close to each other (axes closer than **300 mm** in plan) are laid at one level (common hangers):
+difference of the bottoms ≤ **30 mm** (25 mm was called "a trifle" in the report). Sloped pipes are left out.
+**To confirm:** the distance, and level by bottom or by centre.
+
+### Z4. Services above trays — confirmed 2026-12-18 (user), in tool (check only)
+Over a tray: a parallel service at least **200 mm** (allowed **150**) above it, a crossing one at least **100 mm**.
+
+### Z5. Free space under trays for hangers — observed (from the coordinator's brief), in tool (check only)
+At least **200 mm** free under a tray. **To confirm** with the team: is this the rule, and is it measured to services
+only or to the ceiling too.
+
+### Z6. Unification — confirmed 2026-12-18 (user), in tool (check only)
+"What is done several times must be the same next time; three similar places built a bit differently must be unified."
+The tool compares the branches of one system, size and kind of target (room off the corridor / other) by the heights of
+their pieces against the main and the number of rises up to the anchor, and lists the groups built in more than one way.
+
+### Decisions of 2026-12-18 (user)
+- **Unification is more important than the smallest number of changes.**
+- A pipe that is moved takes its opening with it (the opening is moved too).
+- Zoning is the base: the tool must know the corridor (where all the networks run), the rooms off the corridor (where
+  the networks enter from the corridor) and the other rooms / zones.
+- A branch is joined to the corridor solution at its anchor: the first element at least 500 mm past the corridor wall.
+- A new network may later appear in a place: the solution should leave room for it (how much — to decide).
+
 ## R11. Other resolutions — team notes
 - Change the connection type so pipes do not enter the wall and the duct (11-58 #3: sewage × kitchen hood exhaust; fittings rebuilt).
 - Route around the duct (11-58 #8: fire water 90 × fresh air duct 170x60).

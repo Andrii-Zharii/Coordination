@@ -70,6 +70,12 @@ asked) — then a level, a height range (mm), host worksets, the categories to c
 Clash settings and the last results are kept in `%APPDATA%\pyRevit\GRHL Clash\`. Code: `lib/coordination/clash/core.py`.
 The windows of *Clash in Zone* and *Check Openings* are one module, `lib/coordination/check_ui.py`: change the look there and both change.
 
+### Zone panel
+
+| Button | What it does |
+|---|---|
+| **Check Zone Rules** | Read-only, for any project (only the CLASH Navigator 3D view changes when a row is shown). Open a 3D view with a **section box** around the place (a corridor with the rooms off it) or **select elements** (e.g. a scope box of the zone), click. One window (the same design as *Check Openings*): the place, the architectural link, the networks (pipes, ducts, cable trays; conduits optional). **Zones**: the rooms of the link (else its ceilings, else the selected scope boxes, else the whole place) — *corridor* (its name has a word of `corridor_names`, Hebrew «מסדרון» too, or many long parallel runs along its walls and narrow), *room off the corridor* (next to a corridor), *other*. In the tab «Зони» select zones and press a kind to change it: the choice is kept in `cases/<model>/zones.json` and the check runs again. **Mains**: straight runs (joined through fittings) along the corridor walls, at least 3 m inside it. **Branches**: what leaves a main, followed through the connections; the **anchor** is the first element 500 mm past the corridor wall (`entry_zone_mm`). **Rules** (docs/rules.md, Z1–Z6, numbers in the settings `zone_rules`): Z1 mains ≥ 200 mm (min. 150) above the top of the ceiling, by a wall 50; Z2 nothing within 200 mm of the free bottom corner of the outer tray not fixed to a wall; Z3 parallel pipe mains closer than 300 mm at one level (±30 mm); Z4 over trays ≥ 200 (min. 150) parallel, ≥ 100 crossing; Z5 ≥ 200 mm free under trays; Z6 similar branches (system, size, target) that leave the main in different ways. Floating list: tabs «Зони», «Головні», «Відводи» and one per rule, ‼ = below the allowed minimum, Show / Next / double-click. The window and the report show a self-check. Report: `cases/<model>/zone-check/<date>.md` (+ `.json` to open the list again). Code: `lib/coordination/zone/`. |
+
 **Refresh Group**: re-checks only the group open in the navigator (clash check with the last settings in
 its area, +300 mm). Resolved clashes and their Clash Region boxes disappear; an empty group is marked *resolved* and
 Next / Previous skip it. Other clashes found in that spot are reported, not added.

@@ -1,0 +1,409 @@
+# -*- coding: utf-8 -*-
+"""MEP of the checked place for Check Zone Rules: segments, straight runs, mains of the corridor, branches.
+
+Segment - a straight pipe / duct / cable tray / conduit of the model: axis, outer size (with insulation if asked).
+Part    - a fitting, accessory or terminal: its box.
+Run     - straight segments joined end to end (directly or through up to two fittings / accessories), parallel and
+          on one line: one "line" of a network along the corridor.
+Main    - a run in a corridor, along one of its long walls, at least main_min_length_mm inside the corridor.
+Branch  - what leaves a main (through a tee, a tap or an elbow at its end): the connected elements followed from the
+          main until another main or branch_max_elements. Its anchor is the first element (by connection order)
+          that is at least entry_zone_mm past the corridor wall: the point where the corridor solution meets the room.
+Worksets with skip_workset_marker in the name are left out (their content is not coordinated).
+"""
+import math
+
+from pyrevit import DB
+
+from coordination import mep
+from coordination.clash import core as gc
+from coordination.zone import geometry as g
+
+# (title in the window, our category name, straight category, parts of the same network)
+NETWORKS = (
+    (u"Труби", u"Pipes", DB.BuiltInCategory.OST_PipeCurves,
+     (DB.BuiltInCategory.OST_PipeFitting, DB.BuiltInCategory.OST_PipeAccessory, DB.BuiltInCategory.OST_Sprinklers,
+      DB.BuiltInCategory.OST_PlumbingFixtures)),
+    (u"Повітропроводи", u"Ducts", DB.BuiltInCategory.OST_DuctCurves,
+     (DB.BuiltInCategory.OST_DuctFitting, DB.BuiltInCategory.OST_DuctAccessory, DB.BuiltInCategory.OST_DuctTerminal)),
+    (u"Лотки", u"Cable Trays", DB.BuiltInCategory.OST_CableTray, (DB.BuiltInCategory.OST_CableTrayFitting,)),
+    (u"Кондуїти", u"Conduits", DB.BuiltInCategory.OST_Conduit, (DB.BuiltInCategory.OST_ConduitFitting,)),
+)
+SHORT = {u"Pipes": u"Труба", u"Ducts": u"Повітропровід", u"Cable Trays": u"Лоток", u"Conduits": u"Кондуїт"}
+TRAY = u"Cable Trays"
+
+
+def _double(element, bip):
+    param = element.get_Parameter(bip)
+    return param.AsDouble() if param is not None and param.HasValue else 0.0
+
+
+def _size_text(element):
+    param = element.get_Parameter(DB.BuiltInParameter.RBS_CALCULATED_SIZE)
+    return (param.AsString() if param is not None else u"") or u""
+
+
+class Segment(object):
+    """A straight MEP element. Points are (x, y, z) in feet; half_w / half_h: half of the outer width / height."""
+
+    def __init__(self, doc, element, cfg):
+        line = element.Location.Curve
+        a, b = line.GetEndPoint(0), line.GetEndPoint(1)
+        self.id = gc.id_int(element.Id)
+        self.category = mep.category_name(element)
+        self.p0, self.p1 = (a.X, a.Y, a.Z), (b.X, b.Y, b.Z)
+        self.plan_length = math.hypot(b.X - a.X, b.Y - a.Y)
+        self.dir = g.unit2(g.sub(self.p1, self.p0))
+        self.horizontal = mep.angle_from_horizontal_deg(element) <= cfg["horizontal_max_deg"]
+        self.system = mep.system_name(element)
+        self.size = _size_text(element)
+        self.workset = gc._workset_name(doc, element)
+        height = mep.vertical_size(element)
+        if self.category == u"Pipes":
+            across = _double(element, DB.BuiltInParameter.RBS_PIPE_OUTER_DIAMETER)
+        elif self.category == TRAY:
+            across = _double(element, DB.BuiltInParameter.RBS_CABLETRAY_WIDTH_PARAM)
+        elif self.category == u"Conduits":
+            across = _double(element, DB.BuiltInParameter.RBS_CONDUIT_OUTER_DIAM_PARAM)
+        else:
+            across = _double(element, DB.BuiltInParameter.RBS_CURVE_WIDTH_PARAM) or \
+                _double(element, DB.BuiltInParameter.RBS_CURVE_DIAMETER_PARAM)
+        self.round = self.category in (u"Pipes", u"Conduits") or \
+            (self.category == u"Ducts" and _double(element, DB.BuiltInParameter.RBS_CURVE_DIAMETER_PARAM) > 0)
+        insulation = 0.0
+        if cfg["with_insulation"] and self.category in (u"Pipes", u"Ducts"):
+            insulation = _double(element, DB.BuiltInParameter.RBS_REFERENCE_INSULATION_THICKNESS)
+        self.half_w = (across or height) / 2.0 + insulation
+        self.half_h = height / 2.0 + insulation
+        r = max(self.half_w, self.half_h)
+        self.lo = tuple(min(self.p0[k], self.p1[k]) - r for k in range(3))
+        self.hi = tuple(max(self.p0[k], self.p1[k]) + r for k in range(3))
+
+    def at(self, t):
+        return tuple(a + t * (b - a) for a, b in zip(self.p0, self.p1))
+
+    def z_at(self, along):
+        """Height of the axis at the plan distance along from p0 (straight on past the ends)."""
+        if self.plan_length < 1e-9:
+            return (self.p0[2] + self.p1[2]) / 2.0
+        return self.p0[2] + (self.p1[2] - self.p0[2]) * along / self.plan_length
+
+    def slope(self):
+        return abs(self.p1[2] - self.p0[2]) / self.plan_length if self.plan_length > 1e-9 else 1.0
+
+    def mid(self):
+        return self.at(0.5)
+
+    def ends(self):
+        return [self.p0, self.p1]
+
+
+class Part(object):
+    """A fitting, accessory or terminal: its box (feet)."""
+
+    def __init__(self, doc, element):
+        bb = element.get_BoundingBox(None)
+        self.id = gc.id_int(element.Id)
+        self.category = element.Category.Name if element.Category is not None else u""
+        self.lo = (bb.Min.X, bb.Min.Y, bb.Min.Z)
+        self.hi = (bb.Max.X, bb.Max.Y, bb.Max.Z)
+        self.system = mep.system_name(element)
+        self.tray = gc.id_int(element.Category.Id) == int(DB.BuiltInCategory.OST_CableTrayFitting) \
+            if element.Category is not None else False
+
+    def mid(self):
+        return tuple((a + b) / 2.0 for a, b in zip(self.lo, self.hi))
+
+    def ends(self):
+        return [self.mid()]
+
+
+def _neighbours(element):
+    """Ids of the elements physically connected to the element."""
+    manager = gc._connector_manager(element)
+    found = set()
+    if manager is None:
+        return found
+    for connector in manager.Connectors:
+        try:
+            if connector.ConnectorType == DB.ConnectorType.Logical or not connector.IsConnected:
+                continue
+            for ref in connector.AllRefs:
+                owner = ref.Owner
+                if owner is not None and owner.Id != element.Id and ref.ConnectorType != DB.ConnectorType.Logical \
+                        and isinstance(owner, (DB.MEPCurve, DB.FamilyInstance)):
+                    found.add(gc.id_int(owner.Id))
+        except Exception:
+            continue
+    return found
+
+
+class Model(object):
+    """The MEP of the place and lazy access to connected elements outside it (a branch may leave the place)."""
+
+    def __init__(self, doc, area, categories, cfg):
+        self.doc = doc
+        self.cfg = cfg
+        self.items = {}
+        self._near = {}
+        self.skip = cfg["skip_workset_marker"].upper()
+        chosen = [n for n in NETWORKS if n[1] in categories]
+        outline = DB.BoundingBoxIntersectsFilter(area.to_outline())
+        for _, _, straight, parts in chosen:
+            for bic in (straight,) + parts:
+                for element in DB.FilteredElementCollector(doc).OfCategory(bic).WhereElementIsNotElementType() \
+                        .WherePasses(outline):
+                    self.item(gc.id_int(element.Id), element)
+
+    def item(self, value, element=None):
+        """Segment / Part of the element id, None for anything else (or on a skipped workset)."""
+        if value in self.items:
+            return self.items[value]
+        element = element or self.doc.GetElement(gc.make_id(value))
+        found = None
+        if element is not None and element.Category is not None and gc.is_real(element) and \
+                self.skip not in gc._workset_name(self.doc, element).upper():
+            try:
+                if isinstance(element, DB.MEPCurve) and isinstance(element.Location, DB.LocationCurve) and \
+                        mep.category_name(element) is not None:
+                    found = Segment(self.doc, element, self.cfg)
+                elif isinstance(element, DB.FamilyInstance) and element.get_BoundingBox(None) is not None:
+                    found = Part(self.doc, element)
+            except Exception:
+                found = None
+        self.items[value] = found
+        return found
+
+    def near(self, value):
+        if value not in self._near:
+            element = self.doc.GetElement(gc.make_id(value))
+            self._near[value] = _neighbours(element) if element is not None else set()
+        return self._near[value]
+
+    def segments(self):
+        return [i for i in self.items.values() if isinstance(i, Segment)]
+
+    def parts(self):
+        return [i for i in self.items.values() if isinstance(i, Part)]
+
+
+# ---------------------------------------------------------------- straight runs
+
+class Run(object):
+    def __init__(self, number, segments, joints):
+        self.number = number
+        self.segments = sorted(segments, key=lambda s: -s.plan_length)
+        self.joints = joints   # ids of the fittings / accessories between its segments
+        longest = self.segments[0]
+        self.category = longest.category
+        self.system = longest.system
+        self.size = longest.size
+        self.dir = longest.dir
+        self.length = sum(s.plan_length for s in segments)
+        self.z = longest.mid()[2]
+        self.ids = [s.id for s in self.segments]
+        self.zone = None   # the corridor of a main
+
+    def all_ids(self):
+        return set(self.ids) | set(self.joints)
+
+    def label(self):
+        return u"%s %s %s" % (SHORT.get(self.category, self.category), self.system, self.size)
+
+    def slope(self):
+        return max(s.slope() for s in self.segments)
+
+    def box(self):
+        lo = [min(s.lo[k] for s in self.segments) for k in range(3)]
+        hi = [max(s.hi[k] for s in self.segments) for k in range(3)]
+        return lo, hi
+
+
+def _joined_segments(model, start, hops):
+    """[(segment, ids of the parts between)] joined to the element start directly or through up to hops parts."""
+    result = []
+    stack = [(n, []) for n in model.near(start)]
+    seen = set([start])
+    while stack:
+        current, via = stack.pop()
+        if current in seen:
+            continue
+        seen.add(current)
+        item = model.item(current)
+        if isinstance(item, Segment):
+            result.append((item, via))
+        elif item is not None and len(via) < hops:
+            for n in model.near(current):
+                if n not in seen:
+                    stack.append((n, via + [current]))
+    return result
+
+
+def _in_line(a, b, cfg):
+    """True when the segment b goes on the line of the segment a (parallel, little offset sideways and in height)."""
+    if a.category != b.category or a.dir is None or b.dir is None:
+        return False
+    if g.angle_deg(a.dir, b.dir) > cfg["axis_angle_deg"]:
+        return False
+    along, across = g.local(b.mid(), a.p0, a.dir)
+    limit = gc.to_ft(cfg["run_offset_mm"])
+    return abs(across) <= limit and abs(a.z_at(along) - b.mid()[2]) <= limit
+
+
+def build_runs(model, cfg):
+    segments = dict((s.id, s) for s in model.segments() if s.horizontal and s.dir is not None)
+    parent = dict((i, i) for i in segments)
+    joints = {}
+
+    def root(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for s in segments.values():
+        for other, via in _joined_segments(model, s.id, 2):
+            if other.id in segments and _in_line(s, other, cfg):
+                a, b = root(s.id), root(other.id)
+                if a != b:
+                    parent[b] = a
+                joints.setdefault(s.id, set()).update(via)
+    groups = {}
+    for i in segments:
+        groups.setdefault(root(i), []).append(i)
+    runs = []
+    for members in sorted(groups.values(), key=lambda m: -sum(segments[i].plan_length for i in m)):
+        via = set()
+        for i in members:
+            via |= joints.get(i, set())
+        runs.append(Run(len(runs) + 1, [segments[i] for i in members], sorted(via)))
+    return runs
+
+
+def long_runs(zone, runs, cfg):
+    """[(run, plan length inside the zone)] of the runs along a long wall of the zone, long enough to be mains."""
+    least = gc.to_ft(cfg["main_min_length_mm"])
+    directions = g.long_directions(zone.polygon, gc.to_ft(cfg["wall_min_length_mm"])) or \
+        [g.longest_direction(zone.polygon)]
+    lo, hi = zone.box()
+    result = []
+    for run in runs:
+        if not zone.z_lo <= run.z <= zone.z_hi:
+            continue
+        run_lo, run_hi = run.box()
+        if run_hi[0] < lo[0] or run_lo[0] > hi[0] or run_hi[1] < lo[1] or run_lo[1] > hi[1]:   # far in plan
+            continue
+        if min(g.angle_deg(run.dir, d) for d in directions) > cfg["axis_angle_deg"]:
+            continue
+        inside = sum(g.inside_length(zone.polygon, s.p0, s.p1) for s in run.segments)
+        if inside >= least:
+            result.append((run, inside))
+    return result
+
+
+def assign_mains(corridors, runs, cfg):
+    """Every long run along a corridor becomes a main of the corridor it lies in most."""
+    best = {}
+    for zone in corridors:
+        for run, inside in long_runs(zone, runs, cfg):
+            if run.number not in best or inside > best[run.number][1]:
+                best[run.number] = (zone, inside)
+    for zone in corridors:
+        zone.mains = []
+    for run in runs:
+        if run.number in best:
+            run.zone = best[run.number][0]
+            run.zone.mains.append(run)
+    return [run for run in runs if run.zone is not None]
+
+
+# ---------------------------------------------------------------- branches
+
+class Branch(object):
+    def __init__(self, number, main, ids, model):
+        self.number = number
+        self.main = main
+        self.ids = ids   # in connection order from the main
+        curves = [model.item(i) for i in ids if isinstance(model.item(i), Segment)]
+        first = curves[0] if curves else None
+        self.category = first.category if first is not None else main.category
+        self.system = first.system if first is not None else main.system
+        self.size = first.size if first is not None else u""
+        self.target = None       # zone the branch goes to
+        self.anchor = None       # id of the anchor element
+        self.anchor_point = None
+        self.anchor_mm = None    # how far past the corridor wall
+        self.pattern = ()
+
+    def label(self):
+        return u"%s %s %s" % (SHORT.get(self.category, self.category), self.system, self.size)
+
+
+def _walk(model, seed, stop, limit):
+    """Ids reached from seed through connections, in order, not entering stop."""
+    order, seen, queue = [], set([seed]), [seed]
+    while queue and len(order) < limit:
+        current = queue.pop(0)
+        if model.item(current) is None:
+            continue
+        order.append(current)
+        for n in sorted(model.near(current)):
+            if n not in seen and n not in stop:
+                seen.add(n)
+                queue.append(n)
+    return order
+
+
+def find_branches(model, mains, zones, cfg):
+    """Branches of all mains. zones: all zones (for the target of a branch)."""
+    from coordination.zone import zoning
+    stop = set()
+    for run in mains:
+        stop |= run.all_ids()
+    entry = gc.to_ft(cfg["entry_zone_mm"])
+    step = gc.to_ft(cfg["unify_height_step_mm"])
+    branches, taken = [], set()
+    for run in mains:
+        corridor = run.zone
+        for own in sorted(run.all_ids()):
+            for seed in sorted(model.near(own)):
+                if seed in stop or seed in taken or model.item(seed) is None:
+                    continue
+                ids = _walk(model, seed, stop, cfg["branch_max_elements"])
+                taken.update(ids)
+                branch = Branch(len(branches) + 1, run, ids, model)
+                targets = {}
+                for i in ids:
+                    item = model.item(i)
+                    for p in item.ends():
+                        out = g.outside_by(corridor.polygon, p)
+                        if out <= 0:
+                            continue
+                        zone = zoning.zone_of(zones, p, skip=corridor)
+                        if zone is not None:   # the zone most of its ends are in
+                            targets[zone.key] = (zone, targets.get(zone.key, (zone, 0))[1] + 1)
+                        if branch.anchor is None and out >= entry:
+                            branch.anchor, branch.anchor_point, branch.anchor_mm = i, p, gc.to_mm(out)
+                if targets:
+                    branch.target = max(targets.values(), key=lambda t: t[1])[0]
+                branch.pattern = _pattern(model, branch, run, step)
+                branches.append(branch)
+    return branches
+
+
+def _pattern(model, branch, main, step):
+    """How the branch leaves the main, up to its anchor: the heights of its horizontal pieces against the main
+    (rounded to step) in order, and the number of rises / drops between them."""
+    heights, rises = [], 0
+    for i in branch.ids:
+        item = model.item(i)
+        if isinstance(item, Segment):
+            if item.horizontal:
+                dz = int(round((item.mid()[2] - main.z) / step)) if step > 0 else 0
+                if not heights or heights[-1] != dz:
+                    heights.append(dz)
+            else:
+                rises += 1
+        if i == branch.anchor:
+            break
+    return (tuple(heights[:4]), rises)
