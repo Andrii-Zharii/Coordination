@@ -4,13 +4,16 @@
 Z1 above the ceiling : mains of the corridor at least ceiling_gap_mm (allowed ceiling_gap_min_mm) above the top of
                        the suspended ceiling under them; at the edge, by a corridor wall (side_tolerance_mm), side_gap_min_mm is
                        allowed in extreme cases (user, 2026-12-18): there 50..200 is "below the rule", not "below the minimum".
-Z2 tray access       : nothing (pipes, ducts, their fittings) closer than tray_access_mm to the free bottom corner of the
-                       outermost tray that is not fixed to a wall (the whole length of the tray).
+Z2 tray access       : no pipe / duct running parallel to the tray (over at least tray_parallel_min_length_mm) closer
+                       than tray_access_mm to the free bottom corner of the outermost tray that is not fixed to a wall.
+                       Crossings and fittings that enter the zone at one spot are no violation (user, 2026-12-18).
 Z3 pipe pairs        : two parallel pipe mains closer than pair_distance_mm in plan (axis to axis) lie at exactly one
                        level of the bottom (user, 2026-12-18): the difference in whole mm must not exceed
                        pair_level_tolerance_mm (0); pair_level_by "bottom" (or "centre").
-Z4 above trays       : over a tray, a parallel service at least above_tray_parallel_mm (allowed
-                       above_tray_parallel_min_mm), a crossing one at least above_tray_cross_mm.
+Z4 above trays       : over a tray, a parallel service (over at least tray_parallel_min_length_mm) at least
+                       above_tray_parallel_mm (allowed above_tray_parallel_min_mm). Crossings and fittings may pass
+                       closer at one spot (user, 2026-12-18); above_tray_check_crossing true checks them against
+                       above_tray_cross_mm again.
 Z5 under trays       : at least below_tray_mm free under a tray (hangers), both to the services under it and to the
                        top of the ceiling under it (user, 2026-12-18).
 Z6 unification       : branches of the same system, size and kind of target that leave their main in different ways.
@@ -178,8 +181,15 @@ def _corner_distance(item, tray, side, cfg):
     return g.rect_distance(corner, (v0, z0), (v1, z1))
 
 
+def _along(item, tray):
+    """Length of the item along the tray, in plan."""
+    u0, u1 = _section(item, tray)[:2]
+    return g.overlap(0.0, tray.plan_length, u0, u1)
+
+
 def z2_access(trays, items, cfg):
     reach = gc.to_ft(cfg["tray_access_mm"])
+    least = gc.to_ft(cfg["tray_parallel_min_length_mm"])
     at_wall = gc.to_ft(cfg["tray_wall_mm"])
     worst = {}
     for tray, zone in trays:
@@ -193,6 +203,8 @@ def z2_access(trays, items, cfg):
                 continue
             for item in items:
                 if not _boxes_near(tray.lo, tray.hi, item.lo, item.hi, reach):
+                    continue
+                if not _parallel(item, tray, cfg) or _along(item, tray) < least:   # crossings, fittings: allowed
                     continue
                 d = _corner_distance(item, tray, side, cfg)
                 if d is not None and d < reach and (item.id not in worst or d < worst[item.id][0]):
@@ -295,6 +307,7 @@ def z4_z5_trays(trays, items, cfg):
     over_par, over_par_min = gc.to_ft(cfg["above_tray_parallel_mm"]), gc.to_ft(cfg["above_tray_parallel_min_mm"])
     over_cross, under = gc.to_ft(cfg["above_tray_cross_mm"]), gc.to_ft(cfg["below_tray_mm"])
     reach = max(over_par, over_cross, under)
+    least = gc.to_ft(cfg["tray_parallel_min_length_mm"])
     worst = {}
     for tray, zone in trays:
         for item in items:
@@ -304,6 +317,8 @@ def z4_z5_trays(trays, items, cfg):
             if found is None:
                 continue
             above, gap, parallel = found
+            if above and not cfg["above_tray_check_crossing"] and (not parallel or _along(item, tray) < least):
+                continue   # a crossing or a fitting may pass closer at one spot
             if above:
                 rule, need, low = (u"Z4",) + ((over_par, over_par_min) if parallel else (over_cross, over_cross))
             else:

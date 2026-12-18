@@ -4,11 +4,15 @@
 Segment - a straight pipe / duct / cable tray / conduit of the model: axis, outer size (with insulation if asked).
 Part    - a fitting, accessory or terminal: its box.
 Run     - straight segments joined end to end (directly or through up to two fittings / accessories), parallel and
-          on one line: one "line" of a network along the corridor.
+          on one line, of one system: one "line" of a network along the corridor. A change of size (a transition
+          that keeps one side flat) stays in the run (user, 2026-12-18).
 Main    - a run in a corridor, along one of its long walls, at least main_min_length_mm inside the corridor.
 Branch  - what leaves a main (through a tee, a tap or an elbow at its end): the connected elements followed from the
-          main until another main or branch_max_elements. Its anchor is the first element (by connection order)
+          main until another main, the end of the floor (the height of the corridor zone) or branch_max_elements.
+          A fitting that only joins mains (a transition) is no branch. Its anchor is the first element (by connection order)
           that is at least entry_zone_mm past the corridor wall: the point where the corridor solution meets the room.
+Elements whose free ends touch another element of the same kind of network (closer than loose_join_mm) count as
+connected: the model is not always joined well (user, 2026-12-18).
 Worksets with skip_workset_marker in the name are left out (their content is not coordinated).
 """
 import math
@@ -29,6 +33,7 @@ NETWORKS = (
     (u"Лотки", u"Cable Trays", DB.BuiltInCategory.OST_CableTray, (DB.BuiltInCategory.OST_CableTrayFitting,)),
     (u"Кондуїти", u"Conduits", DB.BuiltInCategory.OST_Conduit, (DB.BuiltInCategory.OST_ConduitFitting,)),
 )
+DOMAIN = dict((int(bic), name) for _, name, straight, parts in NETWORKS for bic in (straight,) + parts)
 SHORT = {u"Pipes": u"Труба", u"Ducts": u"Повітропровід", u"Cable Trays": u"Лоток", u"Conduits": u"Кондуїт"}
 TRAY = u"Cable Trays"
 
@@ -108,6 +113,7 @@ class Part(object):
         self.lo = (bb.Min.X, bb.Min.Y, bb.Min.Z)
         self.hi = (bb.Max.X, bb.Max.Y, bb.Max.Z)
         self.system = mep.system_name(element)
+        self.domain = DOMAIN.get(gc.id_int(element.Category.Id)) if element.Category is not None else None
         self.tray = gc.id_int(element.Category.Id) == int(DB.BuiltInCategory.OST_CableTrayFitting) \
             if element.Category is not None else False
 
@@ -116,6 +122,44 @@ class Part(object):
 
     def ends(self):
         return [self.mid()]
+
+
+def _open_ends(element):
+    """Points of the connectors of the element that are not connected."""
+    manager = gc._connector_manager(element)
+    result = []
+    if manager is None:
+        return result
+    for connector in manager.Connectors:
+        try:
+            if connector.ConnectorType == DB.ConnectorType.Logical or connector.IsConnected:
+                continue
+            o = connector.Origin
+            result.append((o.X, o.Y, o.Z))
+        except Exception:
+            continue
+    return result
+
+
+def body_distance(item, p):
+    """Distance from the point to the body of a segment (its axis minus half its size) or to the box of a part."""
+    if isinstance(item, Segment):
+        return max(0.0, g.segments_distance(item.p0, item.p1, p, p) - max(item.half_w, item.half_h))
+    return g.length(tuple(max(item.lo[k] - p[k], 0.0, p[k] - item.hi[k]) for k in range(3)))
+
+
+def loose_neighbours(item, candidates, tolerance):
+    """Ids of the candidates of the same kind of network touching the item at a free end (its or theirs)."""
+    found = set()
+    for other in candidates:
+        if other is None or other is item or other.domain != item.domain or not (item.open or other.open):
+            continue
+        if any(item.lo[k] - tolerance > other.hi[k] or other.lo[k] - tolerance > item.hi[k] for k in range(3)):
+            continue
+        if any(body_distance(other, p) <= tolerance for p in item.open) or \
+                any(body_distance(item, q) <= tolerance for q in other.open):
+            found.add(other.id)
+    return found
 
 
 def _neighbours(element):
@@ -146,6 +190,8 @@ class Model(object):
         self.cfg = cfg
         self.items = {}
         self._near = {}
+        self.loose = []   # items with free ends
+        self.tolerance = gc.to_ft(cfg["loose_join_mm"])
         self.skip = cfg["skip_workset_marker"].upper()
         chosen = [n for n in NETWORKS if n[1] in categories]
         outline = DB.BoundingBoxIntersectsFilter(area.to_outline())
@@ -171,13 +217,25 @@ class Model(object):
                     found = Part(self.doc, element)
             except Exception:
                 found = None
+        if found is not None:
+            if isinstance(found, Segment):
+                found.domain = found.category
+            found.open = _open_ends(element)
+            if found.open:
+                self.loose.append(found)
         self.items[value] = found
         return found
 
     def near(self, value):
+        """Ids connected to the element, also through free ends that touch (loose_join_mm)."""
         if value not in self._near:
             element = self.doc.GetElement(gc.make_id(value))
-            self._near[value] = _neighbours(element) if element is not None else set()
+            found = _neighbours(element) if element is not None else set()
+            item = self.item(value)
+            if item is not None and self.tolerance > 0:
+                candidates = list(self.items.values()) if item.open else list(self.loose)
+                found |= loose_neighbours(item, candidates, self.tolerance)
+            self._near[value] = found
         return self._near[value]
 
     def segments(self):
@@ -241,13 +299,15 @@ def _joined_segments(model, start, hops):
 
 def _in_line(a, b, cfg):
     """True when the segment b goes on the line of the segment a (parallel, little offset sideways and in height)."""
-    if a.category != b.category or a.dir is None or b.dir is None:
+    if a.category != b.category or a.system != b.system or a.dir is None or b.dir is None:
         return False
     if g.angle_deg(a.dir, b.dir) > cfg["axis_angle_deg"]:
         return False
     along, across = g.local(b.mid(), a.p0, a.dir)
     limit = gc.to_ft(cfg["run_offset_mm"])
-    return abs(across) <= limit and abs(a.z_at(along) - b.mid()[2]) <= limit
+    # a transition to another size may keep one side flat: the axis moves by half the difference of the sizes
+    return abs(across) <= limit + abs(a.half_w - b.half_w) and \
+        abs(a.z_at(along) - b.mid()[2]) <= limit + abs(a.half_h - b.half_h)
 
 
 def build_runs(model, cfg):
@@ -339,12 +399,13 @@ class Branch(object):
         return u"%s %s %s" % (SHORT.get(self.category, self.category), self.system, self.size)
 
 
-def _walk(model, seed, stop, limit):
-    """Ids reached from seed through connections, in order, not entering stop."""
+def _walk(model, seed, stop, limit, keep=None):
+    """Ids reached from seed through connections, in order, not entering stop nor items keep(item) refuses."""
     order, seen, queue = [], set([seed]), [seed]
     while queue and len(order) < limit:
         current = queue.pop(0)
-        if model.item(current) is None:
+        item = model.item(current)
+        if item is None or (keep is not None and not keep(item)):
             continue
         order.append(current)
         for n in sorted(model.near(current)):
@@ -365,12 +426,20 @@ def find_branches(model, mains, zones, cfg):
     branches, taken = [], set()
     for run in mains:
         corridor = run.zone
+
+        def on_floor(item, zone=corridor):   # the branch ends at the end of the floor (user, 2026-12-18)
+            return zone.z_lo <= item.mid()[2] <= zone.z_hi
+
         for own in sorted(run.all_ids()):
             for seed in sorted(model.near(own)):
                 if seed in stop or seed in taken or model.item(seed) is None:
                     continue
-                ids = _walk(model, seed, stop, cfg["branch_max_elements"])
+                ids = _walk(model, seed, stop, cfg["branch_max_elements"], on_floor)
+                if not ids:
+                    continue
                 taken.update(ids)
+                if _only_joint(model, ids, stop):
+                    continue
                 branch = Branch(len(branches) + 1, run, ids, model)
                 targets = {}
                 for i in ids:
@@ -389,6 +458,16 @@ def find_branches(model, mains, zones, cfg):
                 branch.pattern = _pattern(model, branch, run, step)
                 branches.append(branch)
     return branches
+
+
+def _only_joint(model, ids, stop):
+    """True when the found elements are only fittings between mains (a transition), not a branch."""
+    if any(isinstance(model.item(i), Segment) for i in ids):
+        return False
+    touching = set()
+    for i in ids:
+        touching |= model.near(i) & stop
+    return len(touching) >= 2
 
 
 def _pattern(model, branch, main, step):

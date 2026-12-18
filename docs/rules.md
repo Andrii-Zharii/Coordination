@@ -93,8 +93,10 @@ cases (user, 2026-12-18). The tool lists 50–200 mm there as "below the rule" a
 (`side_tolerance_mm`, `side_gap_min_mm`).
 
 ### Z2. 200 mm access around the free corner of the outer tray — confirmed 2026-12-18 (user), in tool (check only)
-No pipe or duct within **200 mm** of the free bottom corner of the outermost tray of a bank that is not fixed to a wall
-(to lay cables in). Trays closer than 100 mm side by side are one bank.
+No pipe or duct **running parallel to the tray** within **200 mm** of the free bottom corner of the outermost tray of a
+bank that is not fixed to a wall (to lay cables in). Trays closer than 100 mm side by side are one bank.
+A crossing pipe / duct and fittings that enter the zone at one spot are **no violation** (user, 2026-12-18). The tool
+counts only parallel pieces at least 500 mm long along the tray (`tray_parallel_min_length_mm`).
 
 ### Z3. Close parallel pipes at one level — confirmed 2026-12-18 (user), in tool (check only)
 Two parallel pipes close to each other (axes closer than **300 mm** in plan) are laid at **exactly one level of the
@@ -102,7 +104,9 @@ bottom of the pipe** (user, 2026-12-18: «виключно одна висота
 mm, tolerance 0. Sloped pipes are left out.
 
 ### Z4. Services above trays — confirmed 2026-12-18 (user), in tool (check only)
-Over a tray: a parallel service at least **200 mm** (allowed **150**) above it, a crossing one at least **100 mm**.
+Over a tray: a **parallel** service at least **200 mm** (allowed **150**) above it. A crossing service or a fitting may
+pass closer at one spot (user, 2026-12-18); the earlier "crossing ≥ 100 mm" is off in the tool
+(`above_tray_check_crossing` false).
 
 ### Z5. Free space under trays for hangers — confirmed 2026-12-18 (user), in tool (check only)
 At least **200 mm** free under a tray, measured both to the **top of the ceiling** under it and to the **other services**
@@ -119,6 +123,8 @@ their pieces against the main and the number of rises up to the anchor, and list
 - Zoning is the base: the tool must know the corridor (where all the networks run), the rooms off the corridor (where
   the networks enter from the corridor) and the other rooms / zones.
 - A branch is joined to the corridor solution at its anchor: the first element at least 500 mm past the corridor wall.
+- A branch is followed only to the end of the floor. A change of size on a main is not a branch: the main goes on.
+  Elements that touch but are not connected in the model count as connected (the model is not always joined well).
 - A new network may later appear in a place: the solution should leave room for it (how much — to decide).
 
 ## R11. Other resolutions — team notes
