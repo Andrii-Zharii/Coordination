@@ -111,13 +111,14 @@ pass closer at one spot (user, 2026-12-18); the earlier "crossing ≥ 100 mm" is
 (`above_tray_check_crossing` false).
 
 ### Z5. Free space under trays for hangers — confirmed 2026-12-18 (user), in tool (check only)
-At least **200 mm** free under a tray, measured both to the **top of the ceiling** under it and to the **other services**
-running under the tray (user, 2026-12-18).
+At least **200 mm** free under a tray, measured both to the **top of the ceiling** under it and to the **other services
+running parallel** under the tray (user, 2026-12-18). Crossing services have nothing to do with this rule.
 
 ### Z6. Unification — confirmed 2026-12-18 (user), in tool (check only); the comparison below confirmed by the user
 "What is done several times must be the same next time; three similar places built a bit differently must be unified."
 The tool compares the branches of one system, size and kind of target (room off the corridor / other) by the heights of
-their pieces against the main and the number of rises up to the anchor, and lists the groups built in more than one way.
+their pieces against the main and the number of rises up to the anchor, and lists the groups built in more than one way:
+one row per group with its ways (A, B, …), the most frequent first.
 
 ### Decisions of 2026-12-18 (user)
 - **Unification is more important than the smallest number of changes.**

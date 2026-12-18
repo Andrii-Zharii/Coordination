@@ -14,7 +14,8 @@ Z4 above trays       : over a tray, a parallel service (over at least tray_paral
                        above_tray_parallel_mm (allowed above_tray_parallel_min_mm). Crossings and fittings may pass
                        closer at one spot (user, 2026-12-18); above_tray_check_crossing true checks them against
                        above_tray_cross_mm again.
-Z5 under trays       : at least below_tray_mm free under a tray (hangers), both to the services under it and to the
+Z5 under trays       : at least below_tray_mm free under a tray (hangers), both to the services running parallel under it
+                       (over at least tray_parallel_min_length_mm; crossing ones have nothing to do with it) and to the
                        top of the ceiling under it (user, 2026-12-18).
 Z6 unification       : branches of the same system, size and kind of target that leave their main in different ways.
 A row: {"rule", "text", "ids", "lo", "hi" (feet, for the 3D view), "measured_mm", "required_mm", "severity"}.
@@ -319,6 +320,8 @@ def z4_z5_trays(trays, items, cfg):
             above, gap, parallel = found
             if above and not cfg["above_tray_check_crossing"] and (not parallel or _along(item, tray) < least):
                 continue   # a crossing or a fitting may pass closer at one spot
+            if not above and (not parallel or _along(item, tray) < least):
+                continue   # Z5 is about services along the tray only (user, 2026-12-18)
             if above:
                 rule, need, low = (u"Z4",) + ((over_par, over_par_min) if parallel else (over_cross, over_cross))
             else:
@@ -363,14 +366,20 @@ def z6_unify(branches, model, cfg):
             ways.setdefault(branch.pattern, []).append(branch)
         if len(ways) < 2:
             continue
+        # one row per group, its ways listed in it (user, 2026-12-18); the elements of the rarer ways are shown first
         ordered = sorted(ways.items(), key=lambda w: -len(w[1]))
+        texts, ids = [], []
         for place, (pattern, same) in enumerate(ordered):
             heights = u" → ".join(u"%+d" % (h * step) for h in pattern[0]) or u"—"
-            ids = [i for b in same for i in b.ids[:b.ids.index(b.anchor) + 1 if b.anchor in b.ids else len(b.ids)]]
-            boxes = [(model.item(i).lo, model.item(i).hi) for i in ids if model.item(i) is not None]
-            lo, hi = _union(boxes) if boxes else ([0, 0, 0], [0, 0, 0])
-            text = u"%s %s %s → %s: варіант %d з %d, відводів %d — висоти від головної %s мм, підйомів %d%s" % (
-                SHORT.get(key[0], key[0]), key[1], key[2], zoning.KIND_TITLES.get(key[3], u"коридор"), place + 1,
-                len(ordered), len(same), heights, pattern[1], u" (найчастіший)" if place == 0 else u" — інакше, ніж більшість")
-            rows.append(_row(u"Z6", text, ids, lo, hi, None, None, u"info" if place == 0 else u"soft"))
+            texts.append(u"%s) %s мм, підйомів %d — відводів %d%s" % (
+                chr(ord(u"A") + place) if place < 26 else place + 1, heights, pattern[1], len(same),
+                u" (найчастіший)" if place == 0 else u""))
+            part = [i for b in same for i in b.ids[:b.ids.index(b.anchor) + 1 if b.anchor in b.ids else len(b.ids)]]
+            ids = ids + part if place == 0 else part + ids
+        boxes = [(model.item(i).lo, model.item(i).hi) for i in ids if model.item(i) is not None]
+        lo, hi = _union(boxes) if boxes else ([0, 0, 0], [0, 0, 0])
+        text = u"Група %d: %s %s %s → %s — відводів %d, варіантів %d: %s" % (
+            len(rows) + 1, SHORT.get(key[0], key[0]), key[1], key[2], zoning.KIND_TITLES.get(key[3], u"коридор"),
+            len(members), len(ordered), u"; ".join(texts))
+        rows.append(_row(u"Z6", text, ids, lo, hi, None, None, u"soft"))
     return rows
