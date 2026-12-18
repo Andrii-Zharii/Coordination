@@ -47,6 +47,17 @@ def area_of(choices):
     return gc.Box(DB.XYZ(*[gc.to_ft(v) for v in lo]), DB.XYZ(*[gc.to_ft(v) for v in hi]))
 
 
+def rooms_around(link, area, cfg):
+    """Rooms of the link around the place (branch_room_margin_mm wider in plan): where a branch goes even when its
+    room is outside the place. None without a link."""
+    if link is None:
+        return None
+    margin = gc.to_ft(cfg["branch_room_margin_mm"])
+    wider = gc.Box(DB.XYZ(area.lo.X - margin, area.lo.Y - margin, area.lo.Z),
+                   DB.XYZ(area.hi.X + margin, area.hi.Y + margin, area.hi.Z))
+    return zoning.rooms(link, wider, cfg) or None
+
+
 def _zones(doc, link, area, choices, cfg):
     """(zones, ceilings, where the zones come from)."""
     found_ceilings = zoning.ceilings(link, area, cfg) if link is not None else []
@@ -85,7 +96,7 @@ def build(doc, choices, progress=None):
     corridors = [z for z in zones if z.kind == zoning.CORRIDOR]
     step(u"Головні й відводи", 3)
     mains = runs.assign_mains(corridors, all_runs, cfg)
-    branches = runs.find_branches(model, mains, zones, cfg)
+    branches = runs.find_branches(model, mains, zones, cfg, rooms_around(link, area, cfg))
     step(u"Правила Z1-Z3", 4)
     trays = checks.corridor_trays(model, corridors)
     items = checks.services(model)
@@ -109,7 +120,7 @@ def _main_json(run):
     lo, hi = run.box()
     return {"number": run.number, "label": run.label(), "zone": run.zone.title(), "zone_key": run.zone.key,
             "length_m": round(gc.to_mm(run.length) / 1000.0, 1), "z_mm": round(gc.to_mm(run.z)),
-            "ids": run.ids, "joints": run.joints, "lo": lo, "hi": hi}
+            "ids": run.ids, "joints": run.joints, "continuation": sorted(run.continuation), "lo": lo, "hi": hi}
 
 
 def _branch_json(branch, model):
@@ -121,7 +132,9 @@ def _branch_json(branch, model):
             "target_kind": branch.target.kind if branch.target is not None else None,
             "anchor": branch.anchor, "anchor_mm": round(branch.anchor_mm) if branch.anchor_mm is not None else None,
             "anchor_point_mm": [round(gc.to_mm(v)) for v in branch.anchor_point] if branch.anchor_point else None,
-            "pattern": [list(branch.pattern[0]), branch.pattern[1]], "ids": branch.ids, "lo": lo, "hi": hi}
+            "pattern": [list(branch.pattern[0]), branch.pattern[1]],
+            "path": list(branch.path[:4]) + [list(branch.path[4])], "heights": list(branch.heights),
+            "ids": branch.ids, "lo": lo, "hi": hi}
 
 
 def self_check(doc, data):

@@ -9,13 +9,19 @@ Run     - straight segments joined end to end (directly or through up to two fit
 Main    - a run in a corridor, along one of its long walls, at least main_min_length_mm inside the corridor.
 Branch  - what leaves a main (through a tee, a tap or an elbow at its end): the connected elements followed from the
           main until another main, the end of the floor (the height of the corridor zone) or branch_max_elements.
-          A fitting that only joins mains (a transition) is no branch. Its anchor is the first element (by connection order)
+          A fitting that only joins mains (a transition) is no branch. The continuation of a main past the place (the
+          same system and size, on its line through tees, or turning through elbows) stays the main: a branch never
+          holds a piece of a main. Where the found elements part after a fork into different rooms, each room gets
+          its own branch (the trunk before the fork belongs to each); inside one room the branch stays whole
+          (cold water -> heater -> hot water is one branch) (user, 2026-12-18). Its anchor is the first element (by connection order)
           that is at least entry_zone_mm past the corridor wall: the point where the corridor solution meets the room.
 Elements whose free ends touch another element of the same kind of network (closer than loose_join_mm) count as
 connected: the model is not always joined well (user, 2026-12-18).
 Worksets with skip_workset_marker in the name are left out (their content is not coordinated).
 """
 import math
+
+from System.Collections.Generic import List
 
 from pyrevit import DB
 
@@ -34,6 +40,9 @@ NETWORKS = (
     (u"Кондуїти", u"Conduits", DB.BuiltInCategory.OST_Conduit, (DB.BuiltInCategory.OST_ConduitFitting,)),
 )
 DOMAIN = dict((int(bic), name) for _, name, straight, parts in NETWORKS for bic in (straight,) + parts)
+FITTINGS = set(int(b) for b in (DB.BuiltInCategory.OST_PipeFitting, DB.BuiltInCategory.OST_DuctFitting,
+                                 DB.BuiltInCategory.OST_CableTrayFitting, DB.BuiltInCategory.OST_ConduitFitting))
+ACCESSORIES = set(int(b) for b in (DB.BuiltInCategory.OST_PipeAccessory, DB.BuiltInCategory.OST_DuctAccessory))
 SHORT = {u"Pipes": u"Труба", u"Ducts": u"Повітропровід", u"Cable Trays": u"Лоток", u"Conduits": u"Кондуїт"}
 TRAY = u"Cable Trays"
 
@@ -116,6 +125,8 @@ class Part(object):
         self.domain = DOMAIN.get(gc.id_int(element.Category.Id)) if element.Category is not None else None
         self.tray = gc.id_int(element.Category.Id) == int(DB.BuiltInCategory.OST_CableTrayFitting) \
             if element.Category is not None else False
+        number = gc.id_int(element.Category.Id) if element.Category is not None else 0
+        self.kind = u"fitting" if number in FITTINGS else u"accessory" if number in ACCESSORIES else u"other"
 
     def mid(self):
         return tuple((a + b) / 2.0 for a, b in zip(self.lo, self.hi))
@@ -190,16 +201,20 @@ class Model(object):
         self.cfg = cfg
         self.items = {}
         self._near = {}
+        self._found_by = {}   # id: ids of the elements whose free ends touch it
         self.loose = []   # items with free ends
         self.tolerance = gc.to_ft(cfg["loose_join_mm"])
         self.skip = cfg["skip_workset_marker"].upper()
         chosen = [n for n in NETWORKS if n[1] in categories]
+        self._kinds = DB.ElementMulticategoryFilter(List[DB.BuiltInCategory](
+            [bic for _, _, straight, parts in chosen for bic in (straight,) + parts]))
         outline = DB.BoundingBoxIntersectsFilter(area.to_outline())
         for _, _, straight, parts in chosen:
             for bic in (straight,) + parts:
                 for element in DB.FilteredElementCollector(doc).OfCategory(bic).WhereElementIsNotElementType() \
                         .WherePasses(outline):
                     self.item(gc.id_int(element.Id), element)
+        self.inside = set(i for i, found in self.items.items() if found is not None)   # the place itself
 
     def item(self, value, element=None):
         """Segment / Part of the element id, None for anything else (or on a skipped workset)."""
@@ -233,16 +248,38 @@ class Model(object):
             found = _neighbours(element) if element is not None else set()
             item = self.item(value)
             if item is not None and self.tolerance > 0:
-                candidates = list(self.items.values()) if item.open else list(self.loose)
-                found |= loose_neighbours(item, candidates, self.tolerance)
+                # a free end looks around in the model (also outside the place); a closed element only among
+                # the loaded elements with free ends, and gets those that found it
+                candidates = self._around(item) if item.open else list(self.loose)
+                loose = loose_neighbours(item, candidates, self.tolerance)
+                found |= loose | self._found_by.get(value, set())
+                for n in loose:
+                    self._found_by.setdefault(n, set()).add(value)
+                    if n in self._near:
+                        self._near[n].add(value)
             self._near[value] = found
         return self._near[value]
 
+    def _around(self, item):
+        """Items of the chosen networks whose boxes come within loose_join_mm of the item, also outside the place
+        (a branch may leave it): loaded from the model."""
+        t = self.tolerance
+        box = DB.Outline(DB.XYZ(item.lo[0] - t, item.lo[1] - t, item.lo[2] - t),
+                         DB.XYZ(item.hi[0] + t, item.hi[1] + t, item.hi[2] + t))
+        found = []
+        for element in DB.FilteredElementCollector(self.doc).WherePasses(self._kinds) \
+                .WhereElementIsNotElementType().WherePasses(DB.BoundingBoxIntersectsFilter(box)):
+            other = self.item(gc.id_int(element.Id), element)
+            if other is not None:
+                found.append(other)
+        return found
+
     def segments(self):
-        return [i for i in self.items.values() if isinstance(i, Segment)]
+        """The segments of the place (not those loaded from outside it for branches)."""
+        return [self.items[i] for i in sorted(self.inside) if isinstance(self.items[i], Segment)]
 
     def parts(self):
-        return [i for i in self.items.values() if isinstance(i, Part)]
+        return [self.items[i] for i in sorted(self.inside) if isinstance(self.items[i], Part)]
 
 
 # ---------------------------------------------------------------- straight runs
@@ -261,6 +298,7 @@ class Run(object):
         self.z = longest.mid()[2]
         self.ids = [s.id for s in self.segments]
         self.zone = None   # the corridor of a main
+        self.continuation = set()   # ids of the main past its run (outside the place), see extend_main
 
     def all_ids(self):
         return set(self.ids) | set(self.joints)
@@ -394,14 +432,99 @@ class Branch(object):
         self.anchor_point = None
         self.anchor_mm = None    # how far past the corridor wall
         self.pattern = ()
+        self.path = ()           # what it is built of (Z6): pieces, fittings, accessories, other, sizes
+        self.heights = ()        # heights of its horizontal pieces against the main (Z6, secondary)
 
     def label(self):
         return u"%s %s %s" % (SHORT.get(self.category, self.category), self.system, self.size)
 
 
+def _trunk_like(item, ref, share):
+    """A segment that can go on a main: the same network and system, about the main's size."""
+    return isinstance(item, Segment) and item.category == ref.category and item.system == ref.system and \
+        max(item.half_w, item.half_h) >= share * max(ref.half_w, ref.half_h)
+
+
+def keep_item(item, keep):
+    return item is not None and keep(item)
+
+
+def extend_main(model, run, keep, cfg):
+    """Ids of the continuation of the main past its run (outside the place or the corridor): segments of the same
+    system on its line (also smaller, down to main_continue_inline_share of its size: a main gets smaller to its
+    end), or turning through an elbow at about its size (main_continue_size_share). The fittings between them too.
+    A branch never takes them (user, 2026-12-18)."""
+    ref = run.segments[0]
+    share = cfg["main_continue_size_share"]
+    inline = cfg["main_continue_inline_share"]
+    trunk, found = set(run.ids), set()
+    frontier = list(run.ids)
+    while frontier and len(found) < cfg["branch_max_elements"]:
+        current = frontier.pop()
+        here = model.item(current)
+        for n in sorted(model.near(current)):
+            if n in trunk or n in found or n in run.joints:
+                continue
+            item = model.item(n)
+            if item is None or not keep(item):
+                continue
+            if isinstance(item, Segment):   # joined directly (or loosely)
+                if _trunk_like(item, ref, inline) and _in_line(here, item, cfg):
+                    found.add(n)
+                    frontier.append(n)
+                continue
+            others = [m for m in model.near(n) if m != current and m not in trunk and m not in found]
+            two_way = len(model.near(n)) <= 2
+            nxt = [m for m in others if keep_item(model.item(m), keep) and
+                   ((_in_line(here, model.item(m), cfg) and _trunk_like(model.item(m), ref, inline)) or
+                    (two_way and _trunk_like(model.item(m), ref, share)))]
+            if nxt:
+                found.add(n)
+                found.update(nxt)
+                frontier.extend(nxt)
+    return found
+
+
+def split_by_room(ids, parent, room):
+    """Pieces of one walk, one per room its elements reach. ids: in walk order; parent: {id: id reached from};
+    room: {id: room key} of the elements in a room. The trunk before the fork belongs to every piece; an element that
+    reaches no room goes with the room of the nearest element above it that reaches one room (else the first)."""
+    children = {}
+    for i in ids:
+        if parent.get(i) is not None:
+            children.setdefault(parent[i], []).append(i)
+    below = {}
+    for i in reversed(ids):
+        rooms = set([room[i]]) if i in room else set()
+        for c in children.get(i, []):
+            rooms |= below.get(c, set())
+        below[i] = rooms
+    everything = set()
+    for i in ids:
+        everything |= below[i]
+    if len(everything) < 2:
+        return [list(ids)]
+    pieces = []
+    for key in sorted(everything):
+        piece = []
+        for i in ids:
+            if key in below[i]:
+                piece.append(i)
+            elif not below[i]:
+                up = parent.get(i)
+                while up is not None and up in below and not below[up]:
+                    up = parent.get(up)
+                owner = below.get(up) if up is not None else None
+                if owner and (owner == set([key]) or (len(owner) > 1 and key == sorted(owner)[0])):
+                    piece.append(i)
+        pieces.append(piece)
+    return pieces
+
+
 def _walk(model, seed, stop, limit, keep=None):
-    """Ids reached from seed through connections, in order, not entering stop nor items keep(item) refuses."""
-    order, seen, queue = [], set([seed]), [seed]
+    """(ids reached from seed through connections in order, {id: the id it was reached from}),
+    not entering stop nor items keep(item) refuses."""
+    order, seen, queue, parent = [], set([seed]), [seed], {seed: None}
     while queue and len(order) < limit:
         current = queue.pop(0)
         item = model.item(current)
@@ -411,53 +534,116 @@ def _walk(model, seed, stop, limit, keep=None):
         for n in sorted(model.near(current)):
             if n not in seen and n not in stop:
                 seen.add(n)
+                parent[n] = current
                 queue.append(n)
-    return order
+    return order, parent
 
 
-def find_branches(model, mains, zones, cfg):
-    """Branches of all mains. zones: all zones (for the target of a branch)."""
+def find_branches(model, mains, zones, cfg, rooms=None):
+    """Branches of all mains. zones: all zones (for the target of a branch); rooms: the rooms around the place
+    (also those outside it) to tell where a branch goes and to split it by room; zones when not given."""
     from coordination.zone import zoning
-    stop = set()
-    for run in mains:
-        stop |= run.all_ids()
+    rooms = rooms or zones
     entry = gc.to_ft(cfg["entry_zone_mm"])
     step = gc.to_ft(cfg["unify_height_step_mm"])
-    branches, taken = [], set()
+    keeps = {}
+    stop = set()
     for run in mains:
         corridor = run.zone
 
         def on_floor(item, zone=corridor):   # the branch ends at the end of the floor (user, 2026-12-18)
             return zone.z_lo <= item.mid()[2] <= zone.z_hi
 
+        keeps[run.number] = on_floor
+        stop |= run.all_ids()
+    for run in mains:
+        run.continuation = extend_main(model, run, keeps[run.number], cfg)
+        stop |= run.continuation
+    branches, taken = [], set()
+    for run in mains:
+        corridor = run.zone
         for own in sorted(run.all_ids()):
             for seed in sorted(model.near(own)):
                 if seed in stop or seed in taken or model.item(seed) is None:
                     continue
-                ids = _walk(model, seed, stop, cfg["branch_max_elements"], on_floor)
-                if not ids:
+                found, parent = _walk(model, seed, stop, cfg["branch_max_elements"], keeps[run.number])
+                if not found:
                     continue
-                taken.update(ids)
-                if _only_joint(model, ids, stop):
+                taken.update(found)
+                if _only_joint(model, found, stop):
                     continue
-                branch = Branch(len(branches) + 1, run, ids, model)
-                targets = {}
-                for i in ids:
-                    item = model.item(i)
-                    for p in item.ends():
-                        out = g.outside_by(corridor.polygon, p)
-                        if out <= 0:
-                            continue
-                        zone = zoning.zone_of(zones, p, skip=corridor)
-                        if zone is not None:   # the zone most of its ends are in
-                            targets[zone.key] = (zone, targets.get(zone.key, (zone, 0))[1] + 1)
-                        if branch.anchor is None and out >= entry:
-                            branch.anchor, branch.anchor_point, branch.anchor_mm = i, p, gc.to_mm(out)
-                if targets:
-                    branch.target = max(targets.values(), key=lambda t: t[1])[0]
-                branch.pattern = _pattern(model, branch, run, step)
-                branches.append(branch)
+                where = _rooms_of(model, found, corridor, rooms)
+                # a room splits the branch only where a part of it ends there, not where it passes through
+                ends = set(found) - set(parent[i] for i in found if parent.get(i) is not None)
+                for ids in split_by_room(found, parent, dict((i, k) for i, k in where.items() if i in ends)):
+                    branches.append(_branch(model, len(branches) + 1, run, ids, corridor, zones, rooms, where,
+                                            entry, step))
     return branches
+
+
+def _rooms_of(model, ids, corridor, rooms):
+    """{id: key of the room} of the elements whose ends (and middle) are mostly in one room outside the corridor."""
+    from coordination.zone import zoning
+    result = {}
+    for i in ids:
+        item = model.item(i)
+        keys = []
+        for p in list(item.ends()) + [item.mid()]:
+            if g.outside_by(corridor.polygon, p) > 0:
+                room = zoning.zone_of(rooms, p, skip=corridor)
+                if room is not None and room.key != corridor.key:
+                    keys.append(room.key)
+        if keys:
+            result[i] = max(sorted(set(keys)), key=keys.count)
+    return result
+
+
+def _branch(model, number, run, ids, corridor, zones, rooms, where, entry, step):
+    """A branch of the elements ids (walk order): its target room, anchor, pattern and path."""
+    from coordination.zone import zoning
+    branch = Branch(number, run, ids, model)
+    counts, by_key = {}, {}
+    for i in ids:
+        if i in where:
+            counts[where[i]] = counts.get(where[i], 0) + 1
+        item = model.item(i)
+        for p in item.ends():
+            out = g.outside_by(corridor.polygon, p)
+            if out > 0 and branch.anchor is None and out >= entry:
+                branch.anchor, branch.anchor_point, branch.anchor_mm = i, p, gc.to_mm(out)
+    for room in rooms:
+        by_key[room.key] = room
+    if counts:
+        key = max(sorted(counts), key=lambda k: counts[k])
+        # the zone of the place when the room is one of them (it has its kind), else the room around
+        branch.target = next((z for z in zones if z.key == key), None) or by_key.get(key)
+    branch.pattern = _pattern(model, branch, run, step)
+    branch.path, branch.heights = _path(model, branch, run, step)
+    return branch
+
+
+def _path(model, branch, main, step):
+    """(path, heights) for Z6 (user, 2026-12-18). path - what the branch is built of, the main thing: numbers of
+    straight pieces, fittings, accessories and other elements, and its sizes in order. heights - of its horizontal
+    pieces against the main (rounded to step), secondary."""
+    pieces, fittings, accessories, others, heights, sizes = 0, 0, 0, 0, [], []
+    for i in branch.ids:
+        item = model.item(i)
+        if isinstance(item, Segment):
+            pieces += 1
+            if item.horizontal:
+                dz = int(round((item.mid()[2] - main.z) / step)) if step > 0 else 0
+                if not heights or heights[-1] != dz:
+                    heights.append(dz)
+            if item.size and (not sizes or sizes[-1] != item.size):
+                sizes.append(item.size)
+        elif item.kind == u"fitting":
+            fittings += 1
+        elif item.kind == u"accessory":
+            accessories += 1
+        else:
+            others += 1
+    return (pieces, fittings, accessories, others, tuple(sizes)), tuple(heights)
 
 
 def _only_joint(model, ids, stop):

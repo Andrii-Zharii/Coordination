@@ -116,15 +116,26 @@ running parallel** under the tray (user, 2026-12-18). Crossing services have not
 
 ### Z6. Unification — confirmed 2026-12-18 (user), in tool (check only); the comparison below confirmed by the user
 "What is done several times must be the same next time; three similar places built a bit differently must be unified."
-**The same place** (user, 2026-12-18): branches going **to the same devices** by **about the same path**: the same
-number of pipes / ducts, fittings, accessories and other elements and the same sizes (the main thing); the elevations
-against the main are secondary (shown inside a way, they make no new one). The tool groups the branches by system and devices (family : type of the terminals) and lists the groups
-built by more than one path: one row per group with its ways (A, B, …), the most frequent first. Side of the corridor
-and the room do not matter. A branch with no device and a free end is marked "cut off / not connected" and is not
-compared.
-**A branch:** where the elements part after a fork into **different rooms**, each room is its own branch (the trunk
-before the fork belongs to both). Inside one room the branch stays whole, through the devices (cold water into a heater
-and hot water out of it stay one branch — user, 2026-12-18).
+**The same place** (user, 2026-12-18): branches going to the same devices by about the same path. The general shape
+matters most: the number of pipes / ducts, fittings, accessories and other elements and their sizes; a difference of
+heights (50 mm) is secondary. In the tool (version after "Phoenix", 2026-12-18): a group = the same system, size of the
+first piece and **kind of room** it goes to (the room name, e.g. «ח"א זוגי»); its ways (A, B, …) differ in what they
+are built of; the heights of each way are listed with the branch numbers. A group built in more than one way is soft,
+a group built in one way at different heights is info. Many devices are not in this model (fixtures in another
+model, sprinklers and gas cut at the room entry), so devices are not a part of the group.
+**A branch:** a branch starts at a take-off of a main and ends where it does its work (a sprinkler in the room, the
+taps and devices, the air terminals) or where the model ends (sprinklers and gas are cut at the room entry on purpose:
+their continuation is on DC worksets — such a branch is complete). Where it parts after a fork and the parts **end in
+different rooms**, each room is its own branch (the trunk before the fork belongs to both); passing over a room does not
+split it. Inside one room it stays whole, through the devices (cold water into a heater and hot water out of it stay one
+branch, as in Phoenix — user, 2026-12-18).
+**The main goes on past the place:** the same system on its line (also smaller, down to 0.6 of its size) or turning
+through an elbow at its size stays the main, also outside the corridor and the section box: a branch never takes a
+piece of it (branch #22 of 2026-12-18 held a piece of the sprinkler main and four branches). Touching free ends
+(≤ 20 mm) count as joined also with elements outside the box. The results of a wide and a narrow box around the same
+corridor are the same for the branches both hold.
+**Phoenix** (2026-12-18): the user's reference version, git tag `phoenix` (56be7b5); compare branch / Z6 changes
+with it.
 
 ### Decisions of 2026-12-18 (user)
 - **Unification is more important than the smallest number of changes.**
