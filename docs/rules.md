@@ -91,6 +91,8 @@ Bottom of a corridor main at least **200 mm** (allowed **150**) above the top of
 ceiling, lights, diffusers). At the edge, by a corridor wall (within 300 mm), **50 mm** may be taken in extreme
 cases (user, 2026-12-18). The tool lists 50–200 mm there as "below the rule" and less than 50 as "below the minimum"
 (`side_tolerance_mm`, `side_gap_min_mm`).
+The ceiling is the **highest top** of the ceilings of the link under the service; which ceiling type it is does not
+matter (user, 2026-12-18).
 
 ### Z2. 200 mm access around the free corner of the outer tray — confirmed 2026-12-18 (user), in tool (check only)
 No pipe or duct **running parallel to the tray** within **200 mm** of the free bottom corner of the outermost tray of a
