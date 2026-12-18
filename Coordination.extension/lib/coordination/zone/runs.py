@@ -9,7 +9,9 @@ Run     - straight segments joined end to end (directly or through up to two fit
 Main    - a run in a corridor, along one of its long walls, at least main_min_length_mm inside the corridor.
 Branch  - what leaves a main (through a tee, a tap or an elbow at its end): the connected elements followed from the
           main until another main, the end of the floor (the height of the corridor zone) or branch_max_elements.
-          A fitting that only joins mains (a transition) is no branch. Its anchor is the first element (by connection order)
+          A fitting that only joins mains (a transition) is no branch. Where the found elements part after a fork
+          into different rooms, every room gets its own branch (the common trunk belongs to each); inside one room
+          the branch stays whole, through the devices (user, 2026-12-18). Its anchor is the first element (by connection order)
           that is at least entry_zone_mm past the corridor wall: the point where the corridor solution meets the room.
 Elements whose free ends touch another element of the same kind of network (closer than loose_join_mm) count as
 connected: the model is not always joined well (user, 2026-12-18).
@@ -34,6 +36,10 @@ NETWORKS = (
     (u"Кондуїти", u"Conduits", DB.BuiltInCategory.OST_Conduit, (DB.BuiltInCategory.OST_ConduitFitting,)),
 )
 DOMAIN = dict((int(bic), name) for _, name, straight, parts in NETWORKS for bic in (straight,) + parts)
+FITTINGS = set(int(b) for b in (DB.BuiltInCategory.OST_PipeFitting, DB.BuiltInCategory.OST_DuctFitting,
+                                 DB.BuiltInCategory.OST_CableTrayFitting, DB.BuiltInCategory.OST_ConduitFitting))
+DEVICES = set(int(b) for b in (DB.BuiltInCategory.OST_DuctTerminal, DB.BuiltInCategory.OST_PlumbingFixtures,
+                               DB.BuiltInCategory.OST_Sprinklers, DB.BuiltInCategory.OST_MechanicalEquipment))
 SHORT = {u"Pipes": u"Труба", u"Ducts": u"Повітропровід", u"Cable Trays": u"Лоток", u"Conduits": u"Кондуїт"}
 TRAY = u"Cable Trays"
 
@@ -116,6 +122,12 @@ class Part(object):
         self.domain = DOMAIN.get(gc.id_int(element.Category.Id)) if element.Category is not None else None
         self.tray = gc.id_int(element.Category.Id) == int(DB.BuiltInCategory.OST_CableTrayFitting) \
             if element.Category is not None else False
+        number = gc.id_int(element.Category.Id) if element.Category is not None else 0
+        self.kind = u"fitting" if number in FITTINGS else u"device" if number in DEVICES else u"other"
+        symbol = element.Symbol if isinstance(element, DB.FamilyInstance) else None
+        name = symbol.get_Parameter(DB.BuiltInParameter.SYMBOL_NAME_PARAM) if symbol is not None else None
+        self.type_name = u"%s : %s" % (symbol.FamilyName, (name.AsString() if name is not None else u"") or u"") \
+            if symbol is not None else self.category
 
     def mid(self):
         return tuple((a + b) / 2.0 for a, b in zip(self.lo, self.hi))
@@ -393,15 +405,19 @@ class Branch(object):
         self.anchor = None       # id of the anchor element
         self.anchor_point = None
         self.anchor_mm = None    # how far past the corridor wall
-        self.pattern = ()
+        self.pattern = ()        # heights against the main and rises up to the anchor (for the list of branches)
+        parts = [model.item(i) for i in ids if isinstance(model.item(i), Part)]
+        self.devices = tuple(sorted(set(p.type_name for p in parts if p.kind == u"device")))
+        self.path = ()           # what the branch is built of (Z6), see _path_key
 
     def label(self):
         return u"%s %s %s" % (SHORT.get(self.category, self.category), self.system, self.size)
 
 
 def _walk(model, seed, stop, limit, keep=None):
-    """Ids reached from seed through connections, in order, not entering stop nor items keep(item) refuses."""
-    order, seen, queue = [], set([seed]), [seed]
+    """(ids reached from seed through connections in order, {id: the id it was reached from}),
+    not entering stop nor items keep(item) refuses."""
+    order, seen, queue, parent = [], set([seed]), [seed], {seed: None}
     while queue and len(order) < limit:
         current = queue.pop(0)
         item = model.item(current)
@@ -411,8 +427,45 @@ def _walk(model, seed, stop, limit, keep=None):
         for n in sorted(model.near(current)):
             if n not in seen and n not in stop:
                 seen.add(n)
+                parent[n] = current
                 queue.append(n)
-    return order
+    return order, parent
+
+
+def split_by_room(ids, parent, room):
+    """Pieces of one walk, one per room its elements reach. ids: in walk order; parent: {id: id reached from};
+    room: {id: room key} of the elements in a room. The trunk before the fork belongs to every piece; an element that
+    reaches no room goes with the room of the nearest element above it that reaches only one room (else the first)."""
+    children = {}
+    for i in ids:
+        if parent.get(i) is not None:
+            children.setdefault(parent[i], []).append(i)
+    below = {}
+    for i in reversed(ids):
+        rooms = set([room[i]]) if i in room else set()
+        for c in children.get(i, []):
+            rooms |= below[c]
+        below[i] = rooms
+    everything = set()
+    for i in ids:
+        everything |= below[i]
+    if len(everything) < 2:
+        return [list(ids)]
+    pieces = []
+    for key in sorted(everything):
+        piece = []
+        for i in ids:
+            if key in below[i]:
+                piece.append(i)
+            elif not below[i]:
+                up = parent.get(i)
+                while up is not None and up in below and not below[up]:
+                    up = parent.get(up)
+                owner = below.get(up) if up is not None else None
+                if owner and (owner == set([key]) or (len(owner) > 1 and key == sorted(owner)[0])):
+                    piece.append(i)
+        pieces.append(piece)
+    return pieces
 
 
 def find_branches(model, mains, zones, cfg):
@@ -434,30 +487,75 @@ def find_branches(model, mains, zones, cfg):
             for seed in sorted(model.near(own)):
                 if seed in stop or seed in taken or model.item(seed) is None:
                     continue
-                ids = _walk(model, seed, stop, cfg["branch_max_elements"], on_floor)
-                if not ids:
+                found, parent = _walk(model, seed, stop, cfg["branch_max_elements"], on_floor)
+                if not found:
                     continue
-                taken.update(ids)
-                if _only_joint(model, ids, stop):
+                taken.update(found)
+                if _only_joint(model, found, stop):
                     continue
-                branch = Branch(len(branches) + 1, run, ids, model)
-                targets = {}
-                for i in ids:
-                    item = model.item(i)
-                    for p in item.ends():
-                        out = g.outside_by(corridor.polygon, p)
-                        if out <= 0:
-                            continue
-                        zone = zoning.zone_of(zones, p, skip=corridor)
-                        if zone is not None:   # the zone most of its ends are in
-                            targets[zone.key] = (zone, targets.get(zone.key, (zone, 0))[1] + 1)
-                        if branch.anchor is None and out >= entry:
-                            branch.anchor, branch.anchor_point, branch.anchor_mm = i, p, gc.to_mm(out)
-                if targets:
-                    branch.target = max(targets.values(), key=lambda t: t[1])[0]
-                branch.pattern = _pattern(model, branch, run, step)
-                branches.append(branch)
+                for ids in split_by_room(found, parent, _rooms(model, found, corridor, zones)):
+                    branches.append(_branch(model, len(branches) + 1, run, ids, corridor, zones, entry, step))
     return branches
+
+
+def _rooms(model, ids, corridor, zones):
+    """{id: key of the room} of the elements whose ends are mostly in one room outside the corridor."""
+    from coordination.zone import zoning
+    result = {}
+    for i in ids:
+        keys = []
+        for p in model.item(i).ends():
+            if g.outside_by(corridor.polygon, p) > 0:
+                zone = zoning.zone_of(zones, p, skip=corridor)
+                if zone is not None:
+                    keys.append(zone.key)
+        if keys:
+            result[i] = max(sorted(set(keys)), key=keys.count)
+    return result
+
+
+def _branch(model, number, run, ids, corridor, zones, entry, step):
+    """A branch of the elements ids (walk order): its target room, anchor and pattern."""
+    from coordination.zone import zoning
+    branch = Branch(number, run, ids, model)
+    targets = {}
+    for i in ids:
+        item = model.item(i)
+        for p in item.ends():
+            out = g.outside_by(corridor.polygon, p)
+            if out <= 0:
+                continue
+            zone = zoning.zone_of(zones, p, skip=corridor)
+            if zone is not None:   # the zone most of its ends are in
+                targets[zone.key] = (zone, targets.get(zone.key, (zone, 0))[1] + 1)
+            if branch.anchor is None and out >= entry:
+                branch.anchor, branch.anchor_point, branch.anchor_mm = i, p, gc.to_mm(out)
+    if targets:
+        branch.target = max(targets.values(), key=lambda t: t[1])[0]
+    branch.pattern = _pattern(model, branch, run, step)
+    branch.path = _path_key(model, branch, run, step)
+    return branch
+
+
+def _path_key(model, branch, main, step):
+    """What the branch is built of, for Z6 (user, 2026-12-18): numbers of straight pieces, fittings and other
+    elements, the heights of its horizontal pieces against the main (rounded to step) and its sizes, in order."""
+    pieces, fittings, others, heights, sizes = 0, 0, 0, [], []
+    for i in branch.ids:
+        item = model.item(i)
+        if isinstance(item, Segment):
+            pieces += 1
+            if item.horizontal:
+                dz = int(round((item.mid()[2] - main.z) / step)) if step > 0 else 0
+                if not heights or heights[-1] != dz:
+                    heights.append(dz)
+            if item.size and (not sizes or sizes[-1] != item.size):
+                sizes.append(item.size)
+        elif item.kind == u"fitting":
+            fittings += 1
+        elif item.kind != u"device":
+            others += 1
+    return (pieces, fittings, others, tuple(heights), tuple(sizes))
 
 
 def _only_joint(model, ids, stop):
