@@ -101,13 +101,17 @@ def _text(element, bip):
     return (param.AsString() if param is not None else u"") or u""
 
 
-def _overlaps(lo, hi, area, least_mm):
-    """True when the zone box reaches into the area in plan and covers enough of its height: a section box that
-    starts a few cm under the floor must not bring in the rooms of the floor below (user, 2026-12-18)."""
+def _overlaps(lo, hi, area, least_mm, polygon=None, share=0.0):
+    """True when the zone is enough in the area (user, 2026-12-18):
+    - in height: at least least_mm of it (or half the height of the area), so a section box that starts a few cm
+      under the floor does not bring in the rooms of the floor below;
+    - in plan: at least share of the area of its outline (polygon), so a room the box only touches is left out."""
     if hi[0] < area.lo.X or lo[0] > area.hi.X or hi[1] < area.lo.Y or lo[1] > area.hi.Y:
         return False
     common = min(hi[2], area.hi.Z) - max(lo[2], area.lo.Z)
-    return common >= min(gc.to_ft(least_mm), (area.hi.Z - area.lo.Z) / 2.0)
+    if common < min(gc.to_ft(least_mm), (area.hi.Z - area.lo.Z) / 2.0):
+        return False
+    return polygon is None or g.share_inside(polygon, (area.lo.X, area.lo.Y), (area.hi.X, area.hi.Y)) >= share
 
 
 def rooms(link, area, cfg):
@@ -138,7 +142,10 @@ def rooms(link, area, cfg):
                     _text(room, DB.BuiltInParameter.ROOM_NUMBER), room.Level.Name if room.Level is not None else u"",
                     polygon, floor + lift, top + lift, gc.id_int(room.Id))
         lo, hi = zone.box()
-        if _overlaps(lo, hi, area, cfg["zone_min_height_mm"]):
+        # a corridor (by name) is kept even when the box holds only a piece of it: it is what is checked
+        corridor = any(w.lower() in zone.name.lower() for w in cfg["corridor_names"] if w)
+        if _overlaps(lo, hi, area, cfg["zone_min_height_mm"], zone.polygon,
+                     0.0 if corridor else cfg["zone_min_plan_share"]):
             result.append(zone)
     return result
 

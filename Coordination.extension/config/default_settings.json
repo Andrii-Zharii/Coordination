@@ -206,6 +206,8 @@
     "_storey": "A room covers the height from its level to the next level of the link (more than next_level_min_mm higher), else storey_mm.",
     "zone_min_height_mm": 1000,
     "_zone_min_height": "A room counts only when the checked place covers at least this much of its height (or half the height of the place): a box a few cm under the floor does not bring the rooms of the floor below.",
+    "zone_min_plan_share": 0.5,
+    "_zone_min_plan_share": "A room counts only when at least this part of its plan area is inside the checked place (0.5 = half the room). A corridor (by name) is kept with any part inside.",
     "min_zone_area_m2": 1.0,
     "selection_margin_mm": 500,
     "skip_workset_marker": "DC",

@@ -116,6 +116,32 @@ def simplify(polygon, tolerance_deg=2.0, min_step=1e-6):
     return points
 
 
+def clip_rect(polygon, lo, hi):
+    """The part of the polygon inside the plan rectangle lo-hi (Sutherland-Hodgman); [] when nothing is inside."""
+    points = list(polygon)
+    for k, bound, keep_above in ((0, lo[0], True), (0, hi[0], False), (1, lo[1], True), (1, hi[1], False)):
+        if not points:
+            break
+        inside = (lambda p: p[k] >= bound) if keep_above else (lambda p: p[k] <= bound)
+        result = []
+        for i in range(len(points)):
+            a, b = points[i - 1], points[i]
+            if inside(b) != inside(a):
+                t = (bound - a[k]) / (b[k] - a[k])
+                result.append((a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])))
+            if inside(b):
+                result.append(b)
+        points = result
+    return points
+
+
+def share_inside(polygon, lo, hi):
+    """Part (0..1) of the area of the polygon inside the plan rectangle lo-hi."""
+    whole = area(polygon)
+    part = clip_rect(polygon, lo, hi)
+    return area(part) / whole if whole > 0 and len(part) >= 3 else 0.0
+
+
 def long_directions(polygon, min_length):
     """Plan directions of the edges at least min_length long (the long walls of a corridor)."""
     result = []
