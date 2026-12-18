@@ -5,11 +5,13 @@ Z1 above the ceiling : mains of the corridor at least ceiling_gap_mm (allowed ce
                        the suspended ceiling under them; by a corridor wall (side_tolerance_mm) side_gap_min_mm is enough.
 Z2 tray access       : nothing (pipes, ducts, their fittings) closer than tray_access_mm to the free bottom corner of the
                        outermost tray that is not fixed to a wall (the whole length of the tray).
-Z3 pipe pairs        : two parallel pipe mains closer than pair_distance_mm in plan (axis to axis) lie at one level
-                       (difference <= pair_level_tolerance_mm; by bottom or centre, pair_level_by).
+Z3 pipe pairs        : two parallel pipe mains closer than pair_distance_mm in plan (axis to axis) lie at exactly one
+                       level of the bottom (user, 2026-12-18): the difference in whole mm must not exceed
+                       pair_level_tolerance_mm (0); pair_level_by "bottom" (or "centre").
 Z4 above trays       : over a tray, a parallel service at least above_tray_parallel_mm (allowed
                        above_tray_parallel_min_mm), a crossing one at least above_tray_cross_mm.
-Z5 under trays       : at least below_tray_mm free under a tray (hangers).
+Z5 under trays       : at least below_tray_mm free under a tray (hangers), both to the services under it and to the
+                       top of the ceiling under it (user, 2026-12-18).
 Z6 unification       : branches of the same system, size and kind of target that leave their main in different ways.
 A row: {"rule", "text", "ids", "lo", "hi" (feet, for the 3D view), "measured_mm", "required_mm", "severity"}.
 severity: "hard" below the allowed minimum, "soft" between the minimum and the rule.
@@ -207,7 +209,7 @@ def z2_access(trays, items, cfg):
 
 def z3_pairs(corridors, cfg):
     near = gc.to_ft(cfg["pair_distance_mm"])
-    tolerance = gc.to_ft(cfg["pair_level_tolerance_mm"])
+    tolerance = cfg["pair_level_tolerance_mm"]   # whole mm
     least = gc.to_ft(cfg["pair_overlap_mm"])
     steep = cfg["pair_max_slope_percent"] / 100.0
     by_bottom = cfg["pair_level_by"] == u"bottom"
@@ -232,15 +234,15 @@ def z3_pairs(corridors, cfg):
                             za, zb = za - sa.half_h, zb - sb.half_h
                         together += common
                         closest = apart if closest is None else min(closest, apart)
-                        if abs(za - zb) > tolerance:
+                        if _mm(abs(za - zb)) > tolerance:   # in whole mm: model noise below 0.5 mm is no difference
                             biggest = max(biggest, abs(za - zb))
                             bad.update([sa.id, sb.id])
                 if together >= least and biggest > 0:
                     lo, hi = _union([a.box(), b.box()])
                     text = u"%s — %s ↔ %s: у плані %d мм, різниця висот (%s) %d мм, допуск %d; разом %.1f м" % (
                         zone.title(), a.label(), b.label(), _mm(closest), u"низ" if by_bottom else u"центр",
-                        _mm(biggest), _mm(tolerance), gc.to_mm(together) / 1000.0)
-                    rows.append(_row(u"Z3", text, sorted(bad), lo, hi, _mm(biggest), _mm(tolerance), u"soft"))
+                        _mm(biggest), tolerance, gc.to_mm(together) / 1000.0)
+                    rows.append(_row(u"Z3", text, sorted(bad), lo, hi, _mm(biggest), int(tolerance), u"soft"))
     return rows
 
 
@@ -266,6 +268,26 @@ def _vertical_gap(item, tray, cfg):
     if (bottom + top) / 2.0 >= centre:
         return True, bottom - (centre + tray.half_h), _parallel(item, tray, cfg)
     return False, (centre - tray.half_h) - top, _parallel(item, tray, cfg)
+
+
+def z5_ceiling(trays, ceilings, cfg):
+    """Z5 to the ceiling: at least below_tray_mm between the bottom of a tray and the top of the ceiling under it."""
+    under = gc.to_ft(cfg["below_tray_mm"])
+    search = gc.to_ft(cfg["ceiling_search_mm"])
+    rows = []
+    for tray, zone in trays:
+        worst = None
+        for t in (0.1, 0.5, 0.9):
+            p = tray.at(t)
+            bottom = p[2] - tray.half_h
+            ceiling = zoning.ceiling_below(ceilings, p, p[2], bottom - search)
+            if ceiling is not None and bottom - ceiling.z < under and (worst is None or bottom - ceiling.z < worst[0]):
+                worst = (bottom - ceiling.z, ceiling.name)
+        if worst is not None:
+            text = u"%s — лоток %s [%d] над стелею %s: зазор %d мм, треба ≥ %d (місце для підвісів)" % (
+                zone.title(), tray.size, tray.id, worst[1], _mm(worst[0]), _mm(under))
+            rows.append(_row(u"Z5", text, [tray.id], tray.lo, tray.hi, _mm(worst[0]), _mm(under), u"hard"))
+    return rows
 
 
 def z4_z5_trays(trays, items, cfg):

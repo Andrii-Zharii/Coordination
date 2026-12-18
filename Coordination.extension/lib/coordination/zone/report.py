@@ -92,7 +92,8 @@ def build(doc, choices, progress=None):
     rows = checks.z1_ceiling(corridors, ceilings, cfg) + checks.z2_access(trays, items, cfg) + \
         checks.z3_pairs(corridors, cfg)
     step(u"Правила Z4-Z6", 5)
-    rows += checks.z4_z5_trays(trays, items, cfg) + checks.z6_unify(branches, model, cfg)
+    rows += checks.z4_z5_trays(trays, items, cfg) + checks.z5_ceiling(trays, ceilings, cfg) + \
+        checks.z6_unify(branches, model, cfg)
     step(u"Самоперевірка", 6)
     data = {"model": doc.Title, "created": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "choices": choices,
             "settings": cfg, "link": link.GetLinkDocument().Title if link is not None else None,

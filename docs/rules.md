@@ -98,18 +98,18 @@ No pipe or duct within **200 mm** of the free bottom corner of the outermost tra
 (to lay cables in). Trays closer than 100 mm side by side are one bank.
 
 ### Z3. Close parallel pipes at one level — confirmed 2026-12-18 (user), in tool (check only)
-Two parallel pipes close to each other (axes closer than **300 mm** in plan) are laid at one level (common hangers):
-difference of the bottoms ≤ **30 mm** (25 mm was called "a trifle" in the report). Sloped pipes are left out.
-**To confirm:** the distance, and level by bottom or by centre.
+Two parallel pipes close to each other (axes closer than **300 mm** in plan) are laid at **exactly one level of the
+bottom of the pipe** (user, 2026-12-18: «виключно одна висота по низу труби»). The tool compares the bottoms in whole
+mm, tolerance 0. Sloped pipes are left out.
 
 ### Z4. Services above trays — confirmed 2026-12-18 (user), in tool (check only)
 Over a tray: a parallel service at least **200 mm** (allowed **150**) above it, a crossing one at least **100 mm**.
 
-### Z5. Free space under trays for hangers — observed (from the coordinator's brief), in tool (check only)
-At least **200 mm** free under a tray. **To confirm** with the team: is this the rule, and is it measured to services
-only or to the ceiling too.
+### Z5. Free space under trays for hangers — confirmed 2026-12-18 (user), in tool (check only)
+At least **200 mm** free under a tray, measured both to the **top of the ceiling** under it and to the **other services**
+running under the tray (user, 2026-12-18).
 
-### Z6. Unification — confirmed 2026-12-18 (user), in tool (check only)
+### Z6. Unification — confirmed 2026-12-18 (user), in tool (check only); the comparison below confirmed by the user
 "What is done several times must be the same next time; three similar places built a bit differently must be unified."
 The tool compares the branches of one system, size and kind of target (room off the corridor / other) by the heights of
 their pieces against the main and the number of rises up to the anchor, and lists the groups built in more than one way.
