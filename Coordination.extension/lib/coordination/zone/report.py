@@ -121,10 +121,7 @@ def _branch_json(branch, model):
             "target_kind": branch.target.kind if branch.target is not None else None,
             "anchor": branch.anchor, "anchor_mm": round(branch.anchor_mm) if branch.anchor_mm is not None else None,
             "anchor_point_mm": [round(gc.to_mm(v)) for v in branch.anchor_point] if branch.anchor_point else None,
-            "pattern": [list(branch.pattern[0]), branch.pattern[1]], "devices": list(branch.devices),
-            "path": list(branch.path[:4]) + [list(branch.path[4])], "heights": list(branch.heights),
-            "broken": branch.broken,
-            "ids": branch.ids, "lo": lo, "hi": hi}
+            "pattern": [list(branch.pattern[0]), branch.pattern[1]], "ids": branch.ids, "lo": lo, "hi": hi}
 
 
 def self_check(doc, data):
@@ -202,11 +199,8 @@ def branch_text(b, cfg):
     anchor = u"опорна точка [%d] за %d мм від стіни коридору" % (b["anchor"], b["anchor_mm"]) if b["anchor"] else \
         u"опорної точки немає (не виходить за %d мм від стіни)" % cfg["entry_zone_mm"]
     heights = u" → ".join(u"%+d" % (h * step) for h in b["pattern"][0]) or u"—"
-    devices = u"; прилади: %s" % u", ".join(b["devices"]) if b.get("devices") else u""
-    if b.get("broken"):
-        devices += u"; ‼ відвід обірваний / не з'єднаний (немає приладу, є вільний кінець)"
-    return u"Відвід %d від головної %d — %s → %s; %s; висоти %s мм%s" % (
-        b["number"], b["main"], b["label"], target, anchor, heights, devices)
+    return u"Відвід %d від головної %d — %s → %s; %s; висоти %s мм" % (
+        b["number"], b["main"], b["label"], target, anchor, heights)
 
 
 def markdown(data):
