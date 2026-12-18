@@ -127,6 +127,9 @@ their pieces against the main and the number of rises up to the anchor, and list
 - A branch is joined to the corridor solution at its anchor: the first element at least 500 mm past the corridor wall.
 - A branch is followed only to the end of the floor. A change of size on a main is not a branch: the main goes on.
   Elements that touch but are not connected in the model count as connected (the model is not always joined well).
+- **Later (user, 2026-12-18, not now):** not connected networks must be fixable: a tool that connects them in the model.
+  It must also recognise two networks that should be one even when the gap between them is bigger than a touch
+  (a pipe / duct that stops short of its continuation), and offer to connect them.
 - A new network may later appear in a place: the solution should leave room for it (how much — to decide).
 
 ## R11. Other resolutions — team notes
