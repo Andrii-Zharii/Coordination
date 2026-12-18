@@ -225,7 +225,7 @@
     "side_tolerance_mm": 300,
     "side_gap_min_mm": 50,
     "ceiling_search_mm": 1500,
-    "_z1": "Z1: bottom of a corridor main at least ceiling_gap_mm (allowed ceiling_gap_min_mm) above the top of the ceiling under it. Within side_tolerance_mm of a corridor wall side_gap_min_mm is enough. Ceilings deeper than ceiling_search_mm under the service are not its ceiling.",
+    "_z1": "Z1: bottom of a corridor main at least ceiling_gap_mm (allowed ceiling_gap_min_mm) above the top of the ceiling under it. Within side_tolerance_mm of a corridor wall (at the edge) side_gap_min_mm is allowed in extreme cases. Ceilings deeper than ceiling_search_mm under the service are not its ceiling.",
     "tray_access_mm": 200,
     "tray_bank_gap_mm": 100,
     "tray_wall_mm": 150,

@@ -88,10 +88,9 @@ they are R1–R4). Numbered Z1–Z6 here so they do not mix with R1–R15 above.
 
 ### Z1. Longitudinal services ≥ 200 mm above the suspended ceiling — confirmed 2026-12-18 (user), in tool (check only)
 Bottom of a corridor main at least **200 mm** (allowed **150**) above the top of the ceiling under it (access to the
-ceiling, lights, diffusers). By a corridor wall (within 300 mm) less is accepted: in the Nesher report the north
-water 62 mm over the gypsum strip by the wall was an exception, gas 7–11 mm by the wall was not; the tool uses 50 mm
-there (`side_gap_min_mm`). **To confirm:** what exactly makes the side exception (distance from the wall, or a fixed
-ceiling strip under the service).
+ceiling, lights, diffusers). At the edge, by a corridor wall (within 300 mm), **50 mm** may be taken in extreme
+cases (user, 2026-12-18). The tool lists 50–200 mm there as "below the rule" and less than 50 as "below the minimum"
+(`side_tolerance_mm`, `side_gap_min_mm`).
 
 ### Z2. 200 mm access around the free corner of the outer tray — confirmed 2026-12-18 (user), in tool (check only)
 No pipe or duct within **200 mm** of the free bottom corner of the outermost tray of a bank that is not fixed to a wall

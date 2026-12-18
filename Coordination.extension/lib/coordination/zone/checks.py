@@ -2,7 +2,8 @@
 """The corridor rules of Check Zone Rules (docs/rules.md, Z1-Z6). Every number comes from the settings (zone_rules).
 
 Z1 above the ceiling : mains of the corridor at least ceiling_gap_mm (allowed ceiling_gap_min_mm) above the top of
-                       the suspended ceiling under them; by a corridor wall (side_tolerance_mm) side_gap_min_mm is enough.
+                       the suspended ceiling under them; at the edge, by a corridor wall (side_tolerance_mm), side_gap_min_mm is
+                       allowed in extreme cases (user, 2026-12-18): there 50..200 is "below the rule", not "below the minimum".
 Z2 tray access       : nothing (pipes, ducts, their fittings) closer than tray_access_mm to the free bottom corner of the
                        outermost tray that is not fixed to a wall (the whole length of the tray).
 Z3 pipe pairs        : two parallel pipe mains closer than pair_distance_mm in plan (axis to axis) lie at exactly one
@@ -100,7 +101,7 @@ def z1_ceiling(corridors, ceilings, cfg):
                         continue
                     gap = bottom - ceiling.z
                     by_wall = g.to_boundary(zone.polygon, p) - s.half_w <= side
-                    need, low = (side_least, side_least) if by_wall else (want, least)
+                    need, low = (want, side_least) if by_wall else (want, least)
                     if gap < need:
                         if s.id not in bad:
                             bad.append(s.id)
@@ -111,7 +112,7 @@ def z1_ceiling(corridors, ceilings, cfg):
                 gap, need, low, by_wall, name = worst
                 text = u"%s — %s: низ над стелею %d мм, треба ≥ %d%s%s; стеля %s; сегментів: %d" % (
                     zone.title(), run.label(), _mm(gap), _mm(need),
-                    u" (мін. %d)" % _mm(low) if low < need else u"", u", біля стіни" if by_wall else u"", name,
+                    u" (мін. %d)" % _mm(low) if low < need else u"", (u", крайній випадок (біля стіни)" if gap >= low else u", біля стіни") if by_wall else u"", name,
                     len(bad))
                 rows.append(_row(u"Z1", text, bad, lo, hi, _mm(gap), _mm(need),
                                  u"hard" if gap < low else u"soft"))
