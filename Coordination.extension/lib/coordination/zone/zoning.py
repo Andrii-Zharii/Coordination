@@ -101,9 +101,13 @@ def _text(element, bip):
     return (param.AsString() if param is not None else u"") or u""
 
 
-def _overlaps(lo, hi, area):
-    return not (hi[0] < area.lo.X or lo[0] > area.hi.X or hi[1] < area.lo.Y or lo[1] > area.hi.Y or
-                hi[2] < area.lo.Z or lo[2] > area.hi.Z)
+def _overlaps(lo, hi, area, least_mm):
+    """True when the zone box reaches into the area in plan and covers enough of its height: a section box that
+    starts a few cm under the floor must not bring in the rooms of the floor below (user, 2026-12-18)."""
+    if hi[0] < area.lo.X or lo[0] > area.hi.X or hi[1] < area.lo.Y or lo[1] > area.hi.Y:
+        return False
+    common = min(hi[2], area.hi.Z) - max(lo[2], area.lo.Z)
+    return common >= min(gc.to_ft(least_mm), (area.hi.Z - area.lo.Z) / 2.0)
 
 
 def rooms(link, area, cfg):
@@ -134,7 +138,7 @@ def rooms(link, area, cfg):
                     _text(room, DB.BuiltInParameter.ROOM_NUMBER), room.Level.Name if room.Level is not None else u"",
                     polygon, floor + lift, top + lift, gc.id_int(room.Id))
         lo, hi = zone.box()
-        if _overlaps(lo, hi, area):
+        if _overlaps(lo, hi, area, cfg["zone_min_height_mm"]):
             result.append(zone)
     return result
 
