@@ -117,10 +117,11 @@ running parallel** under the tray (user, 2026-12-18). Crossing services have not
 ### Z6. Unification — confirmed 2026-12-18 (user), in tool (check only); the comparison below confirmed by the user
 "What is done several times must be the same next time; three similar places built a bit differently must be unified."
 **The same place** (user, 2026-12-18): branches going **to the same devices** by **about the same path**: the same
-number of pipes / ducts, fittings and other elements, about the same elevations (against the main, step 50 mm) and the
-same sizes. The tool groups the branches by system and devices (family : type of the terminals) and lists the groups
+number of pipes / ducts, fittings, accessories and other elements and the same sizes (the main thing); the elevations
+against the main are secondary (shown inside a way, they make no new one). The tool groups the branches by system and devices (family : type of the terminals) and lists the groups
 built by more than one path: one row per group with its ways (A, B, …), the most frequent first. Side of the corridor
-and the room do not matter.
+and the room do not matter. A branch with no device and a free end is marked "cut off / not connected" and is not
+compared.
 **A branch:** where the elements part after a fork into **different rooms**, each room is its own branch (the trunk
 before the fork belongs to both). Inside one room the branch stays whole, through the devices (cold water into a heater
 and hot water out of it stay one branch — user, 2026-12-18).

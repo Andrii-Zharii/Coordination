@@ -38,6 +38,7 @@ NETWORKS = (
 DOMAIN = dict((int(bic), name) for _, name, straight, parts in NETWORKS for bic in (straight,) + parts)
 FITTINGS = set(int(b) for b in (DB.BuiltInCategory.OST_PipeFitting, DB.BuiltInCategory.OST_DuctFitting,
                                  DB.BuiltInCategory.OST_CableTrayFitting, DB.BuiltInCategory.OST_ConduitFitting))
+ACCESSORIES = set(int(b) for b in (DB.BuiltInCategory.OST_PipeAccessory, DB.BuiltInCategory.OST_DuctAccessory))
 DEVICES = set(int(b) for b in (DB.BuiltInCategory.OST_DuctTerminal, DB.BuiltInCategory.OST_PlumbingFixtures,
                                DB.BuiltInCategory.OST_Sprinklers, DB.BuiltInCategory.OST_MechanicalEquipment))
 SHORT = {u"Pipes": u"Труба", u"Ducts": u"Повітропровід", u"Cable Trays": u"Лоток", u"Conduits": u"Кондуїт"}
@@ -123,7 +124,8 @@ class Part(object):
         self.tray = gc.id_int(element.Category.Id) == int(DB.BuiltInCategory.OST_CableTrayFitting) \
             if element.Category is not None else False
         number = gc.id_int(element.Category.Id) if element.Category is not None else 0
-        self.kind = u"fitting" if number in FITTINGS else u"device" if number in DEVICES else u"other"
+        self.kind = u"fitting" if number in FITTINGS else u"device" if number in DEVICES else \
+            u"accessory" if number in ACCESSORIES else u"other"
         symbol = element.Symbol if isinstance(element, DB.FamilyInstance) else None
         name = symbol.get_Parameter(DB.BuiltInParameter.SYMBOL_NAME_PARAM) if symbol is not None else None
         self.type_name = u"%s : %s" % (symbol.FamilyName, (name.AsString() if name is not None else u"") or u"") \
@@ -172,6 +174,17 @@ def loose_neighbours(item, candidates, tolerance):
                 any(body_distance(item, q) <= tolerance for q in other.open):
             found.add(other.id)
     return found
+
+
+def _dangling(model, value):
+    """True when the element has a free end that touches nothing (also not loosely, within loose_join_mm)."""
+    item = model.item(value)
+    tolerance = getattr(model, "tolerance", 0.0)
+    for p in getattr(item, "open", None) or []:
+        if not any(model.item(n) is not None and body_distance(model.item(n), p) <= tolerance
+                   for n in model.near(value)):
+            return True
+    return False
 
 
 def _neighbours(element):
@@ -409,6 +422,9 @@ class Branch(object):
         parts = [model.item(i) for i in ids if isinstance(model.item(i), Part)]
         self.devices = tuple(sorted(set(p.type_name for p in parts if p.kind == u"device")))
         self.path = ()           # what the branch is built of (Z6), see _path_key
+        self.heights = ()        # heights of its horizontal pieces against the main (secondary in Z6)
+        # no device and a free end: the branch is cut off or not connected, it is not compared in Z6
+        self.broken = not self.devices and any(_dangling(model, i) for i in ids)
 
     def label(self):
         return u"%s %s %s" % (SHORT.get(self.category, self.category), self.system, self.size)
@@ -533,14 +549,15 @@ def _branch(model, number, run, ids, corridor, zones, entry, step):
     if targets:
         branch.target = max(targets.values(), key=lambda t: t[1])[0]
     branch.pattern = _pattern(model, branch, run, step)
-    branch.path = _path_key(model, branch, run, step)
+    branch.path, branch.heights = _path_key(model, branch, run, step)
     return branch
 
 
 def _path_key(model, branch, main, step):
-    """What the branch is built of, for Z6 (user, 2026-12-18): numbers of straight pieces, fittings and other
-    elements, the heights of its horizontal pieces against the main (rounded to step) and its sizes, in order."""
-    pieces, fittings, others, heights, sizes = 0, 0, 0, [], []
+    """(path, heights) for Z6 (user, 2026-12-18). path - what the branch is built of, the main thing: numbers of
+    straight pieces, fittings, accessories and other elements, and its sizes in order. heights - of its horizontal
+    pieces against the main (rounded to step), secondary."""
+    pieces, fittings, accessories, others, heights, sizes = 0, 0, 0, 0, [], []
     for i in branch.ids:
         item = model.item(i)
         if isinstance(item, Segment):
@@ -553,9 +570,11 @@ def _path_key(model, branch, main, step):
                 sizes.append(item.size)
         elif item.kind == u"fitting":
             fittings += 1
+        elif item.kind == u"accessory":
+            accessories += 1
         elif item.kind != u"device":
             others += 1
-    return (pieces, fittings, others, tuple(heights), tuple(sizes))
+    return (pieces, fittings, accessories, others, tuple(sizes)), tuple(heights)
 
 
 def _only_joint(model, ids, stop):

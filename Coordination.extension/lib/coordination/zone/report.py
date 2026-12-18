@@ -122,7 +122,8 @@ def _branch_json(branch, model):
             "anchor": branch.anchor, "anchor_mm": round(branch.anchor_mm) if branch.anchor_mm is not None else None,
             "anchor_point_mm": [round(gc.to_mm(v)) for v in branch.anchor_point] if branch.anchor_point else None,
             "pattern": [list(branch.pattern[0]), branch.pattern[1]], "devices": list(branch.devices),
-            "path": [branch.path[0], branch.path[1], branch.path[2], list(branch.path[3]), list(branch.path[4])],
+            "path": list(branch.path[:4]) + [list(branch.path[4])], "heights": list(branch.heights),
+            "broken": branch.broken,
             "ids": branch.ids, "lo": lo, "hi": hi}
 
 
@@ -202,6 +203,8 @@ def branch_text(b, cfg):
         u"опорної точки немає (не виходить за %d мм від стіни)" % cfg["entry_zone_mm"]
     heights = u" → ".join(u"%+d" % (h * step) for h in b["pattern"][0]) or u"—"
     devices = u"; прилади: %s" % u", ".join(b["devices"]) if b.get("devices") else u""
+    if b.get("broken"):
+        devices += u"; ‼ відвід обірваний / не з'єднаний (немає приладу, є вільний кінець)"
     return u"Відвід %d від головної %d — %s → %s; %s; висоти %s мм%s" % (
         b["number"], b["main"], b["label"], target, anchor, heights, devices)
 
