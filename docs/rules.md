@@ -159,6 +159,7 @@ with it.
 
 ### Layout of a corridor — decisions of 2026-12-19 (user), in tool (*Corridor Data* and its check, the model is not changed)
 - **Open ends:** whatever lies close and is not connected must be connected (user, 2026-12-19; in tool: *Join Open Ends*).
+  The cuts at worksets with the DC suffix are made on purpose: never join them (user, 2026-12-19).
 - **Who does what:** the Revit script collects and structures the data, Claude analyses them and finds the variants, the script
   checks them, the user chooses. Remodelling by the script comes later. Saving tokens: later, together.
 - Goal: the tool remodels by itself later, maybe with a choice of variants. Now: a proposal that is easy to test. **Simplicity first.**
