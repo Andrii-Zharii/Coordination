@@ -157,6 +157,17 @@ with it.
   (a pipe / duct that stops short of its continuation), and offer to connect them.
 - A new network may later appear in a place: the solution should leave room for it (how much — to decide).
 
+### Layout of a corridor — decisions of 2026-12-19 (user), in tool (*Propose Layout*, proposal only)
+- Goal: the tool remodels by itself later, maybe with a choice of variants. Now: a proposal that is easy to test. **Simplicity first.**
+- A duct may change its size (same area, at most 1:3), but moving a pipe or going round with it comes first.
+- Clearances count the insulation. Parallel services: 50 mm is enough. Crossing ones may touch when there is no other way.
+- Ducts have the first right to the space under the slab. Trays need 200 mm free above them (the electricians lay the cables).
+- Slab and beams come from the links the user chooses. The architect's and the structural slab may differ a little
+  (L09 Nesher: 70 mm); the tool says so when a link that was not chosen has a lower slab.
+- Devices and risers are fixed points: the pipe must reach them in the end.
+- Not decided by the user, choice of the tool: a pipe moves at most 1000 mm sideways (`max_shift_mm`); valves on pipe
+  branches move with the branch; a main at the edge (50–150 over the ceiling by a wall) stays if moving it costs more.
+
 ## R11. Other resolutions — team notes
 - Change the connection type so pipes do not enter the wall and the duct (11-58 #3: sewage × kitchen hood exhaust; fittings rebuilt).
 - Route around the duct (11-58 #8: fire water 90 × fresh air duct 170x60).

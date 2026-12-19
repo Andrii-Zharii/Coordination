@@ -8,4 +8,11 @@ runs     - MEP segments of the zone, straight runs, mains of the corridor and th
 checks   - the rules Z1-Z6
 report   - the whole check (build), its files in cases/<model>/zone-check, the texts of the rows
 window   - the windows of the button
+
+Propose Layout (Zone panel): where the mains of a corridor should lie, a proposal only (the model is not changed).
+layout_data   - reads the corridor from Revit into plain numbers (mm)
+layout        - cuts it into segments and places the mains (no Revit)
+layout_check  - checks the proposal again with its own code (no Revit)
+layout_report - the whole run, its files in cases/<model>/zone-layout (text, drawings of the sections)
+layout_window - the windows of the button
 """

@@ -261,5 +261,29 @@
     "room_kinds": [["רחצה", "bathroom", "shower"]],
     "accessory_names": [["fire damper", "протипожежний клапан"], ["damper", "заслінка"], ["valve", "кран"]],
     "_z6": "Z6: branches of the same system, size and kind of room by the same path are one group. The numbers of turns, rises, tees and accessories are equal; unify_tolerance_share above 0 (e.g. 0.15) lets turns and tees of a big network differ by that share. A lone branch to the same side that differs by no more than unify_near_share of the turns joins the group as a deviation. A repeated path (unify_min_group branches) is a group of its own. room_kinds: rooms whose names hold a word of one line are one kind. accessory_names: a word of the family name and how the list calls it."
+  },
+  "zone_layout": {
+    "_comment": "Propose Layout (Zone panel): a proposal of the cross section of a corridor, the model is not changed. Distances in mm. The rules Z1-Z5 take their numbers from zone_rules.",
+    "parallel_gap_mm": 50,
+    "cross_gap_mm": 20,
+    "_gaps": "parallel_gap_mm: free space between two parallel services, with insulation. cross_gap_mm: wanted to what crosses the corridor; less (down to touching) only when there is no other way.",
+    "wall_gap_mm": 30,
+    "slab_gap_mm": 0,
+    "max_shift_mm": 1000,
+    "_max_shift": "A pipe does not move further than this across the corridor (its branches stay on their side).",
+    "duct_max_ratio": 3,
+    "_duct_max_ratio": "A duct (and its branches) may be made flatter with the same area, not flatter than this ratio. Only where nothing fits otherwise.",
+    "min_segment_mm": 300,
+    "joint_mm": 1000,
+    "_segments": "min_segment_mm: the corridor is not cut into shorter pieces. joint_mm: two pieces of a main closer than this are one line (a fitting between them).",
+    "pipe_order": [["ספרינקלר", "sprinkler"], ["מים", "water"], ["gas", "גז"]],
+    "_pipe_order": "Order of places: ducts, trays, then pipes in this order (words of the system name), other pipes last.",
+    "min_offset_mm": 100,
+    "_min_offset": "A shorter side step than this (a main to a sprinkler head, a change of the lane) is hard to build with two elbows: listed to look at.",
+    "beam": 30,
+    "beam_options": 10,
+    "beam_tight": 8,
+    "cost": {"pipe": 10, "tray": 60, "duct": 40, "resize": 60, "per_metre": 20, "off_lane": 15, "off_lane_per_metre": 40, "local": 5, "level": 4, "below_rule": 3, "edge": 25, "touch": 2, "no_place": 1000},
+    "_cost": "The layout with the smallest sum wins. pipe / tray / duct: the service moves at all; per_metre: how far; resize: a flatter duct; off_lane, off_lane_per_metre: leaves its lane along the corridor, and how far; local: a duct / tray that stays is crossed by a branch already now (the branch is to go round it); level: pipes in one group (twice pair_distance_mm) at different levels; below_rule: between the allowed minimum and the rule (150-200); edge: 50-150 over the ceiling by a wall; touch: closer than cross_gap_mm to a crossing; no_place: stays unsolved. beam: how many variants are kept at each step; beam_options: how many fitting places of a main are kept in each of them; beam_tight: as beam, where also ducts and trays may move (much more to try)."
   }
 }
