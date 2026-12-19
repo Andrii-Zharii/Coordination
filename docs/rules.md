@@ -169,6 +169,10 @@ with it.
   at one height cross, the smaller one gets the bypass, the bigger one stays straight.
 - **Fewest crossings** (user, 2026-12-19; not in tool yet): among the possible ways take the one with the fewest crossings. Example L09:
   where two mains turn the same way, the one on the inner side turns first, then they do not cross.
+- **How the user built the end of L09 by hand** (2026-12-19, observed, reasons to be confirmed): straight in plan; each big pipe changes its height
+  once, still in the corridor before the wall, to the height of its riser or above the crossing pipes; behind the wall everything is flat.
+  The big pipes (water 75, sprinkler 76) go up together and the two gas pipes stay at one height to their drops; the valve set at the
+  sprinkler riser is not touched; a 25 branch goes over the water.
 - A duct may change its size (same area, at most 1:3), but moving a pipe or going round with it comes first.
 - Clearances count the insulation. Parallel services: 50 mm is enough. Crossing ones may touch when there is no other way.
 - Ducts have the first right to the space under the slab. Trays need 200 mm free above them (the electricians lay the cables).
