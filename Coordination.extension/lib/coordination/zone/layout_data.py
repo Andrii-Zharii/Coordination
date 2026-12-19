@@ -60,7 +60,8 @@ def _box(item, frame):
         points = [frame.point(item.p0), frame.point(item.p1)]
         z0, z1 = _mm(min(item.p0[2], item.p1[2])), _mm(max(item.p0[2], item.p1[2]))
         w, h = _mm(item.half_w), _mm(item.half_h)
-        if item.dir is None or item.plan_length < item.half_w:   # vertical
+        steep = item.plan_length < item.half_w and item.plan_length < 0.2 * abs(item.p1[2] - item.p0[2])
+        if item.dir is None or steep:   # vertical; a short slanted piece of a wide duct is not
             ds, dy, dz = w, w, 0.0
         else:
             c, s = g.dot(item.dir, frame.u), item.dir[0] * frame.u[1] - item.dir[1] * frame.u[0]
