@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Windows of Propose Layout: the choices, then the floating list (segments, mains, checks). Double-click a row: the
+"""Windows of Corridor Data: the choices, then the data of the corridor are written for Claude (zone/exchange.py); or
+the last checked proposal as a floating list (segments, mains, checks). Double-click a row: the
 place in the CLASH Navigator 3D view (the only thing that changes). The buttons open the drawing and the report."""
 import os
 
@@ -8,9 +9,9 @@ from pyrevit import forms, revit
 from coordination import check_ui as ui
 from coordination.clash import core as gc
 from coordination.openings_check import section_box
-from coordination.zone import layout_report, report, runs, window
+from coordination.zone import exchange, layout_report, report, runs, window
 
-TITLE = u"Propose Layout"
+TITLE = u"Corridor Data"
 
 
 def ask(doc, uidoc):
@@ -34,7 +35,7 @@ def ask(doc, uidoc):
         return None
     chosen = ui.ChoiceWindow(TITLE)
     place = ui.Choice(chosen, u"Де", places, places[0][0],
-                      hint=u"Модель не змінюю: лише пропозиція, де прокласти мережі коридору.")
+                      hint=u"Модель не змінюю: збираю дані коридору у файл, за ним Claude шукає варіанти.")
     arch = ui.Choice(chosen, u"Архітектурний лінк (кімнати і стелі)", links,
                      last.get("arch_link") if last.get("arch_link") in [k for k, _ in links] else links[0][0])
     slabs = ui.Checks(chosen, u"Плита і балки з лінків", [
@@ -45,7 +46,7 @@ def ask(doc, uidoc):
     chosen.check = lambda: u"Позначте хоча б одну мережу." if not networks.keys else \
         u"Позначте лінк з плитою." if not slabs.keys else None
     if path:
-        chosen.offer_reopen(u"Відкрити останню пропозицію (%s)" % os.path.basename(path)[:-5])
+        chosen.offer_reopen(u"Відкрити останню перевірену пропозицію (%s)" % os.path.basename(path)[:-5])
     if not chosen.ask() and not chosen.reopened:
         return None
     if chosen.reopened:
@@ -115,16 +116,17 @@ def main():
     path = choices.pop("reopen")
     if path:
         data = layout_report.load_report(path)
-    else:
-        report.save_choices(doc.Title, dict(report.load_choices(doc.Title), **choices))
-        with forms.ProgressBar(title=TITLE, cancellable=False) as bar:
-            def progress(text, value, count):
-                bar.title = u"%s — %s" % (TITLE, text)
-                bar.update_progress(value, count)
-            data = layout_report.build(doc, choices, progress)
-        if not data["corridors"]:
-            forms.alert(u"У цьому місці немає коридору з головними мережами. Перевірте зони кнопкою Check Zone Rules.",
-                        title=TITLE)
-            return
-        path = layout_report.save(data)
-    ui.ResultWindow(TITLE, info_text(data, path), make_tabs(data, path)).show()
+        ui.ResultWindow(TITLE, info_text(data, path), make_tabs(data, path)).show()
+        return
+    report.save_choices(doc.Title, dict(report.load_choices(doc.Title), **choices))
+    with forms.ProgressBar(title=TITLE, cancellable=False) as bar:
+        def progress(text, value, count):
+            bar.title = u"%s — %s" % (TITLE, text)
+            bar.update_progress(value, count)
+        path = exchange.collect(doc, choices, progress)
+    if path is None:
+        forms.alert(u"У цьому місці немає коридору з головними мережами. Перевірте зони кнопкою Check Zone Rules.",
+                    title=TITLE)
+        return
+    forms.alert(u"Дані зібрано, модель не змінено.\n\n%s\n\nТепер попросіть Claude знайти варіанти для цього коридору."
+                % path, title=TITLE, warn_icon=False)

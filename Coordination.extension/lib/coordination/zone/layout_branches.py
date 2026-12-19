@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Propose Layout, step 4: a new way for every pipe branch of a moved main, without clashes. Plain numbers (mm), no Revit.
+"""Corridor layout, step 4: a new way for every pipe branch of a moved main, without clashes. Plain numbers (mm), no Revit.
 
 A branch keeps its place along the corridor and ends where it ends now: at its point in the wall, or at its drop to a
 device inside the corridor. Between them it goes straight across, up / down at most twice:
@@ -247,15 +247,21 @@ def _cheapest(b, tries, others, cfg):
     return best[1], None
 
 
-def build(corridor, proposal, cfg):
-    """{"ways": [...], "lost": [...], "fixed": bodies of the branches that stay}."""
+def build(corridor, proposal, cfg, given=None):
+    """given: {branch number: [(s, y, z), ...]} ways that are decided already, the others go round them.
+    {"ways": [...], "lost": [...], "fixed": bodies of the branches that stay}."""
     moving, fixed = jobs(corridor, proposal)
     lost = [(b, u"не знайдено точку, де він закінчується") for b in moving if b["target"] is None]
-    todo = sorted([b for b in moving if b["target"]], key=lambda b: (-b["d"], b["target"]["s"], b["number"]))
+    given = given or {}
+    unknown = set(given) - set(b["number"] for b in moving if b["target"])
+    if unknown:
+        raise ValueError(u"No such branch of a moved pipe: %s" % sorted(unknown))
+    decided = [(b, given[b["number"]]) for b in moving if b["number"] in given]
+    todo = sorted([b for b in moving if b["target"] and b["number"] not in given], key=lambda b: (-b["d"], b["target"]["s"], b["number"]))
     around = dict((b["number"], _around(b, proposal, corridor, fixed, cfg)) for b in todo)
     best = None
     for _ in range(cfg["branch_rounds"]):
-        placed, failed = [], []
+        placed, failed = list(decided), []
         for b in todo:
             near = [(o, w) for o, w in placed if abs(o["target"]["s"] - b["target"]["s"]) < 1500]
             b, points, why = route(b, around[b["number"]], near, cfg)

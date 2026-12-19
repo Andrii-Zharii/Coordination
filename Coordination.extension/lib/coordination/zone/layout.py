@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Propose Layout, step 2: places the mains of a corridor in its cross section. Plain numbers (mm), no Revit.
+"""Corridor layout, step 2: places the mains of a corridor in its cross section. Plain numbers (mm), no Revit.
 
 1. cells()  - the corridor is cut where the section changes: a main starts, ends or changes, a crossing duct, a device,
               the slab or the ceiling changes.
@@ -466,6 +466,12 @@ def propose(corridor, slab_faces, cfg, solved_whole=None):
     if missing:   # no place free all the way: the lane is the place it has over the biggest length, with detours
         lanes.update(_usual(parts, solved, missing))
         known, solved = _solve_cells(parts, lanes, cfg)
+    return {"segments": segments_of(parts, solved, cfg), "lanes": lanes, "cost": cost,
+            "one_lane": cost < cfg["cost"]["no_place"], "shapes": len(known), "cells": len(parts)}
+
+
+def segments_of(parts, solved, cfg):
+    """The cells with the places of their mains, equal neighbours joined. solved: [([(item, place)], cost, cell, flat)]."""
     segments = []
     for cell, (placed, _, used, flat) in zip(parts, solved):
         # the places found in an equal cell, with the mains of this one
@@ -480,8 +486,7 @@ def propose(corridor, slab_faces, cfg, solved_whole=None):
             _join(segments[-1], segment)
         else:
             segments.append(segment)
-    return {"segments": segments, "lanes": lanes, "cost": cost, "one_lane": cost < cfg["cost"]["no_place"],
-            "shapes": len(known), "cells": len(parts)}
+    return segments
 
 
 def _solve_cells(parts, lanes, cfg):

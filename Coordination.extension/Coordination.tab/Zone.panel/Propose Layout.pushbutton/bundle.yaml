@@ -1,4 +1,0 @@
-title: Propose Layout
-tooltip: "Proposes where the networks of a corridor should lie. A proposal only: the model is not changed.\nOpen a 3D view with a section box around the corridor and click. Choose the architectural link (rooms, ceilings)\nand the links with the slab and beams.\nThe corridor is cut into segments where its section changes. In every segment the ducts, trays, sprinkler, water and\ngas get places by the rules Z1-Z5 (docs/rules.md) and 50 mm between parallel services with insulation, every main in\none line along the corridor. Devices, risers and the points where branches enter the walls stay.\nResult: a floating list (segments, what to do with every main, checks) and a report with a drawing of every section\n(now / proposed) in cases/<model>/zone-layout."
-author: Coordination
-context: doc-project

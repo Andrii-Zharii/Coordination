@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Propose Layout, step 3: checks the proposal with other code than the one that made it (zone/layout.py).
+"""Corridor layout, step 3: checks the proposal with other code than the one that made it (zone/layout.py).
 
 The corridor is cut every STEP mm and measured again from what was read in Revit. check() returns a list of
 {"title", "ok" (True / False / None: only to know), "text", "rows"}. No Revit here.

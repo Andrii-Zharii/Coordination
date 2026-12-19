@@ -157,7 +157,9 @@ with it.
   (a pipe / duct that stops short of its continuation), and offer to connect them.
 - A new network may later appear in a place: the solution should leave room for it (how much — to decide).
 
-### Layout of a corridor — decisions of 2026-12-19 (user), in tool (*Propose Layout*, proposal only)
+### Layout of a corridor — decisions of 2026-12-19 (user), in tool (*Corridor Data* and its check, the model is not changed)
+- **Who does what:** the Revit script collects and structures the data, Claude analyses them and finds the variants, the script
+  checks them, the user chooses. Remodelling by the script comes later. Saving tokens: later, together.
 - Goal: the tool remodels by itself later, maybe with a choice of variants. Now: a proposal that is easy to test. **Simplicity first.**
 - A duct may change its size (same area, at most 1:3), but moving a pipe or going round with it comes first.
 - Clearances count the insulation. Parallel services: 50 mm is enough. Crossing ones may touch when there is no other way.

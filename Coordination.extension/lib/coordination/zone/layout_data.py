@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Propose Layout, step 1: reads one corridor from Revit into plain numbers (mm) for zone/layout.py. Read-only.
+"""Corridor layout, step 1: reads one corridor from Revit into plain numbers (mm) for zone/layout.py. Read-only.
 
 The frame of the corridor: s - along it, y - across it from its wall (0 .. width), z - model height.
 mains     - the services along the corridor: straight pieces {s0, s1, y (centre), z (bottom), w, h} with insulation
@@ -267,6 +267,19 @@ def _tube(frame, a, b, d):
     return DB.GeometryCreationUtilities.CreateExtrusionGeometry(List[DB.CurveLoop]([loop]), axis, p.DistanceTo(q))
 
 
+def _block(frame, o, less):
+    """A rectangular body from a box of the corridor, smaller by the tolerance."""
+    z = gc.to_ft(o["z0"] + less)
+    corners = [DB.XYZ(*(frame.model(s, y) + (z,))) for s, y in (
+        (o["s0"] + less, o["y0"] + less), (o["s1"] - less, o["y0"] + less),
+        (o["s1"] - less, o["y1"] - less), (o["s0"] + less, o["y1"] - less))]
+    loop = DB.CurveLoop()
+    for p, q in zip(corners, corners[1:] + corners[:1]):
+        loop.Append(DB.Line.CreateBound(p, q))
+    return DB.GeometryCreationUtilities.CreateExtrusionGeometry(
+        List[DB.CurveLoop]([loop]), DB.XYZ.BasisZ, max(gc.to_ft(o["z1"] - o["z0"] - 2 * less), 0.01))
+
+
 def model_clashes(doc, corridor, choices, cfg):
     """The last check: the real bodies of the moved pipes and their new branches against all elements of the model and of
     the chosen links. Nothing is created in the model. corridor: from the report."""
@@ -288,13 +301,16 @@ def model_clashes(doc, corridor, choices, cfg):
         for a, b in zip(points, points[1:]):
             if sum(abs(p - q) for p, q in zip(a, b)) > 5:
                 tubes.append((u"відвід %d, %s" % (w["number"], w["label"]), a, b, w["d"]))
+    bodies = [(name, a[0], _tube(frame, a, b, d - 2 * cfg["clash_tolerance_mm"]), skip) for name, a, b, d in tubes]
+    for o in corridor.get("changed", []):   # the new pieces of crossing ducts, against all but their own duct
+        bodies.append((u"новий %s [%d]" % (o["label"], o["id"]), o["s0"], _block(frame, o, cfg["clash_tolerance_mm"]),
+                       skip | set(corridor["flat_own"])))
     places = [(doc, None, u"")]
     for link in gc.loaded_links(doc):
         if gc.id_int(link.Id) in [choices.get("arch_link")] + list(choices["slab_links"]):
             places.append((link.GetLinkDocument(), link.GetTotalTransform().Inverse, link.GetLinkDocument().Title + u": "))
     rows = {}
-    for name, a, b, d in tubes:
-        body = _tube(frame, a, b, d - 2 * cfg["clash_tolerance_mm"])
+    for name, s, body, own in bodies:
         for where, back, title in places:
             solid = body if back is None else DB.SolidUtils.CreateTransformed(body, back)
             box = gc.solid_box(solid)
@@ -302,13 +318,13 @@ def model_clashes(doc, corridor, choices, cfg):
                     DB.BoundingBoxIntersectsFilter(DB.Outline(box.lo, box.hi))).WherePasses(
                     DB.ElementIntersectsSolidFilter(solid)):
                 number = gc.id_int(e.Id)
-                if e.Category is None or back is None and (number in skip or _is_marker(where, e)) or \
+                if e.Category is None or back is None and (number in own or _is_marker(where, e)) or \
                         not _common(e, solid):
                     continue
-                rows.setdefault(u"%s × %s%s [%d]" % (name, title, e.Category.Name, number), a[0])
+                rows.setdefault(u"%s × %s%s [%d]" % (name, title, e.Category.Name, number), s)
     texts = [u"%s (%.1f м)" % (t, s / 1000.0) for t, s in sorted(rows.items(), key=lambda r: (r[1], r[0]))]
     return {"title": u"Звірка справжніх тіл із моделлю і обраними лінками", "ok": not texts, "rows": texts,
-            "text": u"%d" % len(texts) if texts else u"клешів немає, перевірено %d відрізків" % len(tubes)}
+            "text": u"%d" % len(texts) if texts else u"клешів немає, перевірено %d відрізків" % len(bodies)}
 
 
 def _common(element, solid):

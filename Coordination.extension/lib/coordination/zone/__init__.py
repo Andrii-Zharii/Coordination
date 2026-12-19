@@ -9,7 +9,7 @@ checks   - the rules Z1-Z6
 report   - the whole check (build), its files in cases/<model>/zone-check, the texts of the rows
 window   - the windows of the button
 
-Propose Layout (Zone panel): where the mains of a corridor should lie, a proposal only (the model is not changed).
+Corridor Data (Zone panel): collects a corridor for Claude and checks its proposals (exchange.py), the model is not changed.
 layout_data   - reads the corridor from Revit into plain numbers (mm)
 layout        - cuts it into segments and places the mains (no Revit)
 layout_check  - checks the proposal again with its own code (no Revit)

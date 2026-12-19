@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Propose Layout: the whole run (build) and its files in cases/<model>/zone-layout:
+"""The report of a layout, decided (zone/exchange.py) or a draft (solve), and its files in cases/<model>/zone-layout:
 <date>.md (to read), <date>_c1_seg01.svg (a drawing per segment: now / proposed), <date>.json (to open the list again).
 Read-only: nothing in the model is changed.
 """
@@ -22,19 +22,8 @@ def settings():
     return dict(everything["zone_rules"], **everything["zone_layout"])
 
 
-def build(doc, choices, progress=None):
-    from coordination.zone import layout_data   # needs Revit; the rest of this module does not
-    corridors = layout_data.read(doc, choices, progress)
-    if progress is not None:
-        progress(u"Розкладка і перевірка", 4, 4)
-    data = solve(corridors, choices, doc.Title, settings())
-    for c in data["corridors"]:
-        c["checks"].append(layout_data.model_clashes(doc, c, choices, data["settings"]))
-    return data
-
-
 def solve(corridors, choices, title, cfg):
-    """data (JSON-ready) of the report from what was read in Revit."""
+    """A draft made by the script alone, to compare a decision with. Returns the data (JSON-ready) of the report."""
     chosen = [u"%d" % i for i in choices["slab_links"]]
     data = {"model": title, "created": datetime.now().strftime("%Y-%m-%d %H:%M"), "choices": choices,
             "settings": cfg, "corridors": []}
@@ -55,18 +44,28 @@ def _variant(c, faces, chosen, cfg, flat_main=None, solved=None):
     flatter."""
     proposal = layout.propose(c, faces, cfg, solved)
     branches = layout_branches.build(c, proposal, cfg)
+    title = u"%s — варіант 1: повітропроводи не чіпати" % c["title"] if flat_main is None else \
+        u"%s — варіант 2: сплющити відводи «%s»" % (c["title"], flat_main["label"])
+    return describe(c, faces, chosen, cfg, title, proposal, branches), proposal["cost"]
+
+
+def describe(c, faces, chosen, cfg, title, proposal, branches):
+    """The checks and everything the report needs about one layout of a corridor (JSON-ready)."""
     checks = layout_check.check(c, faces, proposal, branches, cfg)
     checks.insert(0, {"title": u"Плиту в обраних лінках знайдено", "ok": bool(faces), "rows": [],
                       "text": u", ".join(c["slabs"][k]["title"] for k in chosen if k in c["slabs"]) or u"ні"})
     checks += _other_slabs(c, chosen, proposal)
     flat = {}
     for o in c["obstacles"]:
-        if "flat" in o:
-            flat.setdefault(u"%d" % o["id"], [o["label"]] + o["flat"])
-    title = u"%s — варіант 1: повітропроводи не чіпати" % c["title"] if flat_main is None else \
-        u"%s — варіант 2: сплющити відводи «%s»" % (c["title"], flat_main["label"])
-    result = {
-        "flat": flat, "ways": branches["ways"], "lost": branches["lost"],
+        if o.get("flat") and o["flat"] is not True:
+            flat.setdefault(u"%d" % o["id"], u"%s: %d×%d → %d×%d, верх лишається" % (
+                (o["label"], o["flat"][0]) + tuple([o["flat"][0]] + o["flat"][1:])))
+    changed = [dict((k, o[k]) for k in ("id", "label", "owner", "s0", "s1", "y0", "y1", "z0", "z1"))
+               for o in c["obstacles"] if "flat" in o]
+    return {
+        "flat": flat, "changed": changed, "flat_own": sorted(set(
+            i for m in c["mains"] if m["number"] in set(o["owner"] for o in changed)
+            for i in m["ids"] + [e for b in m["branches"] for e in b["ids"]])), "ways": branches["ways"], "lost": branches["lost"],
         "rebuilt": sorted(set(i for w in branches["ways"] + branches["lost"] for i in w["ids"])),
         "title": title, "length": c["length"], "width": c["width"], "origin": c["origin"], "u": c["u"],
         "mains": [dict((k, m[k]) for k in ("number", "label")) for m in c["mains"]],
@@ -74,7 +73,6 @@ def _variant(c, faces, chosen, cfg, flat_main=None, solved=None):
         "own": dict((u"%d" % m["number"], m["ids"]) for m in c["mains"]),
         "branches": dict((u"%d" % m["number"], len(m["branches"])) for m in c["mains"]),
         "segments": proposal["segments"], "one_lane": proposal["one_lane"], "checks": checks}
-    return result, proposal["cost"]
 
 
 def _other_slabs(corridor, chosen, proposal):
@@ -165,18 +163,19 @@ MARK = {True: u"✔", False: u"❌", None: u"ℹ"}
 
 
 def markdown(data, drawings):
-    lines = [u"# Propose Layout — %s" % data["model"], u"",
+    lines = [u"# Розкладка коридору — %s" % data["model"], u"",
              u"Дата: %s. Лише пропозиція, модель не змінювалась." % data["created"], u"",
              u"Як читати: «854; 150…225» — вісь за 854 мм від стіни коридору, низ 150 і верх 225 мм над стелею. "
              u"Розміри з ізоляцією. Метри — від початку коридору."]
     for number, c in enumerate(data["corridors"], 1):
         lines += [u"", u"## %s" % c["title"], u"",
                   u"Довжина %.1f м, ширина %d мм, сегментів %d." % (c["length"] / 1000.0, c["width"], len(c["segments"])),
-                  u"", u"### Що зробити з кожною мережею", u""]
+                  u""] + ([c["reason"], u""] if c.get("reason") else []) + [u"### Що зробити з кожною мережею", u""]
         lines += [u"- %s" % text for _, text in main_rows(c)]
         if c["flat"]:
-            lines += [u"", u"### Які відводи повітропроводів сплющити (верх лишається)", u""]
-            lines += [u"- %s [%s]: %d×%d → %d×%d" % (f[0], i, f[1], f[1], f[2], f[3]) for i, f in sorted(c["flat"].items())]
+            lines += [u"", u"### Які відводи повітропроводів змінити", u""]
+            texts = sorted(set(c["flat"].values()))
+            lines += [u"- %s [%s]" % (t, u", ".join(sorted(i for i in c["flat"] if c["flat"][i] == t))) for t in texts]
         lines += [u"", u"### Перевірки", u""]
         for check in c["checks"]:
             lines.append(u"- %s %s: %s" % (MARK[check["ok"]], check["title"], check["text"]))

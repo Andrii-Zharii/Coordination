@@ -263,7 +263,7 @@
     "_z6": "Z6: branches of the same system, size and kind of room by the same path are one group. The numbers of turns, rises, tees and accessories are equal; unify_tolerance_share above 0 (e.g. 0.15) lets turns and tees of a big network differ by that share. A lone branch to the same side that differs by no more than unify_near_share of the turns joins the group as a deviation. A repeated path (unify_min_group branches) is a group of its own. room_kinds: rooms whose names hold a word of one line are one kind. accessory_names: a word of the family name and how the list calls it."
   },
   "zone_layout": {
-    "_comment": "Propose Layout (Zone panel): a proposal of the cross section of a corridor, the model is not changed. Distances in mm. The rules Z1-Z5 take their numbers from zone_rules.",
+    "_comment": "Corridor Data (Zone panel) and the check of a proposed layout of a corridor, the model is not changed. Distances in mm. The rules Z1-Z5 take their numbers from zone_rules.",
     "parallel_gap_mm": 50,
     "cross_gap_mm": 20,
     "_gaps": "parallel_gap_mm: free space between two parallel services, with insulation. cross_gap_mm: wanted to what crosses the corridor; less (down to touching) only when there is no other way.",
