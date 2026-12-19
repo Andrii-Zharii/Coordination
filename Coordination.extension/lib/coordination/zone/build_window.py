@@ -149,7 +149,7 @@ def main():
         def progress(text, value, count):
             bar.title = u"%s — %s" % (TITLE, text)
             bar.update_progress(value, count)
-        result = build_model.run(doc, work["net"], plan, work["place"], cfg, mode == "trial", progress)
+        result = build_model.run(doc, work["net"], plan, work["place"], cfg, mode == "trial", progress, work["report"]["choices"])
     info = u"Готово: модель змінено і перечитано, нових частин %d. Скасувати: Undo." % result["made"] if result["kept"] else \
         u"Пробний запуск відкочено, модель не змінено." if mode == "trial" else u"Не все вийшло, тому все відкочено: модель не змінено."
     outcome = [(u"Не вийшло", result["problems"]), (u"Нові клеші", result["clashes"]), (u"Інший тип фітинга", result["types"])]

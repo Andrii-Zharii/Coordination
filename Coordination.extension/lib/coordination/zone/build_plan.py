@@ -89,8 +89,9 @@ class Net(object):
             front = following
         return None
 
-    def bend(self, tid, size):
-        """Centre radius of the shortest elbow of this type and size in use, and an element that shows it: (radius, id)."""
+    def bend(self, tid, size, short=True):
+        """Centre radius of the shortest (or longest) elbow of this size in use with this type of pipe, and an element that
+        shows it: (radius, id)."""
         found = []
         for i, x in self.el.items():
             if x["part"] != u"Elbow" or len(x["ends"]) != 2:
@@ -101,14 +102,14 @@ class Net(object):
             angle = math.acos(max(-1.0, min(1.0, -dot(a["d"], b["d"]))))
             if angle > 0.5:
                 found.append((round(dist(a["p"], b["p"]) / (2 * math.cos(angle / 2)) / math.tan(angle / 2), 1), i))
-        return min(found) if found else None
+        return (min(found) if short else max(found)) if found else None
 
-    def reducer(self, one, two):
-        """The shortest transition between two sizes in use: (length, id)."""
+    def reducer(self, one, two, short=True):
+        """The shortest (or longest) transition between two sizes in use: (length, id)."""
         found = [(round(dist(x["ends"][0]["p"], x["ends"][1]["p"]), 1), i) for i, x in self.el.items()
                  if x["part"] == u"Transition" and len(x["ends"]) == 2 and
                  sorted(e["size"] for e in x["ends"]) == sorted([one, two])]
-        return min(found) if found else None
+        return (min(found) if short else max(found)) if found else None
 
 
 class Plan(object):
@@ -139,6 +140,16 @@ class Plan(object):
 
 
 def _route(plan, name, start, points, keep, like, cfg):
+    """Takes the long (welded) fittings when they have room on the whole way, else the short ones; the model has both."""
+    for short in (False, True):
+        mark = len(plan.draw), len(plan.join), len(plan.problems)
+        _way(plan, name, start, points, keep, like, cfg, short)
+        if len(plan.problems) == mark[2] or short:
+            return
+        del plan.draw[mark[0]:], plan.join[mark[1]:], plan.problems[mark[2]:]
+
+
+def _way(plan, name, start, points, keep, like, cfg, short):
     """Draws the way from the connector start = (id, k, point, direction, size) through the corners to the kept pipe
     keep = (id, k): its inner end comes to the last corner. The old parts between are deleted by the caller."""
     net = plan.net
@@ -149,7 +160,7 @@ def _route(plan, name, start, points, keep, like, cfg):
     corners = [list(p) for p in points]
     nodes = [start["p"]] + corners + [end]
     legs = [sub(b, a) for a, b in zip(nodes, nodes[1:])]
-    bend = net.bend(tid, size)
+    bend = net.bend(tid, size, short)
     room = []
     for a, b in zip(legs, legs[1:]):
         angle = math.acos(max(-1.0, min(1.0, dot(unit(a), unit(b)))))
@@ -161,7 +172,7 @@ def _route(plan, name, start, points, keep, like, cfg):
         room.append(bend[0] * math.tan(angle / 2))
     first = 0.0
     if start["size"] != size:
-        cut = net.reducer(start["size"], size)
+        cut = net.reducer(start["size"], size, short)
         if cut is None:
             plan.problems.append(u"%s: немає переходу %s → %s за зразок" % (name, start["size"], size))
             return
@@ -183,15 +194,15 @@ def _route(plan, name, start, points, keep, like, cfg):
         number = len(plan.draw)
         plan.draw.append({"like": like, "size": size, "a": list(a), "b": list(b), "name": name})
         plan.join.append({"a": ["new", number, 0], "b": before, "how": how, "name": name,
-                          "sample": _sample(net, how, tid, size, start["size"])})
+                          "sample": _sample(net, how, tid, size, start["size"], short)})
         before, how = ["new", number, 1], u"elbow"
     plan.join.append({"a": [keep[0], keep[1]], "b": before, "how": how, "name": name,
-                      "sample": _sample(net, how, tid, size, start["size"])})
+                      "sample": _sample(net, how, tid, size, start["size"], short)})
 
 
-def _sample(net, how, tid, size, other):
+def _sample(net, how, tid, size, other, short=False):
     """An element whose family and type the new fitting takes."""
-    found = net.bend(tid, size) if how == u"elbow" else net.reducer(other, size) if how in (u"transition", u"change") else None
+    found = net.bend(tid, size, short) if how == u"elbow" else net.reducer(other, size, short) if how in (u"transition", u"change") else None
     return found[1] if found else None
 
 
@@ -274,18 +285,21 @@ def _main(plan, number, main, place, ways, ends, cfg):
         here = plan.at(tee, run[0]["k"])
         middle = out["p"][0]                     # the main is not always cut in the middle of its tee
         ds = w["points"][0][0] - middle
-        if abs(ds) > 0.6:
-            plan.shift([tee], [ds, 0.0, 0.0])
+        off = [0.0, place["y"] - here[1], place["z"] - here[2]]      # a tee may stand some mm off the axis of its main
+        ds = ds if abs(ds) > 0.6 else 0.0
+        if ds or length(off) > 0.1:
+            plan.shift([tee], [ds, off[1], off[2]])
             for e in run:
                 for t in e["to"]:
                     if t in group and net.curve(t):
                         plan.stretch(t, net.link(tee, t)[1], plan.at(tee, e["k"]))
                         plan.join.append({"a": [tee, e["k"]], "b": [t, net.link(tee, t)[1]], "how": u"connect",
                                           "name": name, "sample": None})
-            plan.rows.append(u"%s: трійник %d посунути вздовж труби на %+d мм" % (name, tee, round(ds)))
+            plan.rows.append(u"%s: трійник %d посунути вздовж труби на %+d мм" % (name, tee, round(ds)) if ds else
+                             u"%s: трійник %d поставити на вісь труби (був на %.1f мм збоку)" % (name, tee, length(off)))
         centre = [w["points"][0][0], place["y"], place["z"]]
         to = unit(sub(w["points"][1], w["points"][0]))
-        reach = dist(out["p"], [middle, axis[1], axis[2]])
+        reach = dist(out["p"], [middle, run[0]["p"][1], run[0]["p"][2]])
         if dist(out["d"], to) > 1e-3:
             plan.turn.append({"id": tee, "at": centre, "from": out["d"], "to": to})
         _branch(plan, w, roots[w["number"]], ids, {"id": tee, "k": out["k"], "p": add(centre, to, reach), "d": to,

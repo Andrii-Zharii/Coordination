@@ -8,7 +8,7 @@ run() makes everything in one TransactionGroup (one Undo):
 A trial run is always rolled back. A real run is rolled back as well when anything failed, so the model is never half done."""
 import math
 
-from Autodesk.Revit.DB.Mechanical import Duct
+from Autodesk.Revit.DB.Mechanical import Duct, DuctLining
 from Autodesk.Revit.DB.Plumbing import Pipe
 from System.Collections.Generic import List
 from pyrevit.api import DB
@@ -196,7 +196,10 @@ class Builder(object):
     def __init__(self, doc, net, plan, place, cfg):
         self.doc, self.net, self.plan, self.place, self.cfg = doc, net, plan, place, cfg
         self.new, self.fittings, self.problems = [], [], []
+        self.names, self.lined_count = {}, 0      # names: which way a new fitting belongs to
         self.links = build_plan.links(net, plan)
+        self.links_to_check, self.other_types = [], []
+        self.lined = self.linings()
 
     def element(self, i):
         return self.doc.GetElement(gc.make_id(i))
@@ -208,6 +211,35 @@ class Builder(object):
         pipe = self.doc.GetElement(self.new[end[1]])
         point = self.place.model(self.plan["draw"][end[1]]["b" if end[2] else "a"])
         return min(join_ends._ends(pipe), key=lambda c: c.Origin.DistanceTo(point))
+
+    def linings(self):
+        """{name of a duct way: (type, thickness, count)} of the lining on its old parts, which goes with them."""
+        result = {}
+        for d in self.plan["draw"]:
+            if len(d["size"]) != 2 or d["name"] in result:
+                continue
+            like = self.element(d["like"])
+            ids = list(DB.InsulationLiningBase.GetLiningIds(self.doc, like.Id))
+            if ids:
+                old = self.doc.GetElement(ids[0])
+                result[d["name"]] = (old.GetTypeId(), old.Thickness)
+        return result
+
+    def line_ducts(self):
+        """The new ducts and their fittings get the lining of the old duct; returns what went wrong."""
+        work = [(made, d["name"]) for made, d in zip(self.new, self.plan["draw"])] + \
+               [(made, self.names.get(made, u"")) for made, _ in self.fittings]
+        work = [(made, self.lined[name]) for made, name in work if name in self.lined]
+
+        def action():
+            for made, (kind, thick) in work:
+                if not DB.InsulationLiningBase.GetLiningIds(self.doc, made).Count:
+                    DuctLining.Create(self.doc, made, kind, thick)      # its workset follows the duct
+        why = _step(self.doc, action) if work else None
+        bad = [u"Нова частина %d без внутрішньої ізоляції" % gc.id_int(m) for m, _ in work
+               if not DB.InsulationLiningBase.GetLiningIds(self.doc, m).Count]
+        self.lined_count = len(work) - len(bad)
+        return ([u"Внутрішня ізоляція: %s" % why] if why else []) + bad
 
     # 1 -----------------------------------------------------------------------
 
@@ -229,7 +261,7 @@ class Builder(object):
         doc.Regenerate()
         for t in plan["turn"]:
             centre = self.place.model(t["at"])
-            one, two, axis = [self.place.direction(v) for v in (t["from"], t["to"], [1.0, 0.0, 0.0])]
+            one, two, axis = [self.place.direction(v).Normalize() for v in (t["from"], t["to"], [1.0, 0.0, 0.0])]
             DB.ElementTransformUtils.RotateElement(doc, gc.make_id(t["id"]), DB.Line.CreateUnbound(centre, axis),
                                                    one.AngleOnPlaneTo(two, axis))
         for i, ends in plan["line"].items():
@@ -266,7 +298,7 @@ class Builder(object):
         one, two = self.connector(a), self.connector(b)
         if one.IsConnectedTo(two):
             return
-        if one.Origin.DistanceTo(two.Origin) > gc.to_ft(self.cfg["pipe_min_mm"]):
+        if one.Origin.DistanceTo(two.Origin) > gc.to_ft(self.cfg["moved_mm"]):
             raise ValueError(u"між кінцями %.1f мм" % gc.to_mm(one.Origin.DistanceTo(two.Origin)))
         one.ConnectTo(two)
 
@@ -274,15 +306,96 @@ class Builder(object):
         join_ends._same_workset(self.doc, made, like)
         self.fittings.append((made.Id, sample))
 
+    def kind(self, sample):
+        return self.net.el[sample]["tid"] if sample in self.net.el else None
+
+    def check_kind(self, made, sample):
+        if self.kind(sample) not in (None, gc.id_int(made.GetTypeId())):
+            raise ValueError(u"Revit поставив інший тип фітинга")
+
     def elbow(self, j):
         one, two = self.connector(j["a"]), self.connector(j["b"])
-        self.fitting(self.doc.Create.NewElbowFitting(one, two), one.Owner, j["sample"])
+        made = self.doc.Create.NewElbowFitting(one, two)
+        self.check_kind(made, j["sample"])
+        self.fitting(made, one.Owner, j["sample"])
 
     def transition(self, j):
         one, two = self.connector(j["a"]), self.connector(j["b"])
         if not isinstance(one.Owner, DB.MEPCurve):
             one, two = two, one
-        self.fitting(self.doc.Create.NewTransitionFitting(one, two), one.Owner, j["sample"])
+        made = self.doc.Create.NewTransitionFitting(one, two)
+        self.check_kind(made, j["sample"])
+        self.fitting(made, one.Owner, j["sample"])
+
+    def stub(self, like, point, away, size=None):
+        """A long temporary pipe from the point: (the pipe, its connector at the point)."""
+        made = self.doc.GetElement(DB.ElementTransformUtils.CopyElement(self.doc, like.Id, DB.XYZ.Zero)[0])
+        made.Location.Curve = DB.Line.CreateBound(point, point + away.Multiply(gc.to_ft(self.cfg["stub_mm"])))
+        if size is not None:
+            made.get_Parameter(DB.BuiltInParameter.RBS_PIPE_DIAMETER_PARAM).Set(size)
+        self.doc.Regenerate()
+        return made, min(join_ends._ends(made), key=lambda c: c.Origin.DistanceTo(point))
+
+    def off_site(self, make, stubs, sample):
+        """The fitting made between long temporary pipes, so a short real pipe is no obstacle; with the type of the sample.
+        Returns it with free ends, the temporary pipes are gone."""
+        made = make(stubs[0][1], stubs[1][1])
+        self.doc.Regenerate()
+        kind = self.kind(sample)
+        if kind not in (None, gc.id_int(made.GetTypeId())):
+            made.ChangeTypeId(gc.make_id(kind))
+            self.doc.Regenerate()
+        number = made.Id
+        self.doc.Delete(List[DB.ElementId]([s[0].Id for s in stubs]))
+        self.doc.Regenerate()
+        return self.doc.GetElement(number)
+
+    def attach(self, end, fitting, away):
+        """The real pipe is stretched to the end of the fitting that looks the same way and is joined to it."""
+        side = next((c for c in join_ends._ends(fitting) if c.CoordinateSystem.BasisZ.DotProduct(away) > 0.9999), None)
+        if side is None:
+            raise ValueError(u"фітинг став під іншим кутом")
+        real = self.connector(end)
+        if isinstance(real.Owner, DB.MEPCurve):
+            far = next(c for c in join_ends._ends(real.Owner) if c.Id != real.Id).Origin
+            if (far - side.Origin).DotProduct(away) < gc.to_ft(self.cfg["pipe_min_mm"]):
+                raise ValueError(u"для труби лишається %.1f мм" % gc.to_mm((far - side.Origin).DotProduct(away)))
+            _set_end(real.Owner, real.Origin, side.Origin)
+            self.doc.Regenerate()
+            real = self.connector(end)
+        elif real.Origin.DistanceTo(side.Origin) > gc.to_ft(0.1):
+            raise ValueError(u"фітинг не торкається трійника")
+        side.ConnectTo(real)
+
+    def elbow_off_site(self, j):
+        ends = [j["a"], j["b"]]
+        real = [self.connector(e) for e in ends]
+        corner, away = real[0].Origin, [c.CoordinateSystem.BasisZ.Negate() for c in real]
+        pipe = real[0].Owner
+        made = self.off_site(self.doc.Create.NewElbowFitting, [self.stub(pipe, corner, v) for v in away], j["sample"])
+        a, b = join_ends._ends(made)
+        za, zb = a.CoordinateSystem.BasisZ, b.CoordinateSystem.BasisZ
+        reach = (a.Origin - b.Origin).DotProduct(za - zb) / (za - zb).DotProduct(za - zb)
+        DB.ElementTransformUtils.MoveElement(self.doc, made.Id, corner - (a.Origin - za.Multiply(reach)))
+        self.doc.Regenerate()
+        for end, v in zip(ends, away):
+            self.attach(end, made, v)
+        self.fitting(made, pipe, j["sample"])
+
+    def transition_off_site(self, j):
+        ends = [j["a"], j["b"]]
+        if not isinstance(self.connector(ends[0]).Owner, DB.MEPCurve):
+            ends.reverse()
+        one, two = [self.connector(e) for e in ends]
+        out, start, pipe = two.CoordinateSystem.BasisZ, two.Origin, one.Owner
+        made = self.off_site(self.doc.Create.NewTransitionFitting, [
+            self.stub(pipe, start, out), self.stub(pipe, start, out.Negate(), 2 * two.Radius)], j["sample"])
+        back = next(c for c in join_ends._ends(made) if c.CoordinateSystem.BasisZ.DotProduct(out) < 0)
+        DB.ElementTransformUtils.MoveElement(self.doc, made.Id, start - back.Origin)
+        self.doc.Regenerate()
+        self.attach(ends[1], made, out.Negate())
+        self.attach(ends[0], made, out)
+        self.fitting(made, pipe, j["sample"])
 
     def change(self, j):
         """A transition of a chosen length between an old duct and the first new one. Revit makes it with the usual length,
@@ -327,21 +440,27 @@ class Builder(object):
 
     def joints(self, progress=None):
         """Every joint on its own; first the old ones are closed again."""
-        work = [(u"%d і %d" % (a, b), lambda a=a, ka=ka, b=b, kb=kb: self.connect([a, ka], [b, kb]))
+        work = [(u"%d і %d" % (a, b), lambda a=a, ka=ka, b=b, kb=kb: self.connect([a, ka], [b, kb]), None)
                 for a, ka, b, kb, state in self.links if state == 1]
         order = {u"connect": 0, u"change": 1, u"transition": 2, u"elbow": 3}
         ways = {u"connect": lambda j: self.connect(j["a"], j["b"]), u"change": self.change,
                 u"transition": self.transition, u"elbow": self.elbow}
         for j in sorted(self.plan["join"], key=lambda j: order[j["how"]]):
+            again = {u"transition": self.transition_off_site, u"elbow": self.elbow_off_site}.get(j["how"])
             work.append((u"%s, %s" % (j["name"], {u"connect": u"з'єднання", u"change": u"перехід повітропроводу",
                                                   u"transition": u"перехід", u"elbow": u"коліно"}[j["how"]]),
-                         lambda j=j: ways[j["how"]](j)))
-        for n, (name, action) in enumerate(work):
+                         lambda j=j: ways[j["how"]](j), again and (lambda j=j, again=again: again(j))))
+        for n, (name, action, again) in enumerate(work):
             count = len(self.fittings)
             why = _step(self.doc, action)
+            if why and again:
+                del self.fittings[count:]
+                why = _step(self.doc, again)
             if why:
                 del self.fittings[count:]
                 self.problems.append(u"%s: %s" % (name, why))
+            for made, _ in self.fittings[count:]:
+                self.names[made] = name.rpartition(u", ")[0]
             if progress is not None:
                 progress(u"З'єднання", n + 1, len(work))
 
@@ -396,8 +515,28 @@ class Builder(object):
             if like in net.el and now["cat"].endswith(u"Fittings") and now["tid"] != net.el[like]["tid"]:
                 key = u"%s: %s замість %s" % (now["cat"], now["fam"], net.el[like]["fam"])
                 others[key] = others.get(key, 0) + 1
+        rows += self._cut_off()
         self.other_types = [u"%s (%d)" % kv for kv in sorted(others.items())]
         return rows
+
+    def _cut_off(self):
+        """Old parts that can no longer be reached from the mains, though they could before."""
+        def reached(start, following):
+            seen, front = set(start), list(start)
+            while front:
+                front = [t for i in front for t in following(i) if t not in seen]
+                seen |= set(front)
+            return seen
+
+        def now(i):
+            e = self.element(i)
+            return set(t for c in join_ends._ends(e) for t in _partners(c)) if e is not None and \
+                gc._connector_manager(e) is not None and (i in self.net.el or i in made) else []
+        made = set(gc.id_int(i) for i in self.new + [f for f, _ in self.fittings])
+        tees = [t["id"] for t in self.plan["turn"]]
+        before = reached(tees, lambda i: [t for _, t in self.net.next_to(i)])
+        lost = before - set(self.plan["delete"]) - reached(tees, now)
+        return [u"%d відрізано від головної труби" % i for i in sorted(lost)]
 
     def real_clashes(self, known):
         """Pairs of bodies that go into each other now and did not before (known), without the neighbours in the network."""
@@ -428,12 +567,27 @@ class Builder(object):
                         not any(layout_data._common(o, s) for s in solids):
                     continue
                 result[tuple(sorted((i, n)))] = u"%s [%d] × %s [%d]" % (e.Category.Name, i, o.Category.Name, n)
+            for link in self.links_to_check:
+                where, back = link.GetLinkDocument(), link.GetTotalTransform().Inverse
+                for s in [DB.SolidUtils.CreateTransformed(s, back) for s in solids]:
+                    box = gc.solid_box(s)
+                    for o in DB.FilteredElementCollector(where).WhereElementIsNotElementType().WherePasses(
+                            DB.BoundingBoxIntersectsFilter(DB.Outline(box.lo, box.hi))).WherePasses(
+                            DB.ElementIntersectsSolidFilter(s)):
+                        # walls: the plan lists where a main passes one (plan_clashes), branches go in by their old pipes
+                        if o.Category is None or gc.id_int(o.Category.Id) == int(DB.BuiltInCategory.OST_Walls) or \
+                                not layout_data._common(o, s):
+                            continue
+                        result[(i, gc.id_int(link.Id), gc.id_int(o.Id))] = u"%s [%d] × %s: %s [%d]" % (
+                            e.Category.Name, i, where.Title, o.Category.Name, gc.id_int(o.Id))
         return result
 
 
-def run(doc, net, plan, place, cfg, trial, progress=None):
-    """{"problems", "clashes", "types", "made": count of new parts, "kept": the model was changed}."""
+def run(doc, net, plan, place, cfg, trial, progress=None, choices=None):
+    """{"problems", "clashes", "types", "made": count of new parts, "kept": the model was changed}. choices: the links."""
     builder = Builder(doc, net, plan, place, cfg)
+    builder.links_to_check = [l for l in gc.loaded_links(doc) if choices and
+                              gc.id_int(l.Id) in [choices.get("arch_link")] + list(choices["slab_links"])]
     known = builder._pairs()
     group = DB.TransactionGroup(doc, TITLE)
     group.Start()
@@ -444,7 +598,8 @@ def run(doc, net, plan, place, cfg, trial, progress=None):
             result["problems"] = [u"Перестановка труб: %s" % why]
         else:
             builder.joints(progress)
-            result["problems"] = builder.problems + builder.verify()
+            result["problems"] = builder.problems + builder.line_ducts() + builder.verify()
+            result["lined"] = builder.lined_count
             result["clashes"] = builder.real_clashes(known)
             result["types"], result["made"] = builder.other_types, len(builder.new) + len(builder.fittings)
         if trial or result["problems"] or result["clashes"]:
