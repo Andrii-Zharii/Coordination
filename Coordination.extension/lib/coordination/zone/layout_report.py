@@ -10,7 +10,7 @@ from datetime import datetime
 
 from coordination import config
 from coordination.inventory import CASES_DIR, gc_safe
-from coordination.zone import layout, layout_check
+from coordination.zone import layout, layout_branches, layout_check
 
 HOW = {u"stay": u"без змін", u"move": u"пересунути", u"resize": u"пересунути, плаский переріз", u"none": u"‼ немає місця"}
 COLORS = {u"duct": u"#9ecae1", u"tray": u"#c7a27c", u"pipe": u"#e6754b"}
@@ -27,7 +27,10 @@ def build(doc, choices, progress=None):
     corridors = layout_data.read(doc, choices, progress)
     if progress is not None:
         progress(u"Розкладка і перевірка", 4, 4)
-    return solve(corridors, choices, doc.Title, settings())
+    data = solve(corridors, choices, doc.Title, settings())
+    for c in data["corridors"]:
+        c["checks"].append(layout_data.model_clashes(doc, c, choices, data["settings"]))
+    return data
 
 
 def solve(corridors, choices, title, cfg):
@@ -37,18 +40,41 @@ def solve(corridors, choices, title, cfg):
             "settings": cfg, "corridors": []}
     for c in corridors:
         faces = [f for key in chosen for f in c["slabs"].get(key, {"faces": []})["faces"]]
-        proposal = layout.propose(c, faces, cfg)
-        checks = layout_check.check(c, faces, proposal, cfg)
-        checks.insert(0, {"title": u"Плиту в обраних лінках знайдено", "ok": bool(faces), "rows": [],
-                          "text": u", ".join(c["slabs"][k]["title"] for k in chosen if k in c["slabs"]) or u"ні"})
-        checks += _other_slabs(c, chosen, proposal)
-        data["corridors"].append({
-            "title": c["title"], "length": c["length"], "width": c["width"], "origin": c["origin"], "u": c["u"],
-            "mains": [dict((k, m[k]) for k in ("number", "label")) for m in c["mains"]],
-            "ids": dict((u"%d" % m["number"], [p["id"] for p in m["pieces"]]) for m in c["mains"]),
-            "branches": dict((u"%d" % m["number"], len(m["branches"])) for m in c["mains"]),
-            "segments": proposal["segments"], "one_lane": proposal["one_lane"], "checks": checks})
+        first, cost = _variant(c, faces, chosen, cfg)
+        data["corridors"].append(first)
+        for _, main, changed, solved in layout.flat_variants(c, faces, cost, cfg):
+            other, _ = _variant(changed, faces, chosen, cfg, main, solved)
+            if len(other["lost"]) <= len(first["lost"]):   # one more variant is enough to choose from
+                data["corridors"].append(other)
+                break
     return data
+
+
+def _variant(c, faces, chosen, cfg, flat_main=None, solved=None):
+    """(one layout of a corridor with its branches and checks, its cost). flat_main: the duct whose branches are made
+    flatter."""
+    proposal = layout.propose(c, faces, cfg, solved)
+    branches = layout_branches.build(c, proposal, cfg)
+    checks = layout_check.check(c, faces, proposal, branches, cfg)
+    checks.insert(0, {"title": u"Плиту в обраних лінках знайдено", "ok": bool(faces), "rows": [],
+                      "text": u", ".join(c["slabs"][k]["title"] for k in chosen if k in c["slabs"]) or u"ні"})
+    checks += _other_slabs(c, chosen, proposal)
+    flat = {}
+    for o in c["obstacles"]:
+        if "flat" in o:
+            flat.setdefault(u"%d" % o["id"], [o["label"]] + o["flat"])
+    title = u"%s — варіант 1: повітропроводи не чіпати" % c["title"] if flat_main is None else \
+        u"%s — варіант 2: сплющити відводи «%s»" % (c["title"], flat_main["label"])
+    result = {
+        "flat": flat, "ways": branches["ways"], "lost": branches["lost"],
+        "rebuilt": sorted(set(i for w in branches["ways"] + branches["lost"] for i in w["ids"])),
+        "title": title, "length": c["length"], "width": c["width"], "origin": c["origin"], "u": c["u"],
+        "mains": [dict((k, m[k]) for k in ("number", "label")) for m in c["mains"]],
+        "ids": dict((u"%d" % m["number"], [p["id"] for p in m["pieces"]]) for m in c["mains"]),
+        "own": dict((u"%d" % m["number"], m["ids"]) for m in c["mains"]),
+        "branches": dict((u"%d" % m["number"], len(m["branches"])) for m in c["mains"]),
+        "segments": proposal["segments"], "one_lane": proposal["one_lane"], "checks": checks}
+    return result, proposal["cost"]
 
 
 def _other_slabs(corridor, chosen, proposal):
@@ -148,10 +174,21 @@ def markdown(data, drawings):
                   u"Довжина %.1f м, ширина %d мм, сегментів %d." % (c["length"] / 1000.0, c["width"], len(c["segments"])),
                   u"", u"### Що зробити з кожною мережею", u""]
         lines += [u"- %s" % text for _, text in main_rows(c)]
+        if c["flat"]:
+            lines += [u"", u"### Які відводи повітропроводів сплющити (верх лишається)", u""]
+            lines += [u"- %s [%s]: %d×%d → %d×%d" % (f[0], i, f[1], f[1], f[2], f[3]) for i, f in sorted(c["flat"].items())]
         lines += [u"", u"### Перевірки", u""]
         for check in c["checks"]:
             lines.append(u"- %s %s: %s" % (MARK[check["ok"]], check["title"], check["text"]))
             lines += [u"  - %s" % r for r in check["rows"]]
+        lines += [u"", u"### Нові відводи", u"",
+                  u"Шлях: вісь за N мм від стіни коридору, у дужках висота осі над стелею.", u"",
+                  u"| № | Відвід | Метр | Поворотів | Шлях |", u"|---|---|---|---|---|"]
+        floor = c["segments"][0]["ceiling"]
+        for w in sorted(c["ways"], key=lambda w: (w["main"], w["s"])):
+            lines.append(u"| %d | %s [%s] | %.1f | %d | %s |" % (
+                w["number"], w["label"], w["ids"][0], w["s"] / 1000.0, w["turns"],
+                u" → ".join(u"%d (%d)" % (round(p[1]), round(p[2] - floor)) for p in w["points"])))
         lines += [u"", u"### Сегменти"]
         for k, g in enumerate(c["segments"], 1):
             lines += [u"", u"#### %s" % segment_text(g, k), u"", u"![сегмент %d](%s)" % (k, drawings[(number, k)]), u"",

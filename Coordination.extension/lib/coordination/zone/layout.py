@@ -130,7 +130,11 @@ def _cell(s0, s1, items, obstacles, corridor, slab_faces, cfg):
     floor = max(z for _, z in ceiling) if ceiling else corridor["z"][0]
     slab = [(y, z) for y, z in slab if z > floor]
     top = max(z for _, z in slab) if slab else corridor["z"][1]
-    obstacles = list(obstacles)
+    pipes = [i["numbers"][0] for i in items if i["kind"] == u"pipe"]
+    # the drop of a pipe to a head is built again with its pipe: only its lower part is sure to stay
+    stays = floor + cfg["ceiling_gap_min_mm"] - cfg["cross_gap_mm"] / 2.0
+    obstacles = [dict(o, z1=min(o["z1"], stays)) if o["kind"] == u"riser" and o["owner"] in pipes and o["z0"] < stays else o
+                 for o in obstacles]
     for y, z in slab:   # a beam or a lower slab over a part of the width
         if z < top - 1:
             obstacles.append({"kind": u"beam", "owner": None, "label": u"Балка / нижча плита", "id": None,
@@ -174,6 +178,9 @@ def alone(item, place, cell, cfg):
             return cost, u"над стелею %d мм" % over
     for o in cell["obstacles"]:
         if o["owner"] in item["numbers"]:
+            if not still and o["kind"] == u"riser" and \
+                    5 < abs((o["y0"] + o["y1"]) / 2.0 - place["y"]) < cfg["min_offset_mm"]:
+                cost += price["short_step"]   # its own drop to a head: hard to build with two elbows
             continue
         side, up = gaps(r, (o["y0"], o["y1"], o["z0"], o["z1"]))
         if max(side, up) < -5:   # 5 mm: noise of the model
@@ -192,6 +199,10 @@ def together(a, pa, b, pb, cell, cfg):
     side, up = gaps(ra, rb)
     if max(side, up) < cfg["parallel_gap_mm"] - 1:
         return 0.0, u"до «%s» %d мм" % (b["label"], max(side, up))
+    for low, high in cfg.get("sides", []):   # wanted by the branches: this main nearer to the wall 0 than that one
+        for one, two, p, q in ((a, b, pa, pb), (b, a, pb, pa)):
+            if low in one["numbers"] and high in two["numbers"] and p["y"] > q["y"]:
+                return 0.0, u"відводи не проходять повз «%s»" % b["label"]
     kinds = (a["kind"], b["kind"])
     if kinds == (u"pipe", u"pipe") and abs(pa["y"] - pb["y"]) < cfg["pair_distance_mm"] and abs(pa["z"] - pb["z"]) > 1:
         return 0.0, u"Z3: низ не на одному рівні з «%s»" % b["label"]
@@ -312,6 +323,7 @@ def solve(cell, lanes, cfg, resize=False):
 def solve_at(cell, lanes, level, resize, cfg):
     """The beam search with the moved pipes at one level (None: at any)."""
     states = [(0.0, [])]
+    pairs, keys = {}, {}   # two places together are the same question in many variants too
     for item in cell["items"]:
         lane = lanes.get(item["numbers"][0])
         following = []
@@ -324,6 +336,7 @@ def solve_at(cell, lanes, level, resize, cfg):
                 if len(options) >= cfg["beam_options"]:
                     break
                 key = (place["y"], place["z"], place["w"], place["h"], place["how"] == u"stay")
+                keys[id(place)] = (item["numbers"][0], key)
                 if key not in checked:
                     checked[key] = alone(item, place, cell, cfg)
                 more, wrong = checked[key]
@@ -331,7 +344,10 @@ def solve_at(cell, lanes, level, resize, cfg):
                 for other, p in placed:
                     if wrong is not None:
                         break
-                    more, wrong = together(item, place, other, p, cell, cfg)
+                    pair = (keys[id(place)], keys[id(p)])
+                    if pair not in pairs:
+                        pairs[pair] = together(item, place, other, p, cell, cfg)
+                    more, wrong = pairs[pair]
                     extra += more
                 if wrong is None:
                     options.append((cost + extra, placed + [(item, place)]))
@@ -377,12 +393,32 @@ def solve_or_resize(cell, lanes, cfg):
 
 
 def _flat_branch(o, cfg):
-    """A crossing duct branch made flatter (its top stays), the width along the corridor grows."""
+    """A crossing duct branch made flatter: its bottom goes up, its top stays, the width along the corridor grows."""
     if o["kind"] != u"duct_branch":
         return o
-    width = min(o["s1"] - o["s0"], o["z1"] - o["z0"])
-    sizes = flatter({"w": width, "h": width}, cfg)
-    return dict(o, z0=o["z1"] - sizes[-1][1]) if sizes else o
+    size = min(o["s1"] - o["s0"], o["z1"] - o["z0"])
+    sizes = flatter({"w": size, "h": size}, cfg)
+    if not sizes:
+        return o
+    w, h = sizes[-1]
+    grow = (w - size) / 2.0
+    return dict(o, z0=o["z0"] + size - h, s0=o["s0"] - grow, s1=o["s1"] + grow, flat=[size, w, h])
+
+
+def flat_variants(corridor, slab_faces, now, cfg):
+    """What is in the way most: [(how much cheaper than now the section gets, main, the corridor with the branches of
+    this duct made flatter, its section solved)], the best first. Only what makes it better. now: cost of the proposal."""
+    result = []
+    for m in corridor["mains"]:
+        if m["category"] != u"Ducts":
+            continue
+        changed = dict(corridor, obstacles=[_flat_branch(o, cfg) if o["owner"] == m["number"] else o
+                                            for o in corridor["obstacles"]])
+        if any("flat" in o for o in changed["obstacles"]):
+            solved = solve(whole(cells(changed, slab_faces, cfg), cfg), {}, cfg)
+            if now - solved[1] >= cfg["variant_gain"]:
+                result.append((now - solved[1], m, changed, solved))
+    return sorted(result, key=lambda r: -r[0])
 
 
 # ---------------------------------------------------------------- the whole corridor
@@ -420,10 +456,10 @@ def _signature(cell):
                          key=str)))
 
 
-def propose(corridor, slab_faces, cfg):
+def propose(corridor, slab_faces, cfg, solved_whole=None):
     """{"segments": [...], "lanes": {number: place}, "one_lane": True when the lanes fit the whole corridor}."""
     parts = cells(corridor, slab_faces, cfg)
-    placed, cost = solve(whole(parts, cfg), {}, cfg)
+    placed, cost = solved_whole or solve(whole(parts, cfg), {}, cfg)
     lanes = dict((i["numbers"][0], p) for i, p in placed)
     known, solved = _solve_cells(parts, lanes, cfg)
     missing = set(i["numbers"][0] for c in parts for i in c["items"]) - set(lanes)
@@ -444,7 +480,7 @@ def propose(corridor, slab_faces, cfg):
             _join(segments[-1], segment)
         else:
             segments.append(segment)
-    return {"segments": segments, "lanes": lanes, "one_lane": cost < cfg["cost"]["no_place"],
+    return {"segments": segments, "lanes": lanes, "cost": cost, "one_lane": cost < cfg["cost"]["no_place"],
             "shapes": len(known), "cells": len(parts)}
 
 

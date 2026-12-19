@@ -9,12 +9,21 @@ obstacles - boxes {s0, s1, y0, y1, z0, z1, kind, owner, id, label}: what a main 
             Pipe branches are no obstacles: they are rebuilt with their main up to the anchor in the room.
 slabs     - bottom faces of floors and beams of the links, ceilings - top faces: {polygon, z}
 """
+import math
+
 from pyrevit import DB
+from System.Collections.Generic import List
 
 from coordination.clash import core as gc
 from coordination.zone import checks, report, runs, zoning
 from coordination.zone import geometry as g
 
+# Not networks, but they stand over the ceiling too: a main or a branch must go round them.
+FIXTURES = (DB.BuiltInCategory.OST_LightingFixtures, DB.BuiltInCategory.OST_LightingDevices,
+            DB.BuiltInCategory.OST_ElectricalFixtures, DB.BuiltInCategory.OST_ElectricalEquipment,
+            DB.BuiltInCategory.OST_FireAlarmDevices, DB.BuiltInCategory.OST_CommunicationDevices,
+            DB.BuiltInCategory.OST_DataDevices, DB.BuiltInCategory.OST_SecurityDevices,
+            DB.BuiltInCategory.OST_NurseCallDevices, DB.BuiltInCategory.OST_SpecialityEquipment)
 STRUCTURE = (DB.BuiltInCategory.OST_Floors, DB.BuiltInCategory.OST_StructuralFraming)
 
 
@@ -51,7 +60,7 @@ def _box(item, frame):
         points = [frame.point(item.p0), frame.point(item.p1)]
         z0, z1 = _mm(min(item.p0[2], item.p1[2])), _mm(max(item.p0[2], item.p1[2]))
         w, h = _mm(item.half_w), _mm(item.half_h)
-        if item.dir is None:   # vertical
+        if item.dir is None or item.plan_length < item.half_w:   # vertical
             ds, dy, dz = w, w, 0.0
         else:
             c, s = g.dot(item.dir, frame.u), item.dir[0] * frame.u[1] - item.dir[1] * frame.u[0]
@@ -107,7 +116,7 @@ def _main(run, frame, branches):
         pieces.append({"id": s.id, "s0": min(a[0], c[0]), "s1": max(a[0], c[0]), "y": (a[1] + c[1]) / 2.0,
                        "z": round((b["z0"] + b["z1"]) / 2.0 - _mm(s.half_h), 1),
                        "w": 2 * _mm(s.half_w), "h": 2 * _mm(s.half_h), "size": s.size})
-    return {"number": run.number, "category": run.category, "system": run.system, "label": run.label(),
+    return {"number": run.number, "ids": sorted(run.all_ids() | run.continuation), "category": run.category, "system": run.system, "label": run.label(),
             "pieces": sorted(pieces, key=lambda p: p["s0"]),
             "branches": [b for b in branches if b["main"] == run.number]}
 
@@ -126,9 +135,24 @@ def _entry(model, branch, frame, width):
     return None
 
 
-def _branches(model, found, frame, width):
+def _parts(model, branch, frame, length, width):
+    """The bodies of a pipe branch inside the corridor, as they are now."""
+    result = []
+    for i in branch.ids:
+        item = model.item(i)
+        if item.domain != u"Pipes" or not _inside(_box(item, frame), length, width):
+            continue
+        segment = isinstance(item, runs.Segment)
+        box = _box(item, frame) if segment else _body(model, item, frame)
+        for piece in _slices(item, frame) or [box]:
+            result.append(dict(piece, id=i, label=checks._label(item), kind=u"segment" if segment else item.kind,
+                               vertical=segment and not item.horizontal))
+    return result
+
+
+def _branches(model, found, frame, length, width):
     """Where each branch leaves its main and to which side: {main, number, s, d (mm, its height), side (1 / -1 / 0),
-    entry (the point in the wall), anchor (the point in the room)}."""
+    entry (the point in the wall), anchor (the point in the room), parts (its bodies in the corridor)}."""
     result = []
     for branch in found:
         item = next((model.item(i) for i in branch.ids if isinstance(model.item(i), runs.Segment)), None)
@@ -139,6 +163,7 @@ def _branches(model, found, frame, width):
         result.append({"main": branch.main.number, "number": branch.number, "s": frame.point(item.p0)[0],
                        "entry": _entry(model, branch, frame, width), "label": branch.label(),
                        "d": 2 * _mm(item.half_h), "ids": branch.ids,
+                       "parts": _parts(model, branch, frame, length, width),
                        "target": branch.target.title() if branch.target is not None else None,
                        "anchor": list(frame.point(branch.anchor_point)) + [_mm(branch.anchor_point[2])]
                        if branch.anchor_point else None, "side": -1 if far < 0 else 1 if far > width else 0})
@@ -194,6 +219,25 @@ def _obstacles(model, mains, found, frame, length, width):
     return result
 
 
+def _fixtures(doc, box, frame, length, width, known):
+    """Lights, sockets, detectors ... in the corridor, as obstacles."""
+    result = []
+    for category in FIXTURES:
+        for e in DB.FilteredElementCollector(doc).OfCategory(category).WhereElementIsNotElementType().WherePasses(
+                DB.BoundingBoxIntersectsFilter(box.to_outline())):
+            number = gc.id_int(e.Id)
+            corners = [p for s in gc.element_solids(e) for p in gc.solid_box(s).corners()]
+            if number in known or not corners:
+                continue
+            points = [frame.point((p.X, p.Y)) for p in corners]
+            body = {"s0": min(p[0] for p in points), "s1": max(p[0] for p in points),
+                    "y0": min(p[1] for p in points), "y1": max(p[1] for p in points),
+                    "z0": _mm(min(p.Z for p in corners)), "z1": _mm(max(p.Z for p in corners))}
+            if _inside(body, length, width):
+                result.append(dict(body, kind=u"device", owner=None, id=number, label=e.Category.Name))
+    return result
+
+
 def _faces(link, box, frame):
     """Bottom faces of the floors and beams of a link over the corridor: [{polygon (s, y), z}]."""
     transform = link.GetTotalTransform()
@@ -210,6 +254,78 @@ def _faces(link, box, frame):
                     outline = max([p for p in loops if len(p) >= 3], key=g.area)
                     result.append({"polygon": [frame.point(p) for p in outline], "z": _mm(face.Origin.Z)})
     return result
+
+
+def _tube(frame, a, b, d):
+    """A round body between two points (s, y, z) of the corridor."""
+    p, q = [DB.XYZ(*(frame.model(v[0], v[1]) + (gc.to_ft(v[2]),))) for v in (a, b)]
+    axis = (q - p).Normalize()
+    plane, r = DB.Plane.CreateByNormalAndOrigin(axis, p), gc.to_ft(d / 2.0)
+    loop = DB.CurveLoop()
+    for start in (0.0, math.pi):
+        loop.Append(DB.Arc.Create(p, r, start, start + math.pi, plane.XVec, plane.YVec))
+    return DB.GeometryCreationUtilities.CreateExtrusionGeometry(List[DB.CurveLoop]([loop]), axis, p.DistanceTo(q))
+
+
+def model_clashes(doc, corridor, choices, cfg):
+    """The last check: the real bodies of the moved pipes and their new branches against all elements of the model and of
+    the chosen links. Nothing is created in the model. corridor: from the report."""
+    frame = Frame.__new__(Frame)
+    frame.origin, frame.u = tuple(corridor["origin"]), tuple(corridor["u"])
+    tubes = []
+    skip = set(corridor["rebuilt"]) | set(int(i) for i in corridor["flat"])
+    for g in corridor["segments"]:
+        for i in g["items"]:
+            p = i["place"]
+            if i["kind"] == u"pipe" and p["how"] == u"move":
+                skip |= set(e for n in i["numbers"] for e in corridor["own"][u"%d" % n])
+                z = p["z"] + p["h"] / 2.0
+                tubes.append((i["label"], (g["s0"], p["y"], z), (g["s1"], p["y"], z), p["h"]))
+    for w in corridor["ways"]:
+        points = [list(p) for p in w["points"]]
+        if w["to_wall"]:   # the last 50 mm are already in the wall, behind its finish
+            points[-1][1] += 50 if points[-1][1] < points[-2][1] else -50
+        for a, b in zip(points, points[1:]):
+            if sum(abs(p - q) for p, q in zip(a, b)) > 5:
+                tubes.append((u"відвід %d, %s" % (w["number"], w["label"]), a, b, w["d"]))
+    places = [(doc, None, u"")]
+    for link in gc.loaded_links(doc):
+        if gc.id_int(link.Id) in [choices.get("arch_link")] + list(choices["slab_links"]):
+            places.append((link.GetLinkDocument(), link.GetTotalTransform().Inverse, link.GetLinkDocument().Title + u": "))
+    rows = {}
+    for name, a, b, d in tubes:
+        body = _tube(frame, a, b, d - 2 * cfg["clash_tolerance_mm"])
+        for where, back, title in places:
+            solid = body if back is None else DB.SolidUtils.CreateTransformed(body, back)
+            box = gc.solid_box(solid)
+            for e in DB.FilteredElementCollector(where).WhereElementIsNotElementType().WherePasses(
+                    DB.BoundingBoxIntersectsFilter(DB.Outline(box.lo, box.hi))).WherePasses(
+                    DB.ElementIntersectsSolidFilter(solid)):
+                number = gc.id_int(e.Id)
+                if e.Category is None or back is None and (number in skip or _is_marker(where, e)) or \
+                        not _common(e, solid):
+                    continue
+                rows.setdefault(u"%s × %s%s [%d]" % (name, title, e.Category.Name, number), a[0])
+    texts = [u"%s (%.1f м)" % (t, s / 1000.0) for t, s in sorted(rows.items(), key=lambda r: (r[1], r[0]))]
+    return {"title": u"Звірка справжніх тіл із моделлю і обраними лінками", "ok": not texts, "rows": texts,
+            "text": u"%d" % len(texts) if texts else u"клешів немає, перевірено %d відрізків" % len(tubes)}
+
+
+def _common(element, solid):
+    """True when their solids really share a volume: the filter also counts what only looks like a body."""
+    for other in gc.element_solids(element):
+        try:
+            if DB.BooleanOperationsUtils.ExecuteBooleanOperation(
+                    other, solid, DB.BooleanOperationsType.Intersect).Volume > 1e-7:
+                return True
+        except Exception:   # Revit can not cut them: better to look at it than to lose it
+            return True
+    return False
+
+
+def _is_marker(doc, element):
+    """The boxes of Clash in Zone are no part of the building."""
+    return gc._workset_name(doc, element) == u"Clash"
 
 
 def read(doc, choices, progress=None):
@@ -236,7 +352,7 @@ def read(doc, choices, progress=None):
         frame = Frame(zone.polygon)
         points = [frame.point(p) for p in zone.polygon]
         length, width = max(p[0] for p in points), max(p[1] for p in points)
-        branches = _branches(model, found, frame, width)
+        branches = _branches(model, found, frame, length, width)
         lo, hi = zone.box()
         box = gc.Box(DB.XYZ(lo[0], lo[1], lo[2] + gc.to_ft(1500)), DB.XYZ(hi[0], hi[1], hi[2] + gc.to_ft(1000)))
         slabs = {}
@@ -245,11 +361,13 @@ def read(doc, choices, progress=None):
             if faces:
                 slabs[u"%d" % gc.id_int(li.Id)] = {"title": li.GetLinkDocument().Title, "faces": faces}
         mine = [r for r in mains if r.zone is zone]
+        obstacles = _obstacles(model, mine, found, frame, length, width)
+        obstacles += _fixtures(doc, box, frame, length, width, set(o["id"] for o in obstacles))
         result.append({
             "title": zone.title(), "length": length, "width": width, "polygon": points,
             "origin": list(frame.origin), "u": list(frame.u), "z": [_mm(zone.z_lo), _mm(zone.z_hi)],
             "mains": [_main(r, frame, branches) for r in mine],
-            "obstacles": _obstacles(model, mine, found, frame, length, width),
+            "obstacles": obstacles,
             "ceilings": [{"polygon": [frame.point(p) for p in c.polygon], "z": _mm(c.z)} for c in ceilings
                          if zone.z_lo <= c.z <= zone.z_hi and g.polygon_gap(c.polygon, zone.polygon) <= 0],
             "slabs": slabs})

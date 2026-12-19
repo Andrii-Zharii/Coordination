@@ -165,8 +165,10 @@ with it.
 - Slab and beams come from the links the user chooses. The architect's and the structural slab may differ a little
   (L09 Nesher: 70 mm); the tool says so when a link that was not chosen has a lower slab.
 - Devices and risers are fixed points: the pipe must reach them in the end.
+- **No clashes in the proposal**, the branches included. When one element keeps a big area from being free, try to change
+  that element (in tool: the crossing branches of one duct made flatter, as a second variant).
 - Not decided by the user, choice of the tool: a pipe moves at most 1000 mm sideways (`max_shift_mm`); valves on pipe
-  branches move with the branch; a main at the edge (50–150 over the ceiling by a wall) stays if moving it costs more.
+  branches stay, and move along the branch only when it has no way otherwise; a main at the edge (50–150 over the ceiling by a wall) stays if moving it costs more.
 
 ## R11. Other resolutions — team notes
 - Change the connection type so pipes do not enter the wall and the duct (11-58 #3: sewage × kitchen hood exhaust; fittings rebuilt).

@@ -59,8 +59,11 @@ def _sections(proposal, length):
     return result
 
 
-def check(corridor, slab_faces, proposal, cfg):
+def check(corridor, slab_faces, proposal, branches, cfg):
     sections = _sections(proposal, corridor["length"])
+    everything = corridor   # the drops that are built again are checked with the new branches
+    rebuilt = set(i for w in branches["ways"] for i in w["ids"])
+    corridor = dict(corridor, obstacles=[o for o in corridor["obstacles"] if o["id"] not in rebuilt])
     rules = dict((k, Rows()) for k in (u"Z1", u"Z2", u"Z3", u"Z4", u"Z5", u"gap"))
     norm, shell, hits, local, lost = Rows(), Rows(), Rows(), Rows(), Rows()
     for s, g in sections:
@@ -87,9 +90,8 @@ def check(corridor, slab_faces, proposal, cfg):
     result.append(_result(u"До відома: у межах мінімуму, але нижче норми", norm, u"немає", True))
     result.append(_result(u"Усе між стелею, плитою і стінами коридору", shell, u"усе всередині"))
     result.append(_result(u"Головні не перетинають пристрої, стояки, відводи повітропроводів", hits, u"перетинів немає"))
-    result.append(_result(u"До відома: відвід уже зараз заходить у повітропровід / лоток, що лишається на місці", local,
-                          u"немає", True))
-    result += _reach(corridor, slab_faces, proposal, cfg)
+    result.append(_result(u"Клеші, які є вже зараз і лишаються (повітропровід / лоток не рухається)", local, u"немає"))
+    result += _branches(everything, slab_faces, proposal, branches, cfg)
     result += _lanes(corridor, proposal, cfg)
     result.append(_same_segments(corridor, proposal))
     return result
@@ -163,79 +165,103 @@ def _two(corridor, cfg, s, i, b, j, c, rules, norm):
 
 # ---------------------------------------------------------------- branches
 
-def _free(low, high, blocks):
-    """Free height intervals between low and high past the blocks [(z0, z1)]."""
+def _samples(points):
+    """Points every 10 mm along a leg or the axis of a branch."""
     result = []
-    for z0, z1 in sorted(blocks):
-        if z0 > low:
-            result.append((low, z0))
-        low = max(low, z1)
-    if high > low:
-        result.append((low, high))
+    for a, b in zip(points, points[1:]):
+        count = max(1, int(sum(abs(p - q) for p, q in zip(a, b)) / 10))
+        result += [tuple(p + (q - p) * k / float(count) for p, q in zip(a, b)) for k in range(count + 1)]
     return result
 
 
-def way(corridor, slab_faces, segment, branch, cfg):
-    """None when a pipe branch can go from its main to its point in the wall, else what stops it. It goes straight across
-    at the place of that point, over or under the other mains (touching is allowed), changing height where it is free."""
-    s, wall, z = branch["entry"]
-    d = branch["d"]
-    main = next((i for i in segment["items"] if branch["main"] in i["numbers"]), None)
-    if main is None:   # its main ends before this place: nothing is moved here
-        return None
-    own = _box(main["place"])
-    blocks = [(_box(i["place"]), i["label"]) for i in segment["items"] if i is not main]
-    blocks += [((o["y0"], o["y1"], o["z0"], o["z1"]), o["label"]) for o in corridor["obstacles"]
-               if o["kind"] in (u"device", u"riser") and o["owner"] != branch["main"]
-               and o["s0"] < s + d / 2 and o["s1"] > s - d / 2]
-    y, step = (own[1], 20.0) if wall > own[1] else (own[0], -20.0)
-    reach = None
-    while (y < wall) if step > 0 else (y > wall):
-        here = [(b, name) for b, name in blocks if b[0] < y < b[1]]
-        ceiling = _face(corridor["ceilings"], s, y - 2, y + 2, max) or segment["ceiling"]
-        slab = _face(slab_faces, s, y - 2, y + 2, min) or segment["slab"]
-        # a free height at this step, joined to a free height of the step before
-        free = [f for f in _free(ceiling, slab, [(b[2], b[3]) for b, _ in here]) if f[1] - f[0] >= d - T]
-        if reach is not None:
-            free = [f for f in free if any(min(f[1], r[1]) - max(f[0], r[0]) >= d - T for r in reach)]
-        if not free:
-            return u"немає проходу біля «%s»" % u"», «".join(name for _, name in here)
-        reach = free
-        y += step
-    if reach is not None and not any(f[0] - T <= z - d / 2 and z + d / 2 <= f[1] + T for f in reach):
-        return u"до висоти входу в стіну %d не дійти" % z
-    return None
+def _to_box(p, box):
+    d = [max(box[lo] - v, 0, v - box[hi]) for v, (lo, hi) in zip(p, (("s0", "s1"), ("y0", "y1"), ("z0", "z1")))]
+    return math.sqrt(sum(v * v for v in d))
+
+
+def _apart(a, b):
+    """Free space between two boxes."""
+    return max(max(a[lo] - b[hi], b[lo] - a[hi]) for lo, hi in (("s0", "s1"), ("y0", "y1"), ("z0", "z1")))
+
+
+def _hull(a, b, r):
+    """The box round a leg."""
+    return dict((k, v) for n, (lo, hi) in enumerate((("s0", "s1"), ("y0", "y1"), ("z0", "z1")))
+                for k, v in ((lo, min(a[n], b[n]) - r), (hi, max(a[n], b[n]) + r)))
+
+
+def _branches(corridor, slab_faces, proposal, branches, cfg):
+    """Every new branch against the mains, devices, ducts, the other branches, the ceiling and the slab. Measured along its
+    round axis, not by the boxes it was placed with."""
+    rebuilt = set(i for m in corridor["mains"] if m["category"] == u"Pipes" for b in m["branches"] for i in b["ids"])
+    around = [dict(o, main=o["owner"]) for o in corridor["obstacles"] if o["id"] not in rebuilt]
+    around += [dict(o, main=None) for o in branches["fixed"]]
+    for g in proposal["segments"]:
+        for i in g["items"]:
+            b = _box(i["place"])
+            around.append({"s0": g["s0"], "s1": g["s1"], "y0": b[0], "y1": b[1], "z0": b[2], "z1": b[3],
+                           "label": i["label"], "id": None, "numbers": i["numbers"]})
+    clashes, shell, close = [], [], []
+    far = cfg["cross_gap_mm"] + T   # what is further is of no interest
+    axes = [(w, [(_hull(a, b, w["d"] / 2.0), _samples([a, b])) for a, b in zip(w["points"], w["points"][1:])])
+            for w in branches["ways"]]
+    for n, (w, axis) in enumerate(axes):
+        name, r = u"відвід %d, %s [%s]" % (w["number"], w["label"], w["ids"][0]), w["d"] / 2.0
+        where = u" (%.1f м)" % (w["s"] / 1000.0)
+        s0, s1 = min(h["s0"] for h, _ in axis) - 100, max(h["s1"] for h, _ in axis) + 100
+        for o in around:
+            if o["s1"] < s0 or o["s0"] > s1 or w["main"] in o.get("numbers", []):
+                continue
+            d = min([far] + [_to_box(p, o) - r for hull, points in axis if _apart(hull, o) < far for p in points])
+            d = min([d] + [_apart(v, o) for v in w["valves"]])   # the valve is a box too
+            text = u"%s × %s%s%s" % (name, o["label"], u" [%s]" % o["id"] if o["id"] else u"", where)
+            if d < -T:
+                clashes.append(u"%s: %d мм" % (text, -d))
+            elif d < cfg["cross_gap_mm"] - T:
+                close.append(u"%s: %d мм" % (text, max(0, d)))
+        for other, axis2 in axes[n + 1:]:
+            if abs(other["s"] - w["s"]) > 600 or set(other["ids"]) & set(w["ids"]):
+                continue
+            d = min([far] + [math.sqrt((p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2) - r - other["d"] / 2.0
+                             for h1, one in axis for h2, two in axis2 if _apart(h1, h2) < far for p in one for q in two])
+            text = u"%s × відвід %d, %s%s" % (name, other["number"], other["label"], where)
+            if d < -T:
+                clashes.append(u"%s: %d мм" % (text, -d))
+            elif d < cfg["cross_gap_mm"] - T:
+                close.append(u"%s: %d мм" % (text, max(0, d)))
+        for s, y, z in [p for _, points in axis for p in points[::10] + points[-1:]]:
+            ceiling = _face(corridor["ceilings"], s, y - 2, y + 2, max)
+            slab = _face(slab_faces, s, y - 2, y + 2, min)
+            if ceiling is not None and z - r < ceiling - T or slab is not None and z + r > slab + T:
+                shell.append(u"%s: виходить за стелю / плиту%s" % (name, where))
+                break
+    lost = [u"відвід %d, %s [%s]: %s (%.1f м)" % (w["number"], w["label"], w["ids"][0], w["why"], w["s"] / 1000.0)
+            for w in branches["lost"]]
+    valves = [u"відвід %d, %s [%s]: кран на %d мм ближче до головної" % (w["number"], w["label"], w["ids"][0], w["valve"])
+              for w in branches["ways"] if w["valve"]]
+    near, ducts = [], []
+    for m in corridor["mains"]:
+        for b in m["branches"]:
+            segment = next((g for g in proposal["segments"] if g["s0"] <= b["s"] <= g["s1"]), None)
+            if segment is None or not _moved(segment, m["number"]):
+                continue
+            if m["category"] != u"Pipes":
+                ducts.append(u"відвід %d, %s [%s]" % (b["number"], b["label"], b["ids"][0]))
+            elif not b["entry"]:
+                near += _short_steps(corridor, segment, m, b, cfg)
+    return [_result(u"Кожен відвід пересунутих труб має шлях до своєї точки", lost, u"мають усі %d" % len(branches["ways"])),
+            _result(u"Нові відводи без клешів: з мережами, пристроями і між собою", clashes, u"клешів немає"),
+            _result(u"Нові відводи між стелею і плитою", shell, u"усі всередині"),
+            _result(u"До відома: новий відвід ближче %d мм до чогось" % cfg["cross_gap_mm"], close, u"немає", True),
+            _result(u"До відома: крани, які треба посунути вздовж відводу", valves, u"немає", True),
+            _result(u"До відома: короткий бічний крок від головної до пристрою в коридорі (< %d мм)" %
+                    cfg["min_offset_mm"], near, u"немає", True),
+            _result(u"Відводи пересунутих повітропроводів треба переробити", ducts, u"повітропроводи не рухаються", True)]
 
 
 def _moved(segment, number):
     item = next((i for i in segment["items"] if number in i["numbers"]), None)
     return item is not None and item["place"]["how"] in (u"move", u"resize")
-
-
-def _reach(corridor, slab_faces, proposal, cfg):
-    blocked, near, ducts, counted, inside = [], [], [], 0, 0
-    for m in corridor["mains"]:
-        for b in m["branches"]:
-            s = b["entry"][0] if b["entry"] else b["s"]
-            segment = next((g for g in proposal["segments"] if g["s0"] <= s <= g["s1"]), None)
-            if segment is None or not _moved(segment, m["number"]):
-                continue
-            name = u"відвід %d, %s [%s]" % (b["number"], b["label"], b["ids"][0])
-            if m["category"] != u"Pipes":
-                ducts.append(name)
-            elif b["entry"]:
-                counted += 1
-                wrong = way(corridor, slab_faces, segment, b, cfg)
-                if wrong:
-                    blocked.append(u"%s: %s (%.1f м)" % (name, wrong, s / 1000.0))
-            else:
-                inside += 1
-                near += _short_steps(corridor, segment, m, b, cfg)
-    return [_result(u"Відводи пересунутих труб доходять до своєї точки в стіні коридору", blocked,
-                    u"доходять усі %d (ще %d закінчуються в коридорі)" % (counted, inside)),
-            _result(u"До відома: короткий бічний крок від головної до пристрою в коридорі (< %d мм)" %
-                    cfg["min_offset_mm"], near, u"немає", True),
-            _result(u"Відводи пересунутих повітропроводів треба переробити", ducts, u"повітропроводи не рухаються", True)]
 
 
 def _short_steps(corridor, segment, main, branch, cfg):

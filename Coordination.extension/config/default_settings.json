@@ -280,10 +280,18 @@
     "_pipe_order": "Order of places: ducts, trays, then pipes in this order (words of the system name), other pipes last.",
     "min_offset_mm": 100,
     "_min_offset": "A shorter side step than this (a main to a sprinkler head, a change of the lane) is hard to build with two elbows: listed to look at.",
+    "variant_gain": 8,
+    "_variant": "variant_gain: how much cheaper (see cost) the layout must get with the crossing branches of one duct made flatter, to be shown as a second variant.",
+    "branch_leg_ratio": 1.6,
+    "valve_steps_mm": [50, 100, 200, 300],
+    "branch_aside_mm": 150,
+    "branch_rounds": 8,
+    "clash_tolerance_mm": 1,
+    "_branches": "branch_leg_ratio: the shortest piece of a branch between two elbows, in its diameters. valve_steps_mm: how far a valve is moved along its branch when it can not stay. branch_aside_mm: a branch that can not go straight may leave the main this much (or twice) aside. branch_rounds: how many orders of the branches are tried. clash_tolerance_mm: two bodies that go into each other deeper than this are a clash.",
     "beam": 30,
     "beam_options": 10,
     "beam_tight": 8,
-    "cost": {"pipe": 10, "tray": 60, "duct": 40, "resize": 60, "per_metre": 20, "off_lane": 15, "off_lane_per_metre": 40, "local": 5, "level": 4, "below_rule": 3, "edge": 25, "touch": 2, "no_place": 1000},
-    "_cost": "The layout with the smallest sum wins. pipe / tray / duct: the service moves at all; per_metre: how far; resize: a flatter duct; off_lane, off_lane_per_metre: leaves its lane along the corridor, and how far; local: a duct / tray that stays is crossed by a branch already now (the branch is to go round it); level: pipes in one group (twice pair_distance_mm) at different levels; below_rule: between the allowed minimum and the rule (150-200); edge: 50-150 over the ceiling by a wall; touch: closer than cross_gap_mm to a crossing; no_place: stays unsolved. beam: how many variants are kept at each step; beam_options: how many fitting places of a main are kept in each of them; beam_tight: as beam, where also ducts and trays may move (much more to try)."
+    "cost": {"pipe": 10, "tray": 60, "duct": 40, "resize": 60, "per_metre": 20, "off_lane": 15, "off_lane_per_metre": 40, "local": 5, "level": 4, "below_rule": 3, "edge": 25, "touch": 2, "short_step": 5, "no_place": 1000},
+    "_cost": "The layout with the smallest sum wins. pipe / tray / duct: the service moves at all; per_metre: how far; resize: a flatter duct; off_lane, off_lane_per_metre: leaves its lane along the corridor, and how far; local: a duct / tray that stays is crossed by a branch already now (the branch is to go round it); level: pipes in one group (twice pair_distance_mm) at different levels; below_rule: between the allowed minimum and the rule (150-200); edge: 50-150 over the ceiling by a wall; touch: closer than cross_gap_mm to a crossing; short_step: a drop to a head closer than min_offset_mm to the new axis; no_place: stays unsolved. beam: how many variants are kept at each step; beam_options: how many fitting places of a main are kept in each of them; beam_tight: as beam, where also ducts and trays may move (much more to try)."
   }
 }
