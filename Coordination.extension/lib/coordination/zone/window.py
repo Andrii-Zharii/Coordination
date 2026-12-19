@@ -135,6 +135,9 @@ def make_tabs(state):
                                          u", ".join(u"%d" % i for i in r["ids"][:12]) +
                                          (u", …" if len(r["ids"]) > 12 else u""))
             rows.append((text, action(text, r["lo"], r["hi"], r["ids"])))
+            for m in r.get("members", []):   # as in Clash in Zone: the group, under it every branch
+                text = u"      %d.  %s" % (number, m["text"])
+                rows.append((text, action(text, m["lo"], m["hi"], m["ids"])))
         hard = len([r for r in found if r["severity"] == u"hard"])
         tabs.append((u"%s %s (%d%s)" % (rule, title, len(found), u", ‼ %d" % hard if hard else u""), rows, []))
     return tabs

@@ -133,7 +133,7 @@ def _branch_json(branch, model):
             "anchor": branch.anchor, "anchor_mm": round(branch.anchor_mm) if branch.anchor_mm is not None else None,
             "anchor_point_mm": [round(gc.to_mm(v)) for v in branch.anchor_point] if branch.anchor_point else None,
             "pattern": [list(branch.pattern[0]), branch.pattern[1]],
-            "path": list(branch.path[:4]) + [list(branch.path[4])], "heights": list(branch.heights),
+            "shape": branch.shape.as_json() if branch.shape is not None else None, "heights": list(branch.heights),
             "ids": branch.ids, "lo": lo, "hi": hi}
 
 
@@ -148,6 +148,10 @@ def self_check(doc, data):
     in_mains = set(i for m in data["mains"] for i in m["ids"] + m["joints"])
     result.append((u"відводи не містять елементів головних",
                    not any(i in in_mains for b in data["branches"] for i in b["ids"])))
+    if data["branches"]:
+        grouped = sorted(m["number"] for r in data["rows"] for m in r.get("members", []))
+        result.append((u"кожен відвід є в Z6 рівно один раз (%d)" % len(grouped),
+                       grouped == sorted(b["number"] for b in data["branches"])))
     known = set(r for r, _ in checks.RULES)
     result.append((u"рядки мають відоме правило і висоти в мм",
                    all(r["rule"] in known and (r["measured_mm"] is None or isinstance(r["measured_mm"], int))
@@ -232,8 +236,13 @@ def markdown(data):
     for rule, title in checks.RULES:
         rows = [r for r in data["rows"] if r["rule"] == rule]
         lines += [u"", u"## %s %s (%d)" % (rule, title, len(rows)), u""]
-        lines += [u"- [%s] %s   [%s]" % (SEVERITY.get(r["severity"], r["severity"]), r["text"],
-                                         u", ".join(u"%d" % i for i in r["ids"][:40])) for r in rows]
+        for r in rows:
+            # a group of Z6: its branches under it, each one with its own elements
+            members = r.get("members")
+            lines.append(u"- [%s] %s%s" % (SEVERITY.get(r["severity"], r["severity"]), r["text"], u"" if members else
+                                           u"   [%s]" % u", ".join(u"%d" % i for i in r["ids"][:40])))
+            lines += [u"  - %s   [%s]" % (m["text"], u", ".join(u"%d" % i for i in m["ids"][:40]))
+                      for m in members or []]
     lines += [u"", u"Налаштування (zone_rules): " + u", ".join(
         u"%s=%s" % (k, v) for k, v in sorted(cfg.items()) if not k.startswith(u"_") and not isinstance(v, list))]
     return u"\n".join(lines) + u"\n"

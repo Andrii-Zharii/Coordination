@@ -17,14 +17,14 @@ Z4 above trays       : over a tray, a parallel service (over at least tray_paral
 Z5 under trays       : at least below_tray_mm free under a tray (hangers), both to the services running parallel under it
                        (over at least tray_parallel_min_length_mm; crossing ones have nothing to do with it) and to the
                        top of the ceiling under it (user, 2026-12-18).
-Z6 unification       : branches of one system and size to the same kind of room (its name), built in different ways
-                       (counts of pieces, fittings, accessories and other elements, sizes; heights are secondary).
-A row: {"rule", "text", "ids", "lo", "hi" (feet, for the 3D view), "measured_mm", "required_mm", "severity"}.
+Z6 unification       : branches that go to the same kind of place by the same path, in groups; see unify.py.
+A row: {"rule", "text", "ids", "lo", "hi" (feet, for the 3D view), "measured_mm", "required_mm", "severity"};
+a row of Z6 also has "members": its branches, each one a row of its own ("text", "ids", "lo", "hi").
 severity: "hard" below the allowed minimum, "soft" between the minimum and the rule.
 """
 from coordination.clash import core as gc
 from coordination.zone import geometry as g
-from coordination.zone import zoning
+from coordination.zone import unify, zoning
 from coordination.zone.runs import SHORT, TRAY, Part, Segment
 
 RULES = (
@@ -352,46 +352,10 @@ def z4_z5_trays(trays, items, cfg):
 # ---------------------------------------------------------------- Z6
 
 def z6_unify(branches, model, cfg):
-    """Groups of branches of one system and size going to the same kind of room (its name), built in different ways.
-    A way is what the branch is built of (user, 2026-12-18): numbers of straight pieces, fittings, accessories and
-    other elements, and its sizes in order. Heights against the main are secondary: shown, they make no new way.
-    One row per group, its ways listed in it, the most frequent first (soft). A group built in one way but at
-    different heights is listed too, as info."""
-    step = cfg["unify_height_step_mm"]
-    groups = {}
-    for branch in branches:
-        where = branch.target.name if branch.target is not None else u"без кімнати"
-        groups.setdefault((branch.category, branch.system, branch.size, where), []).append(branch)
-    rows = []
-    for key, members in sorted(groups.items()):
-        if len(members) < cfg["unify_min_group"]:
-            continue
-        ways = {}
-        for branch in members:
-            ways.setdefault(branch.path, []).append(branch)
-        if len(ways) < 2 and len(set(b.heights for b in members)) < 2:
-            continue
-        ordered = sorted(ways.items(), key=lambda w: (-len(w[1]), w[0]))
-        texts, ids = [], []
-        for place, (path, same) in enumerate(ordered):
-            pieces, fittings, accessories, others, sizes = path
-            levels = {}
-            for b in same:
-                levels.setdefault(b.heights, []).append(b.number)
-            texts.append(u"%s) прямих %d, фітингів %d, арматури %d, інших %d; розміри %s — відводів %d%s; "
-                         u"висоти від головної, мм: %s" % (
-                             chr(ord(u"A") + place) if place < 26 else place + 1, pieces, fittings, accessories, others,
-                             u" → ".join(sizes) or u"—", len(same), u" (найчастіший)" if place == 0 and len(ordered) > 1
-                             else u"",
-                             u" | ".join(u"%s [%s]" % (u" → ".join(u"%+d" % (v * step) for v in h) or u"—",
-                                                       u", ".join(u"%d" % n for n in numbers))
-                                         for h, numbers in sorted(levels.items(), key=lambda l: -len(l[1])))))
-            part = [i for b in same for i in b.ids]   # the whole branches
-            ids = ids + part if place == 0 else part + ids
-        boxes = [(model.item(i).lo, model.item(i).hi) for i in ids if model.item(i) is not None]
-        lo, hi = _union(boxes) if boxes else ([0, 0, 0], [0, 0, 0])
-        text = u"Група %d: %s %s %s → %s — відводів %d, варіантів %d: %s" % (
-            len(rows) + 1, SHORT.get(key[0], key[0]), key[1], key[2], key[3], len(members), len(ordered),
-            u"; ".join(texts))
-        rows.append(_row(u"Z6", text, ids, lo, hi, None, None, u"soft" if len(ordered) > 1 else u"info"))
-    return rows
+    """The groups of branches (zone/unify.py): a row per group, its branches in "members"."""
+    result = []
+    for found in unify.rows(branches, model, cfg):
+        row = _row(u"Z6", found["text"], found["ids"], found["lo"], found["hi"], None, None, found["severity"])
+        row["members"] = found["members"]
+        result.append(row)
+    return result

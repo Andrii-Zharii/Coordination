@@ -118,11 +118,18 @@ running parallel** under the tray (user, 2026-12-18). Crossing services have not
 "What is done several times must be the same next time; three similar places built a bit differently must be unified."
 **The same place** (user, 2026-12-18): branches going to the same devices by about the same path. The general shape
 matters most: the number of pipes / ducts, fittings, accessories and other elements and their sizes; a difference of
-heights (50 mm) is secondary. In the tool (version after "Phoenix", 2026-12-18): a group = the same system, size of the
-first piece and **kind of room** it goes to (the room name, e.g. «ח"א זוגי»); its ways (A, B, …) differ in what they
-are built of; the heights of each way are listed with the branch numbers. A group built in more than one way is soft,
-a group built in one way at different heights is info. Many devices are not in this model (fixtures in another
-model, sprinklers and gas cut at the room entry), so devices are not a part of the group.
+heights (50 mm) is secondary.
+**Grouping** (user, 2026-12-19; in tool): a group = the same system, real diameter, kind of room and **shape of the path**.
+- Equal shapes are one group on any side of the corridor; quite different shapes are different groups, also in one network.
+- The shape: where it ends (devices, open ends), the numbers of turns, rises, tees and accessories. How a branch leaves
+  the main (straight up or at 45°) is no difference.
+- Pipes from mains of different diameters (gas 25 and 40) are different networks, so different groups.
+- All bathrooms (names with «רחצה») are one kind of room (`room_kinds`).
+- Supply air is compared over the whole path, through the fan coil and flexible ducts to the grilles.
+- A branch that differs a little stays in the group as a deviation (≠), its row says in what: no damper, a valve of
+  another size, one more piece because it starts from a main of another size. Dampers and valves should be the same.
+- The last branches of a main are marked «кінець головної»; the supply from the shaft stays in the list.
+- The list is as in Clash in Zone: the group, under it every branch. A group with deviations is soft, else info.
 **A branch:** a branch starts at a take-off of a main and ends where it does its work (a sprinkler in the room, the
 taps and devices, the air terminals) or where the model ends (sprinklers and gas are cut at the room entry on purpose:
 their continuation is on DC worksets — such a branch is complete). Where it parts after a fork and the parts **end in

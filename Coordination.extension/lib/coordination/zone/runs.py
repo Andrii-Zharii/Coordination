@@ -35,7 +35,8 @@ NETWORKS = (
      (DB.BuiltInCategory.OST_PipeFitting, DB.BuiltInCategory.OST_PipeAccessory, DB.BuiltInCategory.OST_Sprinklers,
       DB.BuiltInCategory.OST_PlumbingFixtures)),
     (u"Повітропроводи", u"Ducts", DB.BuiltInCategory.OST_DuctCurves,
-     (DB.BuiltInCategory.OST_DuctFitting, DB.BuiltInCategory.OST_DuctAccessory, DB.BuiltInCategory.OST_DuctTerminal)),
+     (DB.BuiltInCategory.OST_DuctFitting, DB.BuiltInCategory.OST_DuctAccessory, DB.BuiltInCategory.OST_DuctTerminal,
+      DB.BuiltInCategory.OST_FlexDuctCurves)),
     (u"Лотки", u"Cable Trays", DB.BuiltInCategory.OST_CableTray, (DB.BuiltInCategory.OST_CableTrayFitting,)),
     (u"Кондуїти", u"Conduits", DB.BuiltInCategory.OST_Conduit, (DB.BuiltInCategory.OST_ConduitFitting,)),
 )
@@ -45,6 +46,7 @@ FITTINGS = set(int(b) for b in (DB.BuiltInCategory.OST_PipeFitting, DB.BuiltInCa
 ACCESSORIES = set(int(b) for b in (DB.BuiltInCategory.OST_PipeAccessory, DB.BuiltInCategory.OST_DuctAccessory))
 SHORT = {u"Pipes": u"Труба", u"Ducts": u"Повітропровід", u"Cable Trays": u"Лоток", u"Conduits": u"Кондуїт"}
 TRAY = u"Cable Trays"
+FLEX = set(int(b) for b in (DB.BuiltInCategory.OST_FlexDuctCurves, DB.BuiltInCategory.OST_FlexPipeCurves))
 
 
 def _double(element, bip):
@@ -55,6 +57,23 @@ def _double(element, bip):
 def _size_text(element):
     param = element.get_Parameter(DB.BuiltInParameter.RBS_CALCULATED_SIZE)
     return (param.AsString() if param is not None else u"") or u""
+
+
+def _pipe_size(element):
+    """The nominal diameter of a pipe in mm. Not the size text: it may be rounded to cm (40 mm = "4 cm", 25 = "3 cm")."""
+    return u"%dø" % int(round(gc.to_mm(_double(element, DB.BuiltInParameter.RBS_PIPE_DIAMETER_PARAM))))
+
+
+def _connector_size(element):
+    """The biggest round connector of an accessory in mm, else its size text."""
+    manager = gc._connector_manager(element)
+    radii = []
+    for connector in manager.Connectors if manager is not None else []:
+        try:
+            radii.append(connector.Radius)   # only a round connector has it
+        except Exception:
+            continue
+    return u"%dø" % int(round(gc.to_mm(2 * max(radii)))) if radii else _size_text(element)
 
 
 class Segment(object):
@@ -70,7 +89,7 @@ class Segment(object):
         self.dir = g.unit2(g.sub(self.p1, self.p0))
         self.horizontal = mep.angle_from_horizontal_deg(element) <= cfg["horizontal_max_deg"]
         self.system = mep.system_name(element)
-        self.size = _size_text(element)
+        self.size = _pipe_size(element) if self.category == u"Pipes" else _size_text(element)
         self.workset = gc._workset_name(doc, element)
         height = mep.vertical_size(element)
         if self.category == u"Pipes":
@@ -126,7 +145,11 @@ class Part(object):
         self.tray = gc.id_int(element.Category.Id) == int(DB.BuiltInCategory.OST_CableTrayFitting) \
             if element.Category is not None else False
         number = gc.id_int(element.Category.Id) if element.Category is not None else 0
-        self.kind = u"fitting" if number in FITTINGS else u"accessory" if number in ACCESSORIES else u"other"
+        self.kind = u"fitting" if number in FITTINGS else u"accessory" if number in ACCESSORIES else \
+            u"flex" if number in FLEX else u"other"
+        self.size = _connector_size(element) if self.kind == u"accessory" else u""
+        family = getattr(element, "Symbol", None)
+        self.title = family.FamilyName if family is not None else self.category
 
     def mid(self):
         return tuple((a + b) / 2.0 for a, b in zip(self.lo, self.hi))
@@ -201,6 +224,7 @@ class Model(object):
         self.cfg = cfg
         self.items = {}
         self._near = {}
+        self._joined = {}     # id: ids really connected to it (not only touching)
         self._found_by = {}   # id: ids of the elements whose free ends touch it
         self.loose = []   # items with free ends
         self.tolerance = gc.to_ft(cfg["loose_join_mm"])
@@ -228,7 +252,8 @@ class Model(object):
                 if isinstance(element, DB.MEPCurve) and isinstance(element.Location, DB.LocationCurve) and \
                         mep.category_name(element) is not None:
                     found = Segment(self.doc, element, self.cfg)
-                elif isinstance(element, DB.FamilyInstance) and element.get_BoundingBox(None) is not None:
+                elif isinstance(element, (DB.FamilyInstance, DB.Mechanical.FlexDuct)) and \
+                        element.get_BoundingBox(None) is not None:
                     found = Part(self.doc, element)
             except Exception:
                 found = None
@@ -246,6 +271,7 @@ class Model(object):
         if value not in self._near:
             element = self.doc.GetElement(gc.make_id(value))
             found = _neighbours(element) if element is not None else set()
+            self._joined[value] = set(found)
             item = self.item(value)
             if item is not None and self.tolerance > 0:
                 # a free end looks around in the model (also outside the place); a closed element only among
@@ -259,6 +285,11 @@ class Model(object):
                         self._near[n].add(value)
             self._near[value] = found
         return self._near[value]
+
+    def joined(self, value):
+        """Ids really connected to the element."""
+        self.near(value)
+        return self._joined[value]
 
     def _around(self, item):
         """Items of the chosen networks whose boxes come within loose_join_mm of the item, also outside the place
@@ -279,7 +310,9 @@ class Model(object):
         return [self.items[i] for i in sorted(self.inside) if isinstance(self.items[i], Segment)]
 
     def parts(self):
-        return [self.items[i] for i in sorted(self.inside) if isinstance(self.items[i], Part)]
+        """Without flex ducts: they only lead a branch to its terminal, the rules do not check them."""
+        return [self.items[i] for i in sorted(self.inside)
+                if isinstance(self.items[i], Part) and self.items[i].kind != u"flex"]
 
 
 # ---------------------------------------------------------------- straight runs
@@ -432,7 +465,7 @@ class Branch(object):
         self.anchor_point = None
         self.anchor_mm = None    # how far past the corridor wall
         self.pattern = ()
-        self.path = ()           # what it is built of (Z6): pieces, fittings, accessories, other, sizes
+        self.shape = None        # unify.Shape: what its path is built of (Z6)
         self.heights = ()        # heights of its horizontal pieces against the main (Z6, secondary)
 
     def label(self):
@@ -523,19 +556,35 @@ def split_by_room(ids, parent, room):
 
 def _walk(model, seed, stop, limit, keep=None):
     """(ids reached from seed through connections in order, {id: the id it was reached from}),
-    not entering stop nor items keep(item) refuses."""
+    not entering stop nor items keep(item) refuses. Real connections go first; an element that only touches is entered
+    when they are used up, so a short piece is not jumped over (it would look like an end of its own)."""
     order, seen, queue, parent = [], set([seed]), [seed], {seed: None}
-    while queue and len(order) < limit:
+    touching = []   # (id, the element it touches)
+    while (queue or touching) and len(order) < limit:
+        if not queue:
+            # first from an element with a free end: that is where the model is not joined; a closed one only lies near
+            place = next((k for k, (_, c) in enumerate(touching) if model.item(c).open), 0)
+            n, current = touching.pop(place)
+            if n not in seen:
+                seen.add(n)
+                parent[n] = current
+                queue.append(n)
+            continue
         current = queue.pop(0)
         item = model.item(current)
         if item is None or (keep is not None and not keep(item)):
             continue
         order.append(current)
+        joined = model.joined(current)
         for n in sorted(model.near(current)):
-            if n not in seen and n not in stop:
-                seen.add(n)
-                parent[n] = current
-                queue.append(n)
+            if n in seen or n in stop:
+                continue
+            if n not in joined:
+                touching.append((n, current))
+                continue
+            seen.add(n)
+            parent[n] = current
+            queue.append(n)
     return order, parent
 
 
@@ -599,7 +648,7 @@ def _rooms_of(model, ids, corridor, rooms):
 
 
 def _branch(model, number, run, ids, corridor, zones, rooms, where, entry, step):
-    """A branch of the elements ids (walk order): its target room, anchor, pattern and path."""
+    """A branch of the elements ids (walk order): its target room, anchor, pattern and heights."""
     from coordination.zone import zoning
     branch = Branch(number, run, ids, model)
     counts, by_key = {}, {}
@@ -613,37 +662,50 @@ def _branch(model, number, run, ids, corridor, zones, rooms, where, entry, step)
                 branch.anchor, branch.anchor_point, branch.anchor_mm = i, p, gc.to_mm(out)
     for room in rooms:
         by_key[room.key] = room
+    if not counts:   # cut before the room (its continuation not modelled yet): the room its free end heads into
+        for key in _heading(model, ids, corridor, rooms):
+            counts[key] = counts.get(key, 0) + 1
     if counts:
         key = max(sorted(counts), key=lambda k: counts[k])
         # the zone of the place when the room is one of them (it has its kind), else the room around
         branch.target = next((z for z in zones if z.key == key), None) or by_key.get(key)
     branch.pattern = _pattern(model, branch, run, step)
-    branch.path, branch.heights = _path(model, branch, run, step)
+    branch.heights = _heights(model, branch, run, step)
     return branch
 
 
-def _path(model, branch, main, step):
-    """(path, heights) for Z6 (user, 2026-12-18). path - what the branch is built of, the main thing: numbers of
-    straight pieces, fittings, accessories and other elements, and its sizes in order. heights - of its horizontal
-    pieces against the main (rounded to step), secondary."""
-    pieces, fittings, accessories, others, heights, sizes = 0, 0, 0, 0, [], []
+def _heading(model, ids, corridor, rooms):
+    """Keys of the rooms the free ends of the branch's straight pieces point into (cut_end_probe_mm further on)."""
+    from coordination.zone import zoning
+    probe = gc.to_ft(getattr(model, "cfg", {}).get("cut_end_probe_mm", 800))
+    found = []
+    for i in ids:
+        item = model.item(i)
+        if not isinstance(item, Segment):
+            continue
+        for p in getattr(item, "open", None) or []:
+            other = item.p0 if g.length(g.sub(item.p1, p)) < g.length(g.sub(item.p0, p)) else item.p1
+            d = g.sub(p, other)
+            size = g.length(d)
+            if size <= 0:
+                continue
+            q = tuple(p[k] + d[k] / size * probe for k in range(3))
+            room = zoning.zone_of(rooms, q, skip=corridor)
+            if room is not None and room.key != corridor.key:
+                found.append(room.key)
+    return found
+
+
+def _heights(model, branch, main, step):
+    """Heights of the horizontal pieces of the branch against the main (rounded to step), in order."""
+    heights = []
     for i in branch.ids:
         item = model.item(i)
-        if isinstance(item, Segment):
-            pieces += 1
-            if item.horizontal:
-                dz = int(round((item.mid()[2] - main.z) / step)) if step > 0 else 0
-                if not heights or heights[-1] != dz:
-                    heights.append(dz)
-            if item.size and (not sizes or sizes[-1] != item.size):
-                sizes.append(item.size)
-        elif item.kind == u"fitting":
-            fittings += 1
-        elif item.kind == u"accessory":
-            accessories += 1
-        else:
-            others += 1
-    return (pieces, fittings, accessories, others, tuple(sizes)), tuple(heights)
+        if isinstance(item, Segment) and item.horizontal and step > 0:
+            dz = int(round((item.mid()[2] - main.z) / step))
+            if not heights or heights[-1] != dz:
+                heights.append(dz)
+    return tuple(heights)
 
 
 def _only_joint(model, ids, stop):

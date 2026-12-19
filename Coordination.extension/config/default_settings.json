@@ -228,7 +228,8 @@
     "main_continue_size_share": 0.9,
     "main_continue_inline_share": 0.6,
     "branch_room_margin_mm": 15000,
-    "_main_continue": "The main goes on past the place (same system: on its line down to main_continue_inline_share of its size, or turning through an elbow at main_continue_size_share of its size): a branch never takes it. Rooms up to branch_room_margin_mm around the place tell where a branch goes and where it splits (one branch per room).",
+    "cut_end_probe_mm": 800,
+    "_main_continue": "The main goes on past the place (same system: on its line down to main_continue_inline_share of its size, or turning through an elbow at main_continue_size_share of its size): a branch never takes it. Rooms up to branch_room_margin_mm around the place tell where a branch goes and where it splits (one branch per room). A branch cut before its room (continuation not modelled yet) goes to the room its free end points into, cut_end_probe_mm further on.",
     "_entry_zone": "The anchor of a branch: its first element at least entry_zone_mm past the corridor wall.",
     "ceiling_gap_mm": 200,
     "ceiling_gap_min_mm": 150,
@@ -255,6 +256,10 @@
     "_z4_z5": "Z4: over a tray, a parallel service (over at least tray_parallel_min_length_mm) at least above_tray_parallel_mm (allowed ..._min_mm); crossings and fittings may pass closer at one spot, unless above_tray_check_crossing is true (then at least above_tray_cross_mm). Z5: at least below_tray_mm free under a tray, to the services running parallel under it (over at least tray_parallel_min_length_mm) and to the top of the ceiling under it.",
     "unify_height_step_mm": 50,
     "unify_min_group": 2,
-    "_z6": "Z6: branches of the same system, size and kind of target are compared by the heights of their pieces against the main (rounded to unify_height_step_mm) and the number of rises up to the anchor."
+    "unify_tolerance_share": 0,
+    "unify_near_share": 0.5,
+    "room_kinds": [["רחצה", "bathroom", "shower"]],
+    "accessory_names": [["fire damper", "протипожежний клапан"], ["damper", "заслінка"], ["valve", "кран"]],
+    "_z6": "Z6: branches of the same system, size and kind of room by the same path are one group. The numbers of turns, rises, tees and accessories are equal; unify_tolerance_share above 0 (e.g. 0.15) lets turns and tees of a big network differ by that share. A lone branch to the same side that differs by no more than unify_near_share of the turns joins the group as a deviation. A repeated path (unify_min_group branches) is a group of its own. room_kinds: rooms whose names hold a word of one line are one kind. accessory_names: a word of the family name and how the list calls it."
   }
 }
