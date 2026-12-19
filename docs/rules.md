@@ -173,6 +173,17 @@ with it.
   once, still in the corridor before the wall, to the height of its riser or above the crossing pipes; behind the wall everything is flat.
   The big pipes (water 75, sprinkler 76) go up together and the two gas pipes stay at one height to their drops; the valve set at the
   sprinkler riser is not touched; a 25 branch goes over the water.
+- **Unification comes first** (user, 2026-12-19: «головне уніфікація»; not in tool yet): typical places are changed all in the same way or not
+  at all. Never change 2 of 5 typical branches, even when only those 2 are in the way. (L09: 2 of 5 Fresh Air dips were made 25x10: a mistake.)
+- **The picture as a whole** (user, 2026-12-19): a whole pipe, also the bigger one, may go up when that avoids the clash, above all when it
+  changes its height near by anyway. Pipes raised together get one height, 200 mm of distance is the aim. So "the smaller pipe gives way" is
+  a preference, not a law. Where the height changes does not matter as long as nothing clashes.
+- **Angles** (user, 2026-12-19): as the case needs. When two pipes can not be joined at 90° (the sprinkler family has no room for a small
+  step), try a sloped piece.
+- Valves at risers may be moved a little. Inside the given zone everything may be changed, ask when in doubt (user, 2026-12-19).
+- Order of the systems: none is fixed, everything may give way; what counts is the simplest, most effective result that is easy to hang
+  (user, 2026-12-19). There are no future networks to leave room for. The second water main of L09 stays at 63 mm.
+- Open joints and wrong worksets should be put right too; tags and dimensions come later (user, 2026-12-19).
 - A duct may change its size (same area, at most 1:3), but moving a pipe or going round with it comes first.
 - Clearances count the insulation. Parallel services: 50 mm is enough. Crossing ones may touch when there is no other way.
 - Ducts have the first right to the space under the slab. Trays need 200 mm free above them (the electricians lay the cables).
