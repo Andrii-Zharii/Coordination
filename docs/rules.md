@@ -167,6 +167,8 @@ with it.
   even at one height, also through the corridor's end wall. Do not bring it back to its old place inside the corridor.
 - **The smaller pipe gives way** (user, 2026-12-19; not in tool yet): the smaller pipe is always the first one to change. When two pipes
   at one height cross, the smaller one gets the bypass, the bigger one stays straight.
+- **Fewest crossings** (user, 2026-12-19; not in tool yet): among the possible ways take the one with the fewest crossings. Example L09:
+  where two mains turn the same way, the one on the inner side turns first, then they do not cross.
 - A duct may change its size (same area, at most 1:3), but moving a pipe or going round with it comes first.
 - Clearances count the insulation. Parallel services: 50 mm is enough. Crossing ones may touch when there is no other way.
 - Ducts have the first right to the space under the slab. Trays need 200 mm free above them (the electricians lay the cables).
