@@ -163,6 +163,8 @@ with it.
 - **Who does what:** the Revit script collects and structures the data, Claude analyses them and finds the variants, the script
   checks them, the user chooses. Remodelling by the script comes later. Saving tokens: later, together.
 - Goal: the tool remodels by itself later, maybe with a choice of variants. Now: a proposal that is easy to test. **Simplicity first.**
+- **Straight mains** (user, 2026-12-19; not in tool yet): as simple as possible. First try to keep a main on one straight line, and
+  even at one height, also through the corridor's end wall. Do not bring it back to its old place inside the corridor.
 - A duct may change its size (same area, at most 1:3), but moving a pipe or going round with it comes first.
 - Clearances count the insulation. Parallel services: 50 mm is enough. Crossing ones may touch when there is no other way.
 - Ducts have the first right to the space under the slab. Trays need 200 mm free above them (the electricians lay the cables).
