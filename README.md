@@ -133,6 +133,7 @@ Code: `lib/coordination/trays/tees.py` (logic) and `tee_ui.py` (window).
 | Button | What it does |
 |---|---|
 | **Move Set** | Select the pipe (duct, cable tray, conduit) you want to move, click and choose *horizontal* or *vertical* move. Everything that moves together with it is selected: pipes, fittings, accessories, branches. In a 3D view the section box is fitted around them (+0.5 m, along the pipe in plan); in other views the view zooms to them. |
+| **Join Open Ends** | Connects pipes, ducts, fittings and sprinkler heads that lie close but are not connected. Open a 3D view with a **section box**, click: the window lists the pairs of open ends that face each other (gap or overlap up to 60 mm, shift up to 2 mm, the same system), untick what must stay open. Two pipes get a union, different sizes a reducer, otherwise the pipe end is stretched to the other part. Every pair is read again: both ends connected, no old connection lost, nothing else moved; otherwise it is undone and listed. One undo step. Worksets with the DC suffix are only counted. Settings: `join_ends`. Code: `lib/coordination/pipes/join_ends.py`. |
 
 **Move Set rules** (team decisions 2026-11-23). From the selected pipe the connected network is followed through connectors in
 all directions, branches of tees and taps included. Every pipe reached is compared with the selected one:

@@ -40,6 +40,13 @@
     "section_box_margin_mm": 500
   },
 
+  "join_ends": {
+    "_comment": "Join Open Ends (Pipes panel): open ends that face each other are connected. gap_mm: the largest gap along the axis; shift_mm: the largest shift across it; moved_mm: a neighbour may not move more.",
+    "gap_mm": 60,
+    "shift_mm": 2,
+    "moved_mm": 1
+  },
+
   "sections": {
     "_comment": "Place Sections (vision section 4). Distances in mm.",
     "count": 30,

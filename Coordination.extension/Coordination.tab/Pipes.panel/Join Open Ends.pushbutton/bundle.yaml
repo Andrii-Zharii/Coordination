@@ -1,0 +1,4 @@
+title: Join Open Ends
+tooltip: "Connects pipes, ducts, fittings and sprinkler heads that lie close but are not connected.\nOpen a 3D view with a section box around the place and click. The window lists the pairs: untick what must stay open.\nTwo pipes get a union, different sizes get a reducer, otherwise the pipe end is stretched to the other part.\nEvery pair is read again after the change; a pair that breaks something else is undone and listed.\nOne undo step. Worksets with the DC suffix are not touched, only counted."
+author: Coordination
+context: doc-project

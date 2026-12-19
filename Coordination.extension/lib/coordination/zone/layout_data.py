@@ -187,6 +187,13 @@ def _inside(box, length, width):
     return box["s1"] > 0 and box["s0"] < length and box["y1"] > 0 and box["y0"] < width
 
 
+def _whole(element):
+    """Id of the family this one is nested in (the outermost), or its own."""
+    while getattr(element, "SuperComponent", None) is not None:
+        element = element.SuperComponent
+    return gc.id_int(element.Id)
+
+
 def _obstacles(model, mains, found, frame, length, width):
     in_mains = set()
     for run in mains:
@@ -199,9 +206,11 @@ def _obstacles(model, mains, found, frame, length, width):
     devices = [i for i in items if isinstance(i, runs.Part) and i.kind == u"other"]
     result = []
     for item in items:
-        if item.id in in_mains:
+        whole = _whole(model.doc.GetElement(gc.make_id(item.id)))   # couplings nested in an elbow belong to the elbow
+        if item.id in in_mains or whole in in_mains:
             continue
-        if item.id in owner:
+        owner.setdefault(item.id, owner.get(whole))
+        if owner[item.id] is not None:
             kind = _kind(item, devices, item.domain)
         else:
             kind = u"riser" if isinstance(item, runs.Segment) and not item.horizontal else u"other"
@@ -318,7 +327,7 @@ def model_clashes(doc, corridor, choices, cfg):
                     DB.BoundingBoxIntersectsFilter(DB.Outline(box.lo, box.hi))).WherePasses(
                     DB.ElementIntersectsSolidFilter(solid)):
                 number = gc.id_int(e.Id)
-                if e.Category is None or back is None and (number in own or _is_marker(where, e)) or \
+                if e.Category is None or back is None and (number in own or _whole(e) in own or _is_marker(where, e)) or \
                         not _common(e, solid):
                     continue
                 rows.setdefault(u"%s × %s%s [%d]" % (name, title, e.Category.Name, number), s)
