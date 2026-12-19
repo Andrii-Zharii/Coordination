@@ -11,6 +11,7 @@ The plan:
   delete [ids]     move [{ids, by}]     turn [{id, at, from, to}]     line {pipe id: {end: point}}
   draw [{like, size, a, b}]             join [{a, b, how}]: how = connect / elbow / transition / change (of a duct)
   an end is [element id, connector number], or ["new", number of the drawn pipe, 0 / 1]
+Outside the corridor a proposal lists its steps itself ("reroute", see _reroute).
 bodies() and crossings() measure the planned pieces against each other, links() finds the old joints to put together again.
 """
 import math
@@ -118,6 +119,7 @@ class Plan(object):
         self.delete, self.move, self.turn, self.line, self.draw, self.join = [], [], [], {}, [], []
         self.rows, self.problems = [], []
         self.by = {}      # id: how far it moves
+        self.roots = []   # parts that stay; what hung on them must still hang on them afterwards
 
     def shift(self, ids, by):
         ids = sorted(ids)
@@ -136,7 +138,8 @@ class Plan(object):
 
     def as_dict(self):
         return {"delete": sorted(set(self.delete)), "move": self.move, "turn": self.turn, "line": self.line,
-                "draw": self.draw, "join": self.join, "rows": self.rows, "problems": self.problems}
+                "draw": self.draw, "join": self.join, "rows": self.rows, "problems": self.problems,
+                "roots": self.roots}
 
 
 def _route(plan, name, start, points, keep, like, cfg):
@@ -151,7 +154,8 @@ def _route(plan, name, start, points, keep, like, cfg):
 
 def _way(plan, name, start, points, keep, like, cfg, short):
     """Draws the way from the connector start = (id, k, point, direction, size) through the corners to the kept pipe
-    keep = (id, k): its inner end comes to the last corner. The old parts between are deleted by the caller."""
+    keep = (id, k): its inner end comes to the last corner. The old parts between are deleted by the caller.
+    start["pipe"]: the start is an old pipe of the same size (p = its far end), it is stretched to the first corner."""
     net = plan.net
     size = net.end(keep[0], keep[1])["size"]
     tid = net.el[like]["tid"]
@@ -189,8 +193,11 @@ def _way(plan, name, start, points, keep, like, cfg, short):
         plan.problems.append(u"%s: останній відрізок не збігається зі старою трубою %d" % (name, keep[0]))
     plan.stretch(keep[0], keep[1], nodes[-2])
     how = u"connect" if start["size"] == size else u"transition"
-    before = [start["id"], start["k"]]
-    for a, b in zip(nodes[:-2], nodes[1:-1]):
+    before, drawn = [start["id"], start["k"]], list(zip(nodes[:-2], nodes[1:-1]))
+    if start.get("pipe"):
+        plan.stretch(start["id"], start["k"], nodes[1])
+        how, drawn = u"elbow", drawn[1:]
+    for a, b in drawn:
         number = len(plan.draw)
         plan.draw.append({"like": like, "size": size, "a": list(a), "b": list(b), "name": name})
         plan.join.append({"a": ["new", number, 0], "b": before, "how": how, "name": name,
@@ -478,6 +485,99 @@ def _duct(plan, change, cfg):
         name, len(chain) - 2, len(nodes) - 1, size[0], size[1]))
 
 
+def _reroute(plan, steps, cfg):
+    """Changes that the proposal lists one by one, for mains behind the wall. Steps, in this order:
+      {"do": "move", "ids", "by"}                    parts that stay together
+      {"do": "turn", "id", "branch": the part now on the branch of the tee, "to": direction}
+      {"do": "straight", "from": pipe, "to": part}   the pipe goes straight on to the part, what was between is deleted
+      {"do": "way", "from": part, "points", "to": pipe, "cut": point}   new pipes through the corners to the old pipe; what was
+                                                     between is deleted; cut: where a pipe ends and the smaller size begins
+    Then every pipe between parts that moved differently gets the length it needs (only along its own axis)."""
+    net = plan.net
+    for s in steps:
+        if s["do"] == "move":
+            plan.shift(s["ids"], s["by"])
+        elif s["do"] == "turn":
+            k = net.link(s["id"], s["branch"])[0]
+            run = [e for e in net.ends(s["id"]) if e["k"] != k and e["to"]]
+            e = net.end(s["id"], k)
+            middle = plan.at(s["id"], run[0]["k"])
+            plan.turn.append({"id": s["id"], "at": middle, "from": e["d"], "to": s["to"], "axis": run[0]["d"]})
+    for s in steps:
+        if s["do"] not in ("straight", "way"):
+            if s["do"] in ("move", "turn"):
+                plan.rows.append(u"%s: %s" % (s["name"], u"повернути трійник %d" % s["id"] if s["do"] == "turn" else
+                                 u"пересунути %d частин на %s мм (вздовж, убік, вгору)" % (
+                                     len(s["ids"]), u" / ".join(u"%+d" % round(v) for v in s["by"]))))
+            continue
+        name, first, last = s["name"], s["from"], s["to"]
+        chain = net.way(first, last)
+        if chain is None:
+            plan.problems.append(u"%s: %d і %d не з'єднані" % (name, first, last))
+            continue
+        plan.delete += chain[1:-1]
+        plan.roots.append(first)
+        k = net.link(first, chain[1])[0]
+        inner = net.link(chain[-2], last)[1]
+        if s["do"] == "straight":
+            goal, far = _where(plan, last, inner), next(plan.at(first, e["k"]) for e in net.ends(first) if e["k"] != k)
+            if _aside(sub(goal, far), net.end(first, k)["d"]) > cfg["straight_mm"]:
+                plan.problems.append(u"%s: %d не на осі труби %d" % (name, last, first))
+            plan.stretch(first, k, goal)
+            plan.join.append({"a": [last, inner], "b": [first, k], "how": u"connect", "name": name, "sample": None})
+            plan.rows.append(u"%s: труба %d іде прямо до %d, прибрати %d частин" % (name, first, last, len(chain) - 2))
+            continue
+        e = net.end(first, k)
+        turned = next((t for t in plan.turn if t["id"] == first), None)
+        start = {"id": first, "k": k, "size": e["size"], "p": _where(plan, first, k),
+                 "d": turned["to"] if turned and dist(e["d"], turned["from"]) < 1e-3 else e["d"]}
+        if net.curve(first) and "cut" in s:
+            start["p"] = list(s["cut"])
+            plan.stretch(first, k, s["cut"])
+        elif net.curve(first):
+            start["p"], start["pipe"] = next(plan.at(first, x["k"]) for x in net.ends(first) if x["k"] != k), True
+        corners = _snapped([list(p) for p in s["points"]], start, plan.at(last, inner), net.end(last, inner)["d"])
+        plan.rows.append(u"%s: нова труба від %d до %d, колін %d, прибрати %d частин" % (
+            name, first, last, len(corners), len(chain) - 2))
+        _route(plan, name, start, corners, (last, inner), last, cfg)
+    used = set(tuple(e) for j in plan.join for e in (j["a"], j["b"]) if e[0] != "new")
+    for a in sorted(net.el):
+        for b in sorted(set(t for _, t in net.next_to(a))):
+            if a > b or a in plan.delete or b in plan.delete or net.link(a, b) is None:
+                continue
+            ka, kb = net.link(a, b)
+            if (a, ka) in used or (b, kb) in used:
+                continue
+            gap = sub(sub(_where(plan, b, kb), _where(plan, a, ka)), sub(net.end(b, kb)["p"], net.end(a, ka)["p"]))
+            if length(gap) < 0.05:
+                continue
+            pipe, k, goal = (a, ka, _where(plan, b, kb)) if net.curve(a) else (b, kb, _where(plan, a, ka))
+            far = next((plan.at(pipe, e["k"]) for e in net.ends(pipe) if e["k"] != k), None) if net.curve(pipe) else None
+            if far is None or _aside(gap, net.end(pipe, k)["d"]) > cfg["straight_mm"]:
+                plan.problems.append(u"%d і %d розійдуться, а труби між ними немає" % (a, b))
+            elif dot(sub(goal, far), net.end(pipe, k)["d"]) < cfg["pipe_min_mm"]:
+                plan.problems.append(u"Для труби %d між сусідами немає місця" % pipe)
+            else:
+                plan.stretch(pipe, k, goal)
+
+
+def _aside(v, axis):
+    return length(sub(v, [dot(v, axis) * q for q in axis]))
+
+
+def _snapped(corners, start, goal, axis):
+    """The corners exactly on the axes of what they join (they are given in round mm)."""
+    for c, p, d in ((corners[0], start["p"], start["d"]), (corners[-1], goal, axis)):
+        for n in (0, 1, 2):
+            if abs(d[n]) < 0.5 and abs(c[n] - p[n]) <= BEND:
+                c[n] = p[n]
+    for a, b in zip(corners[::-1], corners[-2::-1]):
+        for n in (0, 1, 2):
+            if abs(a[n] - b[n]) <= BEND and not (b is corners[0] and abs(start["d"][n]) < 0.5):
+                b[n] = a[n]
+    return corners
+
+
 def links(net, plan):
     """Old joints between parts that stay: [(a, ka, b, kb, state)]: 0 nothing happens, 1 they come apart while the parts are
     moved and are joined again, 2 they come apart for good (a new way is drawn between them)."""
@@ -614,6 +714,7 @@ def build(corridor, row, proposal, elements, floor, cfg):
         _main(plan, main["number"], main, place, ways, proposal.get("ends", {}).get(key, {}), cfg)
     for change in proposal.get("ducts", []):
         _duct(plan, change, cfg)
+    _reroute(plan, proposal.get("reroute", []), cfg)
     twice = set(plan.delete) & (set(plan.by) | set(plan.line))
     if twice:
         plan.problems.append(u"Ті самі частини і рухаються, і видаляються: %s" % sorted(twice))

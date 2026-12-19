@@ -94,6 +94,9 @@ def start_ids(corridor, proposal):
         ids |= set(d["ids"]) | set(d["keep"])
     for ends in proposal.get("ends", {}).values():
         ids |= set(e["keep"] for e in ends.values())
+    for s in proposal.get("reroute", []):
+        ids |= set(s.get("ids", [])) | set(s[k] for k in ("id", "branch", "from") if k in s)
+        ids |= set([s["to"]]) if s["do"] in ("straight", "way") else set()
     return ids
 
 
@@ -139,7 +142,15 @@ def plan_clashes(doc, net, plan, place, choices, cfg):
     for link in gc.loaded_links(doc):
         if gc.id_int(link.Id) in [choices.get("arch_link")] + list(choices["slab_links"]):
             places.append((link.GetLinkDocument(), link.GetTotalTransform().Inverse, link.GetLinkDocument().Title + u": "))
-    rows, walls = set(), set()
+    rows, walls, old = set(), set(), {}
+
+    def as_now(i, e, back):
+        """This part goes into e already today."""
+        if not isinstance(i, int):
+            return False
+        if i not in old:
+            old[i] = gc.element_solids(doc.GetElement(gc.make_id(i)))
+        return any(layout_data._common(e, s if back is None else DB.SolidUtils.CreateTransformed(s, back)) for s in old[i])
     for x in build_plan.bodies(net, plan):
         if build_plan.dist(x["a"], x["b"]) < 2:
             continue
@@ -156,6 +167,8 @@ def plan_clashes(doc, net, plan, place, choices, cfg):
                         layout_data._is_marker(where, e)) or not layout_data._common(e, solid):
                     continue
                 wall = back is not None and gc.id_int(e.Category.Id) == int(DB.BuiltInCategory.OST_Walls)
+                if not wall and as_now(x["key"], e, back):
+                    continue
                 (walls if wall else rows).add(u"%s × %s%s [%d] (%.1f м)" % (x["name"], title, e.Category.Name, number, x["a"][0] / 1000.0))
     return sorted(rows), sorted(walls)
 
@@ -261,7 +274,7 @@ class Builder(object):
         doc.Regenerate()
         for t in plan["turn"]:
             centre = self.place.model(t["at"])
-            one, two, axis = [self.place.direction(v).Normalize() for v in (t["from"], t["to"], [1.0, 0.0, 0.0])]
+            one, two, axis = [self.place.direction(v).Normalize() for v in (t["from"], t["to"], t.get("axis", [1.0, 0.0, 0.0]))]
             DB.ElementTransformUtils.RotateElement(doc, gc.make_id(t["id"]), DB.Line.CreateUnbound(centre, axis),
                                                    one.AngleOnPlaneTo(two, axis))
         for i, ends in plan["line"].items():
@@ -533,7 +546,7 @@ class Builder(object):
             return set(t for c in join_ends._ends(e) for t in _partners(c)) if e is not None and \
                 gc._connector_manager(e) is not None and (i in self.net.el or i in made) else []
         made = set(gc.id_int(i) for i in self.new + [f for f, _ in self.fittings])
-        tees = [t["id"] for t in self.plan["turn"]]
+        tees = self.plan.get("roots") or [t["id"] for t in self.plan["turn"]]
         before = reached(tees, lambda i: [t for _, t in self.net.next_to(i)])
         lost = before - set(self.plan["delete"]) - reached(tees, now)
         return [u"%d відрізано від головної труби" % i for i in sorted(lost)]
@@ -583,8 +596,9 @@ class Builder(object):
         return result
 
 
-def run(doc, net, plan, place, cfg, trial, progress=None, choices=None):
-    """{"problems", "clashes", "types", "made": count of new parts, "kept": the model was changed}. choices: the links."""
+def run(doc, net, plan, place, cfg, trial, progress=None, choices=None, look=None):
+    """{"problems", "clashes", "types", "made": count of new parts, "kept": the model was changed}. choices: the links.
+    look(builder): called when all is built, before it is kept or rolled back; its answer is in "seen"."""
     builder = Builder(doc, net, plan, place, cfg)
     builder.links_to_check = [l for l in gc.loaded_links(doc) if choices and
                               gc.id_int(l.Id) in [choices.get("arch_link")] + list(choices["slab_links"])]
@@ -602,6 +616,8 @@ def run(doc, net, plan, place, cfg, trial, progress=None, choices=None):
             result["lined"] = builder.lined_count
             result["clashes"] = builder.real_clashes(known)
             result["types"], result["made"] = builder.other_types, len(builder.new) + len(builder.fittings)
+            if look is not None:
+                result["seen"] = look(builder)
         if trial or result["problems"] or result["clashes"]:
             group.RollBack()
         else:

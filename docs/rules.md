@@ -163,7 +163,7 @@ with it.
 - **Who does what:** the Revit script collects and structures the data, Claude analyses them and finds the variants, the script
   checks them, the user chooses. Remodelling by the script comes later. Saving tokens: later, together.
 - Goal: the tool remodels by itself later, maybe with a choice of variants. Now: a proposal that is easy to test. **Simplicity first.**
-- **Straight mains** (user, 2026-12-19; not in tool yet): as simple as possible. First try to keep a main on one straight line, and
+- **Straight mains** (user, 2026-12-19; *Apply Layout* builds them from a proposal, finding them is still by hand): as simple as possible. First try to keep a main on one straight line, and
   even at one height, also through the corridor's end wall. Do not bring it back to its old place inside the corridor.
 - **The smaller pipe gives way** (user, 2026-12-19; not in tool yet): the smaller pipe is always the first one to change. When two pipes
   at one height cross, the smaller one gets the bypass, the bigger one stays straight.
