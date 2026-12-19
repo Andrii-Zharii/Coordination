@@ -184,6 +184,12 @@ with it.
 - Order of the systems: none is fixed, everything may give way; what counts is the simplest, most effective result that is easy to hang
   (user, 2026-12-19). There are no future networks to leave room for. The second water main of L09 stays at 63 mm.
 - Open joints and wrong worksets should be put right too; tags and dimensions come later (user, 2026-12-19).
+- **Network as points and lines** (user, 2026-12-19; not in tool yet): a point stands where something changes (size, direction, fork), lines
+  join the points. **Red points** must be served whatever the way between them: where a network comes in and goes out, every sprinkler head,
+  devices and risers of cold water. A sprinkler line may also just end. Red points of ducts: to be discussed. Between red points any variant
+  is allowed.
+- **From room to room** (user, 2026-12-19; not in tool yet): a network is cut in thought at the border of two rooms and coordinated room by
+  room. The cut is remembered, in the next room both sides are joined again; always look first whether they can stay at one height.
 - A duct may change its size (same area, at most 1:3), but moving a pipe or going round with it comes first.
 - Clearances count the insulation. Parallel services: 50 mm is enough. Crossing ones may touch when there is no other way.
 - Ducts have the first right to the space under the slab. Trays need 200 mm free above them (the electricians lay the cables).
