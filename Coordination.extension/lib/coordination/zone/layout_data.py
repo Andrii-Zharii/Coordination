@@ -25,6 +25,7 @@ FIXTURES = (DB.BuiltInCategory.OST_LightingFixtures, DB.BuiltInCategory.OST_Ligh
             DB.BuiltInCategory.OST_DataDevices, DB.BuiltInCategory.OST_SecurityDevices,
             DB.BuiltInCategory.OST_NurseCallDevices, DB.BuiltInCategory.OST_SpecialityEquipment)
 STRUCTURE = (DB.BuiltInCategory.OST_Floors, DB.BuiltInCategory.OST_StructuralFraming)
+SLICE = 5.0   # mm
 
 
 def _mm(value):
@@ -88,11 +89,12 @@ def _body(model, part, frame):
 
 
 def _slices(item, frame):
-    """Boxes of the pieces (about 50 mm) of an inclined segment: its whole box would be much bigger than it. None for
-    a horizontal, vertical or any other element."""
+    """Boxes of the pieces (about SLICE mm) of an inclined segment: its whole box would be much bigger than it. None for
+    a horizontal, vertical or any other element. A box reaches up to SLICE mm further down than the real body at 45 degrees:
+    with 50 mm two ducts that passed 5 - 10 mm from a tray were taken for clashes (L09, 2026-12-19)."""
     if not isinstance(item, runs.Segment) or item.horizontal or item.dir is None:
         return None
-    count = max(1, int(_mm(item.plan_length) / 50))
+    count = max(1, int(_mm(item.plan_length) / SLICE))
     if count == 1:
         return None
     run, rise = item.plan_length, abs(item.p1[2] - item.p0[2])

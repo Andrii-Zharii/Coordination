@@ -95,7 +95,7 @@ def start_ids(corridor, proposal):
     for ends in proposal.get("ends", {}).values():
         ids |= set(e["keep"] for e in ends.values())
     for s in proposal.get("reroute", []):
-        ids |= set(s.get("ids", [])) | set(s[k] for k in ("id", "branch", "from") if k in s)
+        ids |= set(s.get("ids", [])) | set(s.get("samples", [])) | set(s[k] for k in ("id", "branch", "from") if k in s)
         ids |= set([s["to"]]) if s["do"] in ("straight", "way") else set()
     return ids
 
@@ -205,6 +205,19 @@ def _set_end(element, old, new):
         element.Location.Curve = DB.Line.CreateBound(p, new)
 
 
+def line_like_host(doc, host, kind, thick):
+    """Inner lining on the workset of its duct. Revit puts it on the active workset and it can not be changed later, so
+    that one is switched for a moment."""
+    table = doc.GetWorksetTable()
+    active, wanted = table.GetActiveWorksetId(), doc.GetElement(host).WorksetId
+    table.SetActiveWorksetId(wanted)
+    try:
+        made = DuctLining.Create(doc, host, kind, thick)
+    finally:
+        table.SetActiveWorksetId(active)
+    return made
+
+
 class Builder(object):
     def __init__(self, doc, net, plan, place, cfg):
         self.doc, self.net, self.plan, self.place, self.cfg = doc, net, plan, place, cfg
@@ -247,10 +260,13 @@ class Builder(object):
         def action():
             for made, (kind, thick) in work:
                 if not DB.InsulationLiningBase.GetLiningIds(self.doc, made).Count:
-                    DuctLining.Create(self.doc, made, kind, thick)      # its workset follows the duct
+                    line_like_host(self.doc, made, kind, thick)
         why = _step(self.doc, action) if work else None
         bad = [u"Нова частина %d без внутрішньої ізоляції" % gc.id_int(m) for m, _ in work
                if not DB.InsulationLiningBase.GetLiningIds(self.doc, m).Count]
+        bad += [u"Внутрішня ізоляція частини %d на іншому воркcеті" % gc.id_int(m) for m, _ in work
+                if any(self.doc.GetElement(k).WorksetId != self.doc.GetElement(m).WorksetId
+                       for k in DB.InsulationLiningBase.GetLiningIds(self.doc, m))]
         self.lined_count = len(work) - len(bad)
         return ([u"Внутрішня ізоляція: %s" % why] if why else []) + bad
 

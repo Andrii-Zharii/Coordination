@@ -173,7 +173,7 @@ with it.
   once, still in the corridor before the wall, to the height of its riser or above the crossing pipes; behind the wall everything is flat.
   The big pipes (water 75, sprinkler 76) go up together and the two gas pipes stay at one height to their drops; the valve set at the
   sprinkler riser is not touched; a 25 branch goes over the water.
-- **Unification comes first** (user, 2026-12-19: «головне уніфікація»; not in tool yet): typical places are changed all in the same way or not
+- **Unification comes first** (user, 2026-12-19: «головне уніфікація»; in tool for crossing ducts: the check of a proposal): typical places are changed all in the same way or not
   at all. Never change 2 of 5 typical branches, even when only those 2 are in the way. (L09: 2 of 5 Fresh Air dips were made 25x10: a mistake.)
 - **The picture as a whole** (user, 2026-12-19): a whole pipe, also the bigger one, may go up when that avoids the clash, above all when it
   changes its height near by anyway. Pipes raised together get one height, 200 mm of distance is the aim. So "the smaller pipe gives way" is

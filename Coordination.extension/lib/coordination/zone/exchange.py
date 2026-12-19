@@ -218,6 +218,23 @@ def placed(corridor, faces, mains, cfg):
     return {"segments": layout.segments_of(parts, solved, cfg), "one_lane": True}
 
 
+def typical_ducts(corridor, changes):
+    """Unification (the user's main rule): duct branches of one main, one size and one side are typical; all of them get a
+    new size, or none. Returns the rows of the check."""
+    twins = {}
+    for m in corridor["mains"]:
+        for b in m["branches"]:
+            twins.setdefault((m["number"], b["label"], b["side"]), []).append(b)
+    changed, rows = set(i for c in changes for i in c["ids"]), []
+    for (_, label, side), branches in sorted(twins.items()):
+        done = [b for b in branches if changed & set(b["ids"])]
+        if side and done and len(done) < len(branches):
+            rows.append(u"%s: змінено лише %d з %d типових (%s м), без змін: %s м" % (
+                label, len(done), len(branches), u", ".join(u"%.1f" % (b["s"] / 1000.0) for b in done),
+                u", ".join(u"%.1f" % (b["s"] / 1000.0) for b in branches if b not in done)))
+    return rows
+
+
 def check(data, proposal, cfg, doc=None):
     """The report (see layout_report.py) of a proposal: {"corridors": [...]}. doc: also against the real bodies."""
     chosen = [u"%d" % i for i in data["choices"]["slab_links"]]
@@ -236,6 +253,10 @@ def check(data, proposal, cfg, doc=None):
                                  layout_, branches)
     row["reason"] = proposal.get("reason", u"")
     row["flat"] = dict((u"%d" % i, d["what"]) for d in proposal.get("ducts", []) for i in d["ids"])
+    if proposal.get("ducts"):
+        rows = typical_ducts(corridor, proposal["ducts"])
+        row["checks"].append({"title": u"Типові відводи повітропроводів змінено однаково", "ok": not rows, "rows": rows,
+                              "text": u"%d" % len(rows) if rows else u"усі або жодного"})
     if doc is not None:
         from coordination.zone import layout_data
         row["checks"].append(layout_data.model_clashes(doc, row, data["choices"], cfg))

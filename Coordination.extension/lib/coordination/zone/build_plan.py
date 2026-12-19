@@ -492,6 +492,7 @@ def _reroute(plan, steps, cfg):
       {"do": "straight", "from": pipe, "to": part}   the pipe goes straight on to the part, what was between is deleted
       {"do": "way", "from": part, "points", "to": pipe, "cut": point}   new pipes through the corners to the old pipe; what was
                                                      between is deleted; cut: where a pipe ends and the smaller size begins
+    "samples" of a step: ids of a typical branch near by, when the changed one has no fittings of the wanted size to copy.
     Then every pipe between parts that moved differently gets the length it needs (only along its own axis)."""
     net = plan.net
     for s in steps:
