@@ -1,0 +1,4 @@
+title: Apply Layout
+tooltip: "Builds a proposal for a corridor (made by Claude from Corridor Data) in the model.\nThree ways: only the list of changes; a trial run that is rolled back; apply after you confirm the list (one Undo).\nMoves the mains with their tees, draws the branches again to the same points (valves and wall pipes stay), reshapes crossing ducts.\nBefore: rules and clashes are checked again. After: the model is read and compared with the plan; if anything fails, all is rolled back.\nWorksets with the DC suffix are not touched."
+author: Coordination
+context: doc-project

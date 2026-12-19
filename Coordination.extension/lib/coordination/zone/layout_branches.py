@@ -175,15 +175,19 @@ def route(b, around, placed, cfg):
     moved along the branch, towards the main, only when there is no way with the valve where it is."""
     points, why = _route(b, around, placed, cfg)
     if points is None and b["entry"] and any(p["kind"] == u"accessory" for p in b["parts"]):
-        back = -1 if b["target"]["y"] > b["place"]["y"] else 1
         for step in cfg["valve_steps_mm"]:
-            parts = [dict(p, y0=p["y0"] + back * step, y1=p["y1"] + back * step) if p["kind"] == u"accessory" else p
-                     for p in b["parts"]]
-            moved = dict(b, parts=parts, valve=step)
+            moved = _valve_moved(b, step)
             points, _ = _route(moved, around, placed, cfg)
             if points is not None:
                 return moved, points, None
     return b, points, why
+
+
+def _valve_moved(b, step):
+    """The branch with its valve closer to the main."""
+    back = -1 if b["target"]["y"] > b["place"]["y"] else 1
+    return dict(b, valve=step, parts=[dict(p, y0=p["y0"] + back * step, y1=p["y1"] + back * step)
+                                      if p["kind"] == u"accessory" else p for p in b["parts"]])
 
 
 def _route(b, around, placed, cfg):
@@ -247,8 +251,9 @@ def _cheapest(b, tries, others, cfg):
     return best[1], None
 
 
-def build(corridor, proposal, cfg, given=None):
-    """given: {branch number: [(s, y, z), ...]} ways that are decided already, the others go round them.
+def build(corridor, proposal, cfg, given=None, valves=None):
+    """given: {branch number: [(s, y, z), ...]} ways that are decided already, the others go round them;
+    valves: {branch number: mm} how far the valve of such a branch moves towards the main.
     {"ways": [...], "lost": [...], "fixed": bodies of the branches that stay}."""
     moving, fixed = jobs(corridor, proposal)
     lost = [(b, u"не знайдено точку, де він закінчується") for b in moving if b["target"] is None]
@@ -256,7 +261,9 @@ def build(corridor, proposal, cfg, given=None):
     unknown = set(given) - set(b["number"] for b in moving if b["target"])
     if unknown:
         raise ValueError(u"No such branch of a moved pipe: %s" % sorted(unknown))
-    decided = [(b, given[b["number"]]) for b in moving if b["number"] in given]
+    valves = valves or {}
+    decided = [(_valve_moved(b, valves[b["number"]]) if b["number"] in valves else b, given[b["number"]])
+               for b in moving if b["number"] in given]
     todo = sorted([b for b in moving if b["target"] and b["number"] not in given], key=lambda b: (-b["d"], b["target"]["s"], b["number"]))
     around = dict((b["number"], _around(b, proposal, corridor, fixed, cfg)) for b in todo)
     best = None

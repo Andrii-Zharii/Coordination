@@ -10,8 +10,13 @@ A proposal (heights over the ceiling, y from the wall 0, the numbers of the expo
     {"title": "...", "reason": "...",
      "mains": {"5": {"y": axis, "z": bottom}}             also "w", "h" (a duct), or a list of these with "s0", "s1"
      "ducts": [{"ids": [...], "what": "in words", "boxes": [[s0, s1, y0, y1, z0, z1], ...]}]   pieces of crossing ducts
-                                                          that go, and the new ones in their place
-     "branches": {"17": [[s, y, z], ...]}}                the axis of a branch; the others get the simplest free way
+                                                          that go, and the new ones in their place; or, to be built by
+                                                          Apply Layout: "size": [w, h], "s", "path": [[y, z], ...] (axis),
+                                                          "keep": [left, right] (the old ducts at both ends)
+     "ends": {"5": {"start" / "end": {"keep": id of the old pipe, "points": [[s, y, z], ...]}}}   the way of a main from
+                                                          its last tee back to its old place, for Apply Layout
+     "branches": {"17": [[s, y, z], ...]}                 the axis of a branch; the others get the simplest free way
+     "valves": {"32": 50}}                                the valve of such a branch goes this much towards the main
 No Revit here, except in collect() and the last step of check().
 """
 import io
@@ -160,6 +165,20 @@ def summary(title, short):
 
 # ---------------------------------------------------------------- a proposal
 
+def duct_boxes(change):
+    """Boxes of a duct given by its axis: {"s", "path": [[y, z], ...], "size": [w, h]}; a slanted leg in pieces of 10 mm."""
+    w, h = [v / 2.0 for v in change["size"]]
+    s, result = change["s"], []
+    for (y0, z0), (y1, z1) in zip(change["path"], change["path"][1:]):
+        count = 1 if z0 == z1 else max(1, int(abs(y1 - y0) / 10))
+        thick = h * ((y1 - y0) ** 2 + (z1 - z0) ** 2) ** 0.5 / abs(y1 - y0)     # half the height measured straight up
+        for n in range(count):
+            a, b = float(n) / count, float(n + 1) / count
+            za, zb = z0 + a * (z1 - z0), z0 + b * (z1 - z0)
+            result.append([s - w, s + w, y0 + a * (y1 - y0), y0 + b * (y1 - y0), min(za, zb) - thick, max(za, zb) + thick])
+    return result
+
+
 def apply_ducts(corridor, changes):
     """The corridor with the new pieces of crossing ducts in place of the old ones."""
     old = dict((o["id"], o) for o in corridor["obstacles"] if o["kind"] == u"duct_branch")
@@ -170,7 +189,7 @@ def apply_ducts(corridor, changes):
             raise ValueError(u"Not a crossing duct of this corridor: %s" % unknown)
         gone |= set(c["ids"])
         first = old[c["ids"][0]]
-        for s0, s1, y0, y1, z0, z1 in c["boxes"]:
+        for s0, s1, y0, y1, z0, z1 in c.get("boxes") or duct_boxes(c):
             new.append({"id": first["id"], "owner": first["owner"], "label": first["label"], "kind": u"duct_branch",
                         "s0": float(s0), "s1": float(s1), "y0": float(y0), "y1": float(y1), "z0": floor + z0, "z1": floor + z1,
                         "flat": True})
@@ -211,7 +230,8 @@ def check(data, proposal, cfg, doc=None):
     floor = floor_of(corridor)
     given = dict((int(k), [(p[0], p[1], p[2] + floor) for p in points])
                  for k, points in proposal.get("branches", {}).items())
-    branches = layout_branches.build(changed, layout_, cfg, given)
+    branches = layout_branches.build(changed, layout_, cfg, given,
+                                     dict((int(k), v) for k, v in proposal.get("valves", {}).items()))
     row = layout_report.describe(changed, faces, chosen, cfg, u"%s — %s" % (corridor["title"], proposal["title"]),
                                  layout_, branches)
     row["reason"] = proposal.get("reason", u"")
