@@ -174,6 +174,14 @@ def _same_workset(doc, fitting, pipe):
         fitting.get_Parameter(DB.BuiltInParameter.ELEM_PARTITION_PARAM).Set(pipe.WorksetId.IntegerValue)
 
 
+def same_text(new, old, names):
+    """The new part gets the description of the old one: the named text parameters that are filled there."""
+    for name in names:
+        source, target = old.LookupParameter(name), new.LookupParameter(name)
+        if source is not None and target is not None and not target.IsReadOnly and source.AsString():
+            target.Set(source.AsString())
+
+
 def _ways(a, b):
     if not _same_size(a, b):
         return [_transition]

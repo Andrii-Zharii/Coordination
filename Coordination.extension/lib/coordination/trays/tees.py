@@ -15,6 +15,8 @@ import math
 import itertools
 from pyrevit.api import DB
 from System.Collections.Generic import List
+from coordination import config
+from coordination.pipes import join_ends
 
 MM = 1 / 304.8
 CM = 1 / 30.48
@@ -630,6 +632,18 @@ def _to_workset(doc, ids):
             p.Set(ws[0].Id.IntegerValue)
 
 
+def _describe(doc, ids):
+    """New tees and bends get the Service Type and Comments of the tray they are joined to."""
+    names = config.load()["zone_layout"]["same_text"]
+    for i in ids:
+        e = doc.GetElement(i)
+        if not isinstance(e, DB.FamilyInstance):
+            continue
+        trays = [r.Owner for c in join_ends._ends(e) for r in c.AllRefs if isinstance(r.Owner, DB.MEPCurve)]
+        if trays:
+            join_ends.same_text(e, trays[0], names)
+
+
 def _heal(doc, ids):
     """Pull segment ends onto fitting connectors that a shrunk bend left apart."""
     for i in ids:
@@ -690,6 +704,7 @@ def build(doc, ms, pl):
         _step(doc, "tee " + m["name"].split()[0], tee, created)
     _step(doc, "workset", lambda a: (_to_workset(doc, created), []), created)
     _step(doc, "heal gaps", lambda a: (_heal(doc, created), []), created)
+    _step(doc, "descriptions", lambda a: (_describe(doc, created), []), created)
     return created
 
 

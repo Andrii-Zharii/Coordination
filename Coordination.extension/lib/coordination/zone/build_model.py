@@ -319,6 +319,7 @@ class Builder(object):
             made.get_Parameter(P.RBS_CURVE_WIDTH_PARAM).Set(gc.to_ft(d["size"][0]))
             made.get_Parameter(P.RBS_CURVE_HEIGHT_PARAM).Set(gc.to_ft(d["size"][1]))
         join_ends._same_workset(self.doc, made, like)
+        join_ends.same_text(made, like, self.cfg["same_text"])
         return made.Id
 
     # 2 -----------------------------------------------------------------------

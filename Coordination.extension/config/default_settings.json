@@ -301,6 +301,8 @@
     "duct_room_mm": 600,
     "stub_mm": 400,
     "net_hops": 6,
+    "same_text": ["Service Type", "Comments"],
+    "_same_text": "Text parameters a new part gets from the part it replaces or is joined to (Apply Layout, Split Tee).",
     "moved_mm": 1,
     "_apply": "Apply Layout. pipe_min_mm: the shortest straight pipe between two fittings (Revit allows no less than 2.54); duct_transition_mm, duct_transition_param: the length of a duct transition and the parameter of its family that holds it; duct_room_mm: both ducts are this much longer while the transition is made; stub_mm: the temporary pipes a fitting is made between when the real ones are too short; net_hops: how many connected parts beyond the corridor are read; moved_mm: what stays may not move more; straight_mm: a pipe that goes straight on may miss its goal by no more across.",
     "variant_gain": 8,

@@ -205,6 +205,8 @@ with it.
 - **Ducts may move** sideways. Their **size changes only when it is the only way and it makes things much better**, with the same throughput
   (user, 2026-12-20; not in tool yet).
 - **Trays at a T junction** pass each other at different heights; a detour is allowed when there is no simpler way (user, 2026-12-20; not in tool yet).
+- **Same description** (user, 2026-12-20; in tool: *Apply Layout*, *Split Tee*): a new part gets the Service Type and Comments of the part it
+  replaces, so the description stays as it was.
 - **Pipes under pressure** (water, gas, sprinkler) go straight first of all: no steps and no turns wherever it is possible (user, 2026-12-20).
 - Slab and beams come from the links the user chooses. The architect's and the structural slab may differ a little
   (L09 Nesher: 70 mm); the tool says so when a link that was not chosen has a lower slab.
