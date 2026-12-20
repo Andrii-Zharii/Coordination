@@ -197,6 +197,9 @@ with it.
 - A duct may change its size (same area, at most 1:3), but moving a pipe or going round with it comes first.
 - Clearances count the insulation. Parallel services: 50 mm is enough. Crossing ones may touch when there is no other way.
 - Ducts have the first right to the space under the slab. Trays need 200 mm free above them (the electricians lay the cables).
+- **Order in the section** (user, 2026-12-20; not in tool yet): ducts at the very top. Trays better in the upper half of the space between
+  ceiling and slab, with at least 150 mm (better 200) free under them for the hangers and at least 200 mm above them.
+- **Pipes under pressure** (water, gas, sprinkler) go straight first of all: no steps and no turns wherever it is possible (user, 2026-12-20).
 - Slab and beams come from the links the user chooses. The architect's and the structural slab may differ a little
   (L09 Nesher: 70 mm); the tool says so when a link that was not chosen has a lower slab.
 - Devices and risers are fixed points: the pipe must reach them in the end.
