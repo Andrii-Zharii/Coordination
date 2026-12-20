@@ -213,7 +213,9 @@ with it.
   - A duct that crosses a room at the height of the pipes is raised when there is room for it.
   - Water heater: in the family the cold inlet and the hot outlet are on one side, in reality they are on different sides.
     The open ends and the clashes there are ignored, the pipes are not joined to it.
-  - Sprinkler or its head against a light fixture: not a clash to solve, ignored.
+  - Light fixture against anything (sprinkler, AC unit, duct, grille): not a clash to solve, ignored.
+  - A pipe of a room is not led through another room. When it cannot pass the service space of the AC unit inside its own room,
+    it stays as it is.
   - An inline valve is mounted with its handle down, so it may be turned freely when that removes a clash.
 - **Pipes under pressure** (water, gas, sprinkler) go straight first of all: no steps and no turns wherever it is possible (user, 2026-12-20).
 - Slab and beams come from the links the user chooses. The architect's and the structural slab may differ a little
