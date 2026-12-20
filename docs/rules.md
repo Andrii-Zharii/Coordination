@@ -204,6 +204,7 @@ with it.
   ceiling and slab, with at least 150 mm (better 200) free under them for the hangers and at least 200 mm above them.
 - **Ducts may move** sideways. Their **size changes only when it is the only way and it makes things much better**, with the same throughput
   (user, 2026-12-20; not in tool yet).
+- **Trays at a T junction** pass each other at different heights; a detour is allowed when there is no simpler way (user, 2026-12-20; not in tool yet).
 - **Pipes under pressure** (water, gas, sprinkler) go straight first of all: no steps and no turns wherever it is possible (user, 2026-12-20).
 - Slab and beams come from the links the user chooses. The architect's and the structural slab may differ a little
   (L09 Nesher: 70 mm); the tool says so when a link that was not chosen has a lower slab.
