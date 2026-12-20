@@ -161,7 +161,8 @@ with it.
 - **Open ends:** whatever lies close and is not connected must be connected (user, 2026-12-19; in tool: *Join Open Ends*).
   The cuts at worksets with the DC suffix are made on purpose: never join them (user, 2026-12-19).
 - **Height at a DC cut:** the height of gas and of sprinkler at the cut beside a DC workset may be changed (user, 2026-12-20).
-  Other networks: ask. To ask too: does the DC side move along, or may the two ends stand at different heights.
+  Other networks: ask. For now the pipe on the DC side stays as it is, the two ends may stand at different heights
+  (user, 2026-12-20: "for now so", understood as this option; to confirm).
 - **Is a point fixed?** Such questions will come up often: ask the user, do not decide by yourself (user, 2026-12-20).
 - **Who does what:** the Revit script collects and structures the data, Claude analyses them and finds the variants, the script
   checks them, the user chooses. Remodelling by the script comes later. Saving tokens: later, together.
