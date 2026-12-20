@@ -207,6 +207,12 @@ with it.
 - **Trays at a T junction** pass each other at different heights; a detour is allowed when there is no simpler way (user, 2026-12-20; not in tool yet).
 - **Same description** (user, 2026-12-20; in tool: *Apply Layout*, *Split Tee*): a new part gets the Service Type and Comments of the part it
   replaces, so the description stays as it was.
+- **Rooms** (user, 2026-12-20; not in tool yet):
+  - Pipes better stay out of the service space of an indoor AC unit (PEFY), not only out of the unit.
+  - The condensate drain of the AC units may move; its slope and its start point stay.
+  - A duct that crosses a room at the height of the pipes is raised when there is room for it.
+  - Water heater: in the family the cold inlet and the hot outlet are on one side, in reality they are on different sides.
+    The open ends and the clashes there are ignored, the pipes are not joined to it.
 - **Pipes under pressure** (water, gas, sprinkler) go straight first of all: no steps and no turns wherever it is possible (user, 2026-12-20).
 - Slab and beams come from the links the user chooses. The architect's and the structural slab may differ a little
   (L09 Nesher: 70 mm); the tool says so when a link that was not chosen has a lower slab.
