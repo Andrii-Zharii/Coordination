@@ -356,6 +356,23 @@ def _is_marker(doc, element):
     return gc._workset_name(doc, element) == u"Clash"
 
 
+def _arms(zones, cfg):
+    """A corridor that turns or forks is read arm by arm: along and across mean something only in a straight piece."""
+    result = []
+    for zone in zones:
+        pieces = g.arms(zone.polygon, gc.to_ft(cfg["corridor_max_width_mm"]), cfg["arm_min_ratio"], cfg["arm_new_share"]) \
+            if zone.kind == zoning.CORRIDOR else [zone.polygon]
+        if len(pieces) == 1 and pieces[0] is zone.polygon:
+            result.append(zone)
+            continue
+        for n, polygon in enumerate(pieces):
+            arm = zoning.Zone(u"%s#%d" % (zone.key, n + 1), zone.source, u"%s, рукав %d" % (zone.name, n + 1), zone.number,
+                              zone.level, polygon, zone.z_lo, zone.z_hi, zone.element_id)
+            arm.kind = zone.kind
+            result.append(arm)
+    return result
+
+
 def read(doc, choices, progress=None):
     """choices: as for Check Zone Rules (box, arch_link, networks) + slab_links. Returns a list, one per corridor."""
     cfg = report.settings()
@@ -372,6 +389,7 @@ def read(doc, choices, progress=None):
     step(u"Зони, головні й відводи", 2)
     zones, ceilings, _ = report._zones(doc, link, area, choices, cfg)
     zoning.classify(zones, lambda z: runs.long_runs(z, all_runs, cfg), zoning.load_overrides(doc.Title), cfg)
+    zones = _arms(zones, cfg)
     mains = runs.assign_mains([z for z in zones if z.kind == zoning.CORRIDOR], all_runs, cfg)
     found = runs.find_branches(model, mains, zones, cfg, report.rooms_around(link, area, cfg))
     step(u"Плита, балки, стеля", 3)

@@ -237,3 +237,52 @@ def segments_distance(p1, q1, p2, q2):
 def overlap(a0, a1, b0, b1):
     """Length of the common part of the intervals a0-a1 and b0-b1 (ends in any order)."""
     return max(0.0, min(max(a0, a1), max(b0, b1)) - max(min(a0, a1), min(b0, b1)))
+
+
+def arms(polygon, max_width, min_ratio, new_share):
+    """The straight arms of a corridor that turns or forks (L, T, ...): rectangles along or across its longest wall, the
+    longest first; they overlap where they meet. min_ratio: length to width of an arm; new_share: the part of an arm that
+    the longer ones do not cover yet. A corridor that is one straight piece stays as it is."""
+    u = longest_direction(polygon)
+    points = [local(p, (0.0, 0.0), u) for p in polygon]
+    xs, ys = _steps(p[0] for p in points), _steps(p[1] for p in points)
+    if min(xs[-1] - xs[0], ys[-1] - ys[0]) <= max_width:
+        return [polygon]
+    nx, ny = len(xs) - 1, len(ys) - 1
+
+    def free(i, j):      # a cell is in the corridor with its middle and, for slanted walls, close to its corners
+        a, b, c, d = xs[i], xs[i + 1], ys[j], ys[j + 1]
+        return all(contains(points, (a + (b - a) * k, c + (d - c) * m)) for k in (0.02, 0.5, 0.98) for m in (0.02, 0.5, 0.98))
+
+    cells = set((i, j) for i in range(nx) for j in range(ny) if free(i, j))
+    found = []
+    for i0 in range(nx):
+        for i1 in range(i0, nx):
+            rows = [all((i, j) in cells for i in range(i0, i1 + 1)) for j in range(ny)]
+            j0 = None
+            for j in range(ny + 1):
+                if j < ny and rows[j]:
+                    j0 = j if j0 is None else j0
+                elif j0 is not None:
+                    a, b = xs[i1 + 1] - xs[i0], ys[j] - ys[j0]
+                    if min(a, b) <= max_width and max(a, b) >= min_ratio * min(a, b):
+                        found.append((max(a, b) * min(a, b), i0, i1, j0, j - 1))
+                    j0 = None
+    result, covered = [], set()
+    for _, i0, i1, j0, j1 in sorted(found, reverse=True):
+        mine = [(i, j) for i in range(i0, i1 + 1) for j in range(j0, j1 + 1)]
+        size = dict(((i, j), (xs[i + 1] - xs[i]) * (ys[j + 1] - ys[j])) for i, j in mine)
+        if sum(size[c] for c in mine if c not in covered) >= new_share * sum(size.values()):
+            covered.update(mine)
+            corners = [(xs[i0], ys[j0]), (xs[i1 + 1], ys[j0]), (xs[i1 + 1], ys[j1 + 1]), (xs[i0], ys[j1 + 1])]
+            result.append([(x * u[0] - y * u[1], x * u[1] + y * u[0]) for x, y in corners])
+    return result or [polygon]
+
+
+def _steps(values):
+    """The different values from low to high (closer than 1 mm is the same)."""
+    result = []
+    for v in sorted(values):
+        if not result or v - result[-1] > 0.0033:
+            result.append(v)
+    return result

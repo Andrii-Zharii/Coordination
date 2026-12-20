@@ -9,7 +9,7 @@ Works on the data of Corridor Data (layout_data.read), no Revit here. All number
 Not seen: branches of other networks, fittings at the main."""
 from coordination.zone import layout
 
-SIDES = {0: u"до голівок", -1: u"до стіни 0", 1: u"до другої стіни"}
+SIDES = {0: u"вниз або до голівок", -1: u"до стіни 0", 1: u"до другої стіни"}
 
 
 def free(lo, hi, taken):
