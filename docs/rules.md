@@ -163,6 +163,9 @@ with it.
 - **Height at a DC cut:** the height of gas and of sprinkler at the cut beside a DC workset may be changed (user, 2026-12-20).
   Other networks: ask. For now the pipe on the DC side stays as it is, the two ends may stand at different heights
   (user, 2026-12-20: "for now so", understood as this option; to confirm).
+- **Water into a room** (user, 2026-12-20; not in tool yet): its height at the room wall may be changed too. In the room it is joined to
+  a device (tap, toilet, shower, heater), so for now the connection stays and the change of height is made in the room itself.
+  Every such place goes to the list "Solve in the rooms" in `progress.md` and is solved when the rooms are coordinated.
 - **Is a point fixed?** Such questions will come up often: ask the user, do not decide by yourself (user, 2026-12-20).
 - **Who does what:** the Revit script collects and structures the data, Claude analyses them and finds the variants, the script
   checks them, the user chooses. Remodelling by the script comes later. Saving tokens: later, together.
