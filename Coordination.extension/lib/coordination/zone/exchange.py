@@ -3,6 +3,7 @@
 cases/<model>/zone-export:
     <date>.json        what Claude reads: short, whole mm, one line per element
     <date>.md          the same in a few lines, for people
+    <date>.heights.html   the common heights of the branches of every pipe (zone/heights.py), for people
     <date>.data.json   everything that was read, only for the check
     <date>.<name>.proposal.json   what Claude decided; check() measures it and writes a report like zone/layout_report.py
 
@@ -25,7 +26,7 @@ import os
 from datetime import datetime
 
 from coordination.inventory import CASES_DIR, gc_safe
-from coordination.zone import layout, layout_branches, layout_report
+from coordination.zone import heights, layout, layout_branches, layout_report
 
 RULES = ("ceiling_gap_mm", "ceiling_gap_min_mm", "side_gap_min_mm", "side_tolerance_mm", "tray_access_mm", "tray_wall_mm",
          "pair_distance_mm", "above_tray_parallel_mm", "above_tray_parallel_min_mm", "below_tray_mm", "parallel_gap_mm",
@@ -51,7 +52,13 @@ def write(corridors, choices, title, cfg, folder=None):
     short = [brief(c, choices, cfg) for c in corridors]
     _write(base + u".data.json", json.dumps({"model": title, "choices": choices, "corridors": corridors}, ensure_ascii=False))
     _write(base + u".json", u"[\n%s\n]\n" % u",\n".join(_lines(b) for b in short))
-    _write(base + u".md", summary(title, short))
+    tasks = []
+    for c in corridors:
+        found = heights.measure(c, choices, cfg)
+        tasks.append((c["title"], found, heights.missed(c, found)))
+    _write(base + u".md", summary(title, short) + u"".join(u"\n## Спільні висоти: %s\n%s\n\n%s\n" % (
+        name, u"\n".join(heights.lines(t)), note) for name, t, note in tasks))
+    _write(base + u".heights.html", heights.html(u"Спільні висоти: %s" % title, tasks))
     return base + u".json"
 
 

@@ -128,5 +128,6 @@ def main():
         forms.alert(u"У цьому місці немає коридору з головними мережами. Перевірте зони кнопкою Check Zone Rules.",
                     title=TITLE)
         return
-    forms.alert(u"Дані зібрано, модель не змінено.\n\n%s\n\nТепер попросіть Claude знайти варіанти для цього коридору."
-                % path, title=TITLE, warn_icon=False)
+    if forms.alert(u"Дані зібрано, модель не змінено.\n\n%s\n\nТепер попросіть Claude знайти варіанти для цього коридору."
+                   u"\n\nВідкрити картинку спільних висот?" % path, title=TITLE, warn_icon=False, yes=True, no=True):
+        os.startfile(path[:-5] + u".heights.html")
