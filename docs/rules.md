@@ -144,6 +144,16 @@ corridor are the same for the branches both hold.
 **Phoenix** (2026-12-18): the user's reference version, git tag `phoenix` (56be7b5); compare branch / Z6 changes
 with it.
 
+### Task of 2026-12-16 for floor 8 (document of the team, received 2026-12-20)
+Standing rules for L08; L09 is corrected to them later. They are Z1-Z4 above, with these details:
+- Z1: 200 mm over the ceiling for everything that runs along the corridor; at the side of the corridor slightly lower,
+  as long as the tiles in the middle can be taken out. **Gas is better on one side of the corridor**, and must not block
+  the way of other services into a room.
+- Z2: 200 mm around the corner of the outer tray that is not fixed to a wall. Z3: close pairs of pipes at one level.
+- Z4: parallel over trays 200 mm, at least 150 when there is no other way; **a crossing over trays down to 100 mm, preferably
+  not less**. This differs from the later words of the user (crossing may touch): to be decided.
+- Rooms are not coordinated for now (user, 2026-12-20): everything on L08 except the rooms.
+
 ### Decisions of 2026-12-18 (user)
 - **Unification is more important than the smallest number of changes.**
 - A pipe that is moved takes its opening with it (the opening is moved too).
