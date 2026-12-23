@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><title>Точки мереж</title>
+<style>
+body{margin:0;font:14px system-ui,sans-serif;color:#1c2430;background:#fff;display:flex;height:100vh}
+#side{width:270px;padding:14px;box-sizing:border-box;border-right:1px solid #d9dee5;overflow:auto;flex:none}
+h1{font-size:17px;margin:0 0 4px}h2{font-size:13px;margin:16px 0 6px;color:#556}
+label{display:flex;gap:7px;align-items:center;padding:2px 0;cursor:pointer}label b{margin-left:auto;font-weight:500;color:#667}
+i{width:18px;height:4px;border-radius:2px;flex:none}#info{margin-top:14px;padding:10px;background:#f3f5f8;border-radius:6px;min-height:90px;line-height:1.5;overflow-wrap:anywhere}
+canvas{flex:1;min-width:0;cursor:grab}
+</style></head><body>
+<div id="side"><h1 id="t"></h1><div>Коліщатко: масштаб. Тягнути: рух. Клік по точці: опис.</div>
+<h2>Мережі</h2><div id="g"></div><h2>Архітектура</h2><div id="a"></div><h2>Червоні точки</h2><div id="k"></div><h2>Сині точки: зміна розміру</h2><div id="b"></div><h2>Розриви</h2><div id="j"></div><div id="info">Натисніть на червону або синю точку.</div></div>
+<canvas id="c"></canvas>
+<script>
+const D=/*DATA*/null;
+const KIND={head:"Спринклерні голівки",terminal:"Решітки",device:"Пристрої",entry:"Входи в кімнати",outlet:"Виводи в кімнатах",floor:"На інший поверх",end:"Кінці мереж над стелею"};
+const HOW={touch:"кінці впритул",body:"кінець у боці труби",side:"кінці зі зсувом",double:"кінці накладені",corner:"бракує коліна",piece:"бракує шматка",device:"кінець біля пристрою",loop:"кінці торкаються, але з'єднання дало б кільце: не з'єднано"};
+const NAME={entry:"входи в кімнати",head:"голівки",terminal:"решітки",device:"пристрої",outlet:"виводи в кімнатах",floor:"інший поверх",end:"кінці мережі"};
+const color={},on={};D.groups.forEach(g=>{color[g[0]]=g[2];on[g[0]]=true});Object.keys(KIND).forEach(k=>on["k"+k]=true);on.jsure=false;on.jask=false;on.lone=false;on.rooms=true;on.walls=true;on.bmain=true;on.blocal=false;
+const $=id=>document.getElementById(id);$("t").textContent="Точки мереж, "+D.level;
+function row(box,key,text,n,c){const l=document.createElement("label"),b=document.createElement("input");b.type="checkbox";b.checked=on[key];
+ b.onchange=()=>{on[key]=b.checked;draw()};l.append(b);if(c){const i=document.createElement("i");i.style.background=c;l.append(i)}l.append(text);const m=document.createElement("b");m.textContent=n;l.append(m);$(box).append(l)}
+D.groups.forEach(g=>row("g",g[0],g[1],D.lines.filter(l=>l[5]==g[0]).length,g[2]));
+row("a","rooms","Кімнати, коридори жовтим",D.rooms.length,"#f2dc6b");row("a","walls","Стіни до плити, бетон темніший",D.walls.length,"#333");
+Object.entries(KIND).forEach(([k,t])=>row("k","k"+k,t,D.points.filter(p=>p[3]==k).length));
+row("b","bmain","На магістралях і відводах",D.blue.filter(b=>!b[6]).length,"#0b3bff");row("b","blocal","Перед однією точкою",D.blue.filter(b=>b[6]).length,"#6fa0ff");
+row("j","jsure","З'єднано певно",D.joins.filter(j=>j[3]).length,"#12a150");row("j","jask","Перевірити",D.joins.filter(j=>!j[3]).length,"#e0a800");
+row("j","lone","Пристрої без мережі",D.points.filter(p=>!p[12]).length,"#111");
+const cv=$("c"),x=cv.getContext("2d");let s,ox,oy,sel=null,pick=null;
+function size(){const r=devicePixelRatio||1;cv.width=cv.clientWidth*r;cv.height=cv.clientHeight*r}
+function fit(b){size();const r=cv.width/(b[2]-b[0]),q=cv.height/(b[3]-b[1]);s=Math.min(r,q)*.95;ox=cv.width/2-(b[0]+b[2])/2*s;oy=cv.height/2+(b[1]+b[3])/2*s;draw()}
+const X=v=>v*s+ox,Y=v=>oy-v*s;
+function ring(g){x.moveTo(X(g[0][0]),Y(g[0][1]));for(const p of g)x.lineTo(X(p[0]),Y(p[1]));x.closePath()}
+function draw(){const r=devicePixelRatio||1;x.fillStyle="#fff";x.fillRect(0,0,cv.width,cv.height);x.lineCap="round";
+ if(on.rooms)for(const m of D.rooms){x.beginPath();m[2].forEach(ring);if(m[1]){x.fillStyle="#fbf1c4";x.fill("evenodd")}x.strokeStyle="#d6d9de";x.lineWidth=r;x.stroke()}
+ if(on.walls)for(const w of D.walls){x.beginPath();ring(w[0]);x.fillStyle=w[1]?"#2b2f36":w[2]?"#8d939c":"#c9cdd3";x.fill()}
+ for(const l of D.lines){if(!on[l[5]])continue;x.strokeStyle=sel!=null&&sel!=l[6]?color[l[5]]+"30":color[l[5]];x.lineWidth=Math.max(r,Math.min(l[4]*s*.8,60*r));x.beginPath();x.moveTo(X(l[0]),Y(l[1]));x.lineTo(X(l[2])+.01,Y(l[3]));x.stroke()}
+ const q=Math.max(2.2*r,Math.min(60*s,7*r));
+ for(const p of D.points){if(!on[p[4]]||!on["k"+p[3]]||sel!=null&&sel!=p[5])continue;x.beginPath();x.arc(X(p[0]),Y(p[1]),q,0,7);x.fillStyle="#e01010";x.fill();x.lineWidth=r;x.strokeStyle="#fff";x.stroke();if(p[3]=="entry"){x.beginPath();x.arc(X(p[0]),Y(p[1]),q+2.5*r,0,7);x.strokeStyle="#e01010";x.lineWidth=1.5*r;x.stroke()}
+  if(on.lone&&!p[12]){x.strokeStyle="#111";x.lineWidth=2*r;x.beginPath();x.arc(X(p[0]),Y(p[1]),q+3*r,0,7);x.stroke()}}
+ if(pick){pick[8].forEach((g,i)=>{for(const n of g[2]){const p=D.points[n];x.beginPath();x.arc(X(p[0]),Y(p[1]),q+2*r,0,7);x.fillStyle=i?"#ff9d00":"#e01010";x.fill();x.strokeStyle="#111";x.lineWidth=1.5*r;x.stroke()}})}
+ for(const b of D.blue){if(!on[b[3]]||!on[b[6]?"blocal":"bmain"]||sel!=null&&sel!=b[4])continue;const u=b===pick?q*1.7:q*1.05;x.beginPath();x.rect(X(b[0])-u,Y(b[1])-u,2*u,2*u);x.fillStyle=b[6]?"#6fa0ff":"#0b3bff";x.fill();x.lineWidth=r;x.strokeStyle="#fff";x.stroke()}
+ for(const j of D.joins){if(!on[j[3]?"jsure":"jask"])continue;x.strokeStyle=j[3]?"#12a150":"#e0a800";x.lineWidth=2.5*r;x.beginPath();x.arc(X(j[0]),Y(j[1]),q+4*r,0,7);x.stroke()}}
+const all=[Infinity,Infinity,-Infinity,-Infinity];D.lines.forEach(l=>{for(const i of[0,2]){all[0]=Math.min(all[0],l[i]);all[2]=Math.max(all[2],l[i]);all[1]=Math.min(all[1],l[i+1]);all[3]=Math.max(all[3],l[i+1])}});
+const h=location.hash.slice(1).split(",").map(Number);fit(h.length==4?h:all);onresize=()=>{size();draw()};
+let down=null,moved=false;cv.onmousedown=e=>{down=[e.clientX,e.clientY,ox,oy];moved=false};onmouseup=()=>down=null;
+cv.onmousemove=e=>{if(!down)return;const r=devicePixelRatio||1,a=e.clientX-down[0],b=e.clientY-down[1];if(Math.abs(a)+Math.abs(b)>3)moved=true;ox=down[2]+a*r;oy=down[3]+b*r;draw()};
+cv.onwheel=e=>{e.preventDefault();const r=devicePixelRatio||1,k=e.deltaY<0?1.2:1/1.2,b=cv.getBoundingClientRect(),a=(e.clientX-b.left)*r,c=(e.clientY-b.top)*r;ox=a-(a-ox)*k;oy=c-(c-oy)*k;s*=k;draw()};
+cv.onclick=e=>{if(moved)return;const r=devicePixelRatio||1,b=cv.getBoundingClientRect(),a=(e.clientX-b.left)*r,c=(e.clientY-b.top)*r;let best=null,d=14*r;
+ for(const j of D.joins)if(on[j[3]?"jsure":"jask"]){const m=Math.hypot(X(j[0])-a,Y(j[1])-c);if(m<d){d=m;best=["j",j]}}
+ for(const p of D.points)if(on[p[4]]&&on["k"+p[3]]){const m=Math.hypot(X(p[0])-a,Y(p[1])-c);if(m<d){d=m;best=["p",p]}}
+ for(const g of D.blue)if(on[g[3]]&&on[g[6]?"blocal":"bmain"]){const m=Math.hypot(X(g[0])-a,Y(g[1])-c);if(m<=d){d=m;best=["b",g]}}
+ pick=null;const f=$("info");f.textContent="";const put=t=>{const v=document.createElement("div");v.textContent=t;f.append(v)};
+ if(!best){sel=null;put("Натисніть на червону або синю точку.")}else if(best[0]=="b"){const g=best[1];sel=g[4];pick=g;put("Зміна розміру"+(g[10]?" (лише форма)":""));const list=v=>{const n={};v.forEach(i=>{const k=NAME[D.points[i][3]];n[k]=(n[k]||0)+1});return Object.entries(n).map(e=>e[0]+" "+e[1]).join(", ")||"точок немає"};
+  g[8].forEach((v,i)=>put((i?"Помаранчеві, бік ":"Червоні, бік ")+v[0]+(v[1]!=v[0]?" (повний "+v[1]+")":"")+": "+list(v[2])+(g[7]&&(g[7]=="small")==(i==1)?". Цей бік далі від стояка":"")));if(g[9])put("Мережа має кільце: боки не розділити");put("Висота від підлоги: "+g[2]+" мм");put("ID "+g[5])}
+ else if(best[0]=="j"){const j=best[1];put(HOW[j[2]]+(j[3]?"":" (перевірити)"));put("Елементи: "+j[4].join(", "));put("Відстань: "+j[5]+" мм")}
+ else{const p=best[1];sel=p[5];put(KIND[p[3]]+" · "+p[10]);put("Мережа "+p[5]+": "+(p[6]||"без системи"));put("Розмір "+p[7]+(p[8]?", ізоляція "+p[8]:"")+", повний "+p[9]+" мм");put("Висота від підлоги: "+p[2]+" мм");if(p[13])put("Кімната: "+p[13]);put("ID "+p[11]);if(!p[12])put("Ні до чого не під'єднано");put("Точок у мережі: "+D.points.filter(q=>q[5]==p[5]).length)}draw()};
+</script></body></html>

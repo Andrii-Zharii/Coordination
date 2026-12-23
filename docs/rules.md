@@ -151,7 +151,7 @@ Standing rules for L08; L09 is corrected to them later. They are Z1-Z4 above, wi
   the way of other services into a room.
 - Z2: 200 mm around the corner of the outer tray that is not fixed to a wall. Z3: close pairs of pipes at one level.
 - Z4: parallel over trays 200 mm, at least 150 when there is no other way; **a crossing over trays down to 100 mm, preferably
-  not less**. This differs from the later words of the user (crossing may touch): to be decided.
+  not less**. Decided 2026-12-20: 100 mm, see "Points and routes" below.
 - Rooms are not coordinated for now (user, 2026-12-20): everything on L08 except the rooms.
 
 ### Decisions of 2026-12-18 (user)
@@ -203,7 +203,7 @@ Standing rules for L08; L09 is corrected to them later. They are Z1-Z4 above, wi
 - Open joints and wrong worksets should be put right too; tags and dimensions come later (user, 2026-12-19).
 - **Network as points and lines** (user, 2026-12-19; not in tool yet): a point stands where something changes (size, direction, fork), lines
   join the points. **Red points** must be served whatever the way between them: where a network comes in and goes out, every sprinkler head,
-  devices and risers of cold water. A sprinkler line may also just end. Red points of ducts: to be discussed. Between red points any variant
+  devices and risers of cold water. A sprinkler line may also just end. Red points of ducts and trays: see "Points and routes" below. Between red points any variant
   is allowed.
 - **From room to room** (user, 2026-12-19; not in tool yet): a network is cut in thought at the border of two rooms and coordinated room by
   room. The cut is remembered, in the next room both sides are joined again; always look first whether they can stay at one height.
@@ -214,6 +214,8 @@ Standing rules for L08; L09 is corrected to them later. They are Z1-Z4 above, wi
   ceiling and slab, with at least 150 mm (better 200) free under them for the hangers and at least 200 mm above them.
 - **Ducts may move** sideways. Their **size changes only when it is the only way and it makes things much better**, with the same throughput
   (user, 2026-12-20; not in tool yet).
+- **Trays stand tight together**, side by side without a gap, unless together they are wider than 600 (or 800) mm
+  (user, 2026-12-21; `tray_bank_max_mm`, used in the layout outside Revit, not in the buttons yet).
 - **Trays at a T junction** pass each other at different heights; a detour is allowed when there is no simpler way (user, 2026-12-20; not in tool yet).
 - **Same description** (user, 2026-12-20; in tool: *Apply Layout*, *Split Tee*): a new part gets the Service Type and Comments of the part it
   replaces, so the description stays as it was.
@@ -235,6 +237,47 @@ Standing rules for L08; L09 is corrected to them later. They are Z1-Z4 above, wi
   that element (in tool: the crossing branches of one duct made flatter, as a second variant).
 - Not decided by the user, choice of the tool: a pipe moves at most 1000 mm sideways (`max_shift_mm`); valves on pipe
   branches stay, and move along the branch only when it has no way otherwise; a main at the edge (50–150 over the ceiling by a wall) stays if moving it costs more.
+
+### Points and routes — decisions of 2026-12-20 (user), not in tool yet
+Where they differ from older words above, these count. Two stages, not mixed:
+1. **Collect:** a script reads the model and gives the environment with its limits and the points in it (what must get where).
+2. **Route:** the best ways between the points are searched outside Revit, from a clean sheet. The present routes do not matter:
+   the model gives the data, and the result is compared with it.
+
+**What is collected**
+- **Red points.** Each has a description and its full size: diameter + insulation, or cross-section + insulation. Also: height, network,
+  the points it must be joined to, the side the pipe comes from, movable or not.
+  - Ducts: grilles, ventilation equipment, shafts, and where a duct enters or leaves the zone.
+  - Cable trays: where they enter and leave the zone.
+- **Blue points:** where the size of a network changes. Not fixed in place, but fixed in the order: size before and after, and which red
+  points are fed behind it. Ducts and pipes alike.
+- **The configuration of a network is not changed** (user, 2026-12-20): engineers design it, we only coordinate. The order of the branches,
+  the size of every section and what it feeds stay: when the size changed after two sprinklers, it changes after the same two
+  sprinklers in the new route. Anything else only in an extreme case, shown to the user.
+- **Environment** as planes, not points: walls (concrete or block), underside of the slab, beams, columns, suspended ceiling.
+- **Ducts and trays are networks** too, not obstacles. The size of a duct changes only when it really helps; its cross-section area stays
+  (sides at most 1:3).
+- Gravity pipes: the slope too.
+- **Devices are joined to their networks** (user, 2026-12-20), above all when the pipe stands very close to them.
+  Different systems are different networks (they are not joined).
+- **Floor networks** (user, 2026-12-20): drains and sewage to the floor traps are not routed for now.
+- **Slope of gravity pipes** (user, 2026-12-20): mostly 2 %; take it from each pipe in the model, not from a fixed number.
+- **New crossing of a concrete wall** (user, 2026-12-20): allowed in this project (the opening goes to the openings list); in other projects
+  it may be forbidden, so it is an option per project. Protected rooms (ממ"ד): the places of the crossings are always fixed.
+
+**Zone and entries**
+- A zone is a temporary step, later the whole floor is worked on at once: the script must not depend on the size of the zone.
+- The point of entry into a room stands right behind the wall (not 500 mm past it).
+- The entry may be moved for now. Later the user chooses: may move / may not.
+
+**Which route is better**, in this order
+1. No clashes: not open to discussion.
+2. The rules: ideally all of them. Sometimes one may be broken; such places are shown as a list.
+3. Simplicity: the fewest turns and changes of height, the shortest networks, pipes at one level of the bottom (easy to hang).
+
+**Distances**
+- Ducts go tight under the slab, no gap (measured here from the outside of the insulation).
+- A crossing over a tray keeps 100 mm; closer only when there is no other way, and such places are listed.
 
 ## R11. Other resolutions — team notes
 - Change the connection type so pipes do not enter the wall and the duct (11-58 #3: sewage × kitchen hood exhaust; fittings rebuilt).

@@ -272,6 +272,23 @@
     "accessory_names": [["fire damper", "протипожежний клапан"], ["damper", "заслінка"], ["valve", "кран"]],
     "_z6": "Z6: branches of the same system, size and kind of room by the same path are one group. The numbers of turns, rises, tees and accessories are equal; unify_tolerance_share above 0 (e.g. 0.15) lets turns and tees of a big network differ by that share. A lone branch to the same side that differs by no more than unify_near_share of the turns joins the group as a deviation. A repeated path (unify_min_group branches) is a group of its own. room_kinds: rooms whose names hold a word of one line are one kind. accessory_names: a word of the family name and how the list calls it."
   },
+  "zone_route": {
+    "_comment": "Free search of the routes of a zone between its points (tools/route_zone.py, outside Revit). Distances in mm. The rules take their numbers from zone_rules and zone_layout.",
+    "grid_mm": 50,
+    "level_mm": 30,
+    "move_mm": 300,
+    "move_up_mm": 300,
+    "_move": "An entry into a room may move this much along the wall and in height; it costs as much as the same length of pipe.",
+    "turn_duct": 800, "turn_tray": 3000, "turn_pipe": 400, "up_duct": 700, "up_tray": 2500, "up_pipe": 300,
+    "_turn": "What one turn costs, in mm of way; up_...: more for a turn up or down.",
+    "duct_run_mm": 100, "tray_run_mm": 300, "pipe_run_mm": 100,
+    "duct_rise_mm": 90, "tray_rise_mm": 90, "pipe_rise_mm": 120,
+    "_run": "The shortest straight piece between two turns: along (over half the width of the duct) and up or down.",
+    "rule": 3, "near_wall": 0.5, "low_soft": 0.4, "low_hard": 10, "duct_drop": 0.15, "tray_drop": 0.1, "pipe_level": 0.1,
+    "_rule": "What every mm of way costs more where a rule is not kept: distance to another service, to a wall, to the ceiling; per 100 mm of height: a duct under the slab, a tray, a pipe off the common level.",
+    "press": 3, "press_grow": 1.6, "press_max": 300, "history": 4, "rounds": 25, "polish": 4,
+    "_press": "Networks in conflict: how much dearer the taken place is, and how it grows with every round. polish: rounds after the last clash is gone, to make the routes simpler."
+  },
   "zone_layout": {
     "_comment": "Corridor Data (Zone panel) and the check of a proposed layout of a corridor, the model is not changed. Distances in mm. The rules Z1-Z5 take their numbers from zone_rules.",
     "parallel_gap_mm": 50,
@@ -283,6 +300,8 @@
     "_heights": "Common heights (<date>.heights.html of Corridor Data). height_gap_mm: free space between a branch and what it crosses (0: crossing services may touch, the user, 2026-12-19); wall_near_mm: a pipe that ends this close to the wall goes through it; small_step_mm: a smaller change of height cannot be made with one fitting, it takes two of 45 degrees.",
     "wall_gap_mm": 30,
     "slab_gap_mm": 0,
+    "tray_bank_max_mm": 600,
+    "_tray_bank_max": "Cable trays stand tight together side by side, unless all of them together get wider than this (the user, 2026-12-21: 600 or 800).",
     "max_shift_mm": 1000,
     "_max_shift": "A pipe does not move further than this across the corridor (its branches stay on their side).",
     "duct_max_ratio": 3,
