@@ -47,6 +47,17 @@
     "moved_mm": 1
   },
 
+  "join_trays": {
+    "_comment": "Join Trays (Trays panel): pairs of trays at different heights get the same bends. angles_deg: the slopes to choose from, the first is the default, a smaller one is tried when a pair does not fit. bend_radius_mm: one radius for every bend, 0 keeps the one of the family. bend_room_mm: straight tray kept for a bend on each side. side_mm: a pair is on one line in plan within this. gap_mm: the largest distance between the two ends. min_step_mm: the smallest change of height. align_mm: the slopes are put on one line only when they are not further apart than this.",
+    "angles_deg": [45, 30, 20, 15],
+    "bend_radius_mm": 50,
+    "bend_room_mm": 200,
+    "side_mm": 1,
+    "gap_mm": 3000,
+    "min_step_mm": 5,
+    "align_mm": 1000
+  },
+
   "sections": {
     "_comment": "Place Sections (vision section 4). Distances in mm.",
     "count": 30,

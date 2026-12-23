@@ -1,0 +1,6 @@
+title: Join Trays
+tooltip: "Joins parallel cable trays where their height changes, all of them with the same bend family, radius and angle.\nSelect the straight trays on both sides (for example 6 trays for 3 pairs) and click. The pairs are found by themselves; choose the bend, the angle and the place.\nA joint that is already there is replaced. All pairs or none, one undo step. The types of the trays do not change.\nFor crossings use Split Tee."
+author: Coordination
+context: doc-project
+engine:
+  clean: true
